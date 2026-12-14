@@ -22,6 +22,12 @@ interface LocaleHomePageProps {
   params: Promise<{ locale: string }>;
 }
 
+// GPT 商家验证（business profile verification）：owner 提供的固定 token，
+// 必须逐字输出到首页 <head>，不得改写/缩短/重新生成；经 metadata.other 渲染为
+// <meta name="business-profile-verification" content="…" />，只作用于首页（/ 与 /zh）。
+const BUSINESS_PROFILE_VERIFICATION =
+  "lH8B0bcJWfTjieNiU9Wp4QF4uTkONpbugbIkDmi3C8w";
+
 const homeMeta = {
   en: {
     title: "SeeO: All-in-One SEO Toolkit — Keywords, Rankings & Audits",
@@ -46,7 +52,14 @@ export async function generateMetadata({
   // 少了这一行首屏正确的 404 标题会被首页营销标题覆盖。
   if (!isLocale(locale)) return notFoundPageMetadata(defaultLocale);
   const text = homeMeta[locale];
-  return seoMetadata(locale, "/", text.title, text.description);
+  return {
+    // 首页原有 title/description/canonical/OG/Twitter/robots 全部保留（seoMetadata 不裁剪）
+    ...seoMetadata(locale, "/", text.title, text.description),
+    // 追加 GPT 商家验证 meta（不影响任何已有 head 标签）
+    other: {
+      "business-profile-verification": BUSINESS_PROFILE_VERIFICATION,
+    },
+  };
 }
 
 export default async function LocaleHomePage({ params }: LocaleHomePageProps) {
