@@ -10,6 +10,7 @@
 
 import * as dns from "node:dns/promises";
 import * as net from "node:net";
+import { guardedFetch } from "@/lib/crawl/net-guard";
 
 export class BlockedUrlError extends Error {
   constructor(message: string) {
@@ -132,7 +133,7 @@ export async function safeFetch(rawUrl: string): Promise<SafeFetchResult | null>
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(u.toString(), {
+      const res = await guardedFetch(u.toString(), {
         signal: controller.signal,
         redirect: "manual",
         headers: {
@@ -196,6 +197,7 @@ export async function safeFetch(rawUrl: string): Promise<SafeFetchResult | null>
         throw new BlockedUrlError(`抓取超时：${current}`);
       }
       if ((e as Error).name === "BlockedUrlError") throw e;
+      if ((e as Error).name === "SsrfBlockedError") throw new BlockedUrlError((e as Error).message);
       return { status: 0, body: null, finalUrl: current, redirects };
     } finally {
       clearTimeout(timer);

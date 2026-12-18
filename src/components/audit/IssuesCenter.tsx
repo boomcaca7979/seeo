@@ -19,7 +19,7 @@ import { useTranslations, useLocale } from "next-intl";
 import type { DashboardSnapshot, RuleSnapshot, RuleSeverity, RuleCategory } from "@/lib/seo/audit-dashboard";
 import { selectTopIssue, explainTechnicalPriority, type TopIssueSelection } from "@/lib/seo/issue-priority";
 import { getFixGuidance } from "@/lib/seo/fix-guidance";
-import { SectionCard, SeverityBadge, EmptyBlock, Hint, fmtNum, SEVERITY_COLORS } from "./ui";
+import { SectionCard, SeverityBadge, EmptyBlock, fmtNum, SEVERITY_COLORS } from "./ui";
 import MetricCard from "@/components/viz/MetricCard";
 import ChartFrame from "@/components/viz/ChartFrame";
 import { StatusBadge } from "@/components/viz/StatusBadge";
@@ -407,7 +407,6 @@ export default function IssuesCenter({ snapshot, issue, filters, newRuleIds, dom
             label={t("affectedRulesLabel")}
             value={fmtNum(resultSummary.rules)}
             caption={`${fmtNum(resultSummary.findings)} ${t("findingsTitle")} · ${fmtNum(resultSummary.pages)} ${t("affectedPagesLabel")}`}
-            hint={t("issuesSummarySub")}
           />
           <MetricCard
             compact
@@ -434,7 +433,6 @@ export default function IssuesCenter({ snapshot, issue, filters, newRuleIds, dom
         {/* ===== 处理与验证状态分布（真实处理记录，非检测结果） ===== */}
         <ChartFrame
           title={t("ovStatusDistTitle")}
-          subtitle={t("ovStatusDistSub")}
           legend={statusSegments.map((s) => ({ label: s.label, tone: s.tone, value: s.value }))}
         >
           {resState === "ready" ? (
@@ -492,7 +490,6 @@ export default function IssuesCenter({ snapshot, issue, filters, newRuleIds, dom
             <span>
               {fmtNum(resultSummary.rules)} {t("affectedRulesLabel")}
             </span>
-            <Hint text={t("hintFindings")} />
           </span>
         }
         bodyClassName="mt-0"
@@ -605,7 +602,7 @@ export default function IssuesCenter({ snapshot, issue, filters, newRuleIds, dom
         </div>
 
         {sorted.length === 0 ? (
-          <EmptyBlock title={t("issuesEmptyTitle")} hint={t("issuesEmptyRun")} />
+          <EmptyBlock title={t("issuesEmptyTitle")} />
         ) : (
           <>
             {/* ===== 桌面端：真实数据表格 ===== */}
@@ -989,7 +986,6 @@ function IssueDetail({
               />
             </span>
           }
-          subtitle={ta(`status.${currentStatus}_hint` as "status.open_hint")}
         >
           {/* 验证证据：只在服务端确实写入过校验结果时显示（不把"未检测"当"已解决"） */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1043,7 +1039,13 @@ function IssueDetail({
             )}
           </div>
 
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Link
+              href={`/app/actions?domain=${encodeURIComponent(domain)}&rule=${encodeURIComponent(rule.ruleId)}`}
+              className="font-mono text-xs text-brand hover:underline"
+            >
+              {t("createActionForRule")} →
+            </Link>
             <Link href="/app/actions" className="font-mono text-xs text-brand hover:underline">
               {ta("panel.cta")} →
             </Link>
@@ -1053,7 +1055,7 @@ function IssueDetail({
       )}
 
       {/* WHY（优先级理由）：来自本次真实检测数据（范围/分数影响/修复杠杆），不含虚构流量损失 */}
-      <SectionCard title={t("whyNowTitle")} subtitle={t("whyNowSub")}>
+      <SectionCard title={t("whyNowTitle")}>
         <ul className="list-disc pl-4">
           {whyNow.reasons.map((r, i) => (
             <li key={`${r.code}-${i}`} className="font-sans text-sm text-ink-60">
@@ -1069,7 +1071,6 @@ function IssueDetail({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard
           title={<StepTitle n={1} label={t("whatFound")} />}
-          subtitle={t("whatFoundSub")}
         >
           <p className="font-sans text-sm leading-relaxed text-ink-60">
             {affected.length > 0 ? textOf(affected[0].message, locale) : "—"}
@@ -1096,7 +1097,6 @@ function IssueDetail({
         </SectionCard>
         <SectionCard
           title={<StepTitle n={2} label={t("whyMatters")} />}
-          subtitle={t("whyMattersSub")}
         >
           <p className="font-sans text-sm leading-relaxed text-ink-60">{textOf(rule.description, locale)}</p>
           {/* 影响范围：多少页 / 全站还是特定页，来自真实检测数据 */}
@@ -1113,7 +1113,6 @@ function IssueDetail({
       {/* ③ 如何修复：规则建议（唯一来源）+ 规则级分步指导（有把握才给）+ 诚实边界 */}
       <SectionCard
         title={<StepTitle n={3} label={t("howToFix")} />}
-        subtitle={t("howToFixSub")}
       >
         <p className="font-sans text-sm font-medium leading-relaxed text-ink">
           {textOf(rule.recommendation, locale)}
@@ -1184,7 +1183,6 @@ function IssueDetail({
       {/* ④ 如何验证：现有再审计机制的真实语义；有规则级说明时追加（SeeO 检查什么、依据什么判定） */}
       <SectionCard
         title={<StepTitle n={4} label={t("verifyTitle")} />}
-        subtitle={t("verifySub")}
       >
         <p className="font-sans text-sm leading-relaxed text-ink-60">{t("verifyBody")}</p>
         {guidance ? (
@@ -1212,7 +1210,6 @@ function IssueDetail({
       {/* Affected URLs */}
       <SectionCard
         title={t("affectedUrlsTitle", { n: affected.length })}
-        subtitle={t("affectedUrlsSub")}
         right={
           <button onClick={onOpenPages} className="font-mono text-xs text-brand hover:underline">
             {t("viewCrawledPages")} →

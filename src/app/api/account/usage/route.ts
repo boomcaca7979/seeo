@@ -4,6 +4,7 @@
 // 演示模式下返回 free 套餐的示例数据
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { getCurrentUsage } from "@/lib/usage-service";
 import { getFeaturesForPlan } from "@/lib/billing";
@@ -17,7 +18,15 @@ export async function GET() {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
 
   try {
     const [usage, features] = await Promise.all([

@@ -14,9 +14,11 @@ import {
   listProjects,
 } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { createServer } from "@/lib/supabase/server";
 import { PlanLimitError, billingErrorToResponse } from "@/lib/guards";
+import { isValidDomainHostname } from "@/lib/seo/domain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +28,15 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  // 双身份拆分：Supabase projects 走 RLS 会话；Turso 指标面用 tursoUserId
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
 
   // 演示模式：直接读 SQLite
   if (!isAuthEnabled) {
@@ -52,7 +62,16 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  // 双身份拆分：Supabase projects.user_id 用 authUserId；SQLite/Turso 面用 tursoUserId
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
+  const authUserId = authUserIdFromAuth(auth);
 
   let body: Record<string, unknown>;
   try {
@@ -71,9 +90,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "域名不能为空", code: "DOMAIN_REQUIRED" }, { status: 400 });
   }
 
-  // 域名格式校验
-  const domainRegex = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$/;
-  if (!domainRegex.test(domain)) {
+  // 域名格式校验：与 /api/audit/* 抓取层共用 seo/domain.ts 的单一标签规则
+  //（P3-2：旧 inline 正则的非首标签只允许纯字母，错误拒绝了 guest2.e2e-seo.test、a.example.com 等合法主机名）
+  if (!isValidDomainHostname(domain)) {
     return NextResponse.json({ error: "域名格式不正确，如 example.com", code: "INVALID_DOMAIN" }, { status: 400 });
   }
 
@@ -96,9 +115,14 @@ export async function POST(req: Request) {
   // 鉴权模式：先写 Supabase，再写 SQLite
   if (isAuthEnabled) {
     const supabase = await createServer();
+    // Supabase projects.user_id 必须是 authUserId（FK auth.users + RLS 域），
+    // 不得被旧 Turso 身份覆盖
+    if (!authUserId) {
+      return NextResponse.json({ error: "未认证", code: "AUTH_REQUIRED" }, { status: 401 });
+    }
     const { data: supaProject, error: supaErr } = await supabase
       .from("projects")
-      .insert({ user_id: userId, name, domain })
+      .insert({ user_id: authUserId, name, domain })
       .select("id, name, domain, created_at, updated_at")
       .single();
     if (supaErr || !supaProject) {
@@ -119,21 +143,33 @@ export async function DELETE(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  // 双身份拆分：Supabase projects 条件用 authUserId；SQLite/Turso 清理用 tursoUserId
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
+  const authUserId = authUserIdFromAuth(auth);
 
   const { searchParams } = new URL(req.url);
   const idParam = searchParams.get("id") ?? "";
 
   // 鉴权模式：id 是 Supabase UUID
   if (isAuthEnabled) {
+    if (!authUserId) {
+      return NextResponse.json({ error: "未认证", code: "AUTH_REQUIRED" }, { status: 401 });
+    }
     const supabase = await createServer();
     // 先查 domain（用于删除 SQLite 侧关联数据）
-    // 三层保护：Server Auth + 显式 user_id 条件 + Supabase RLS
+    // 三层保护：Server Auth + 显式 user_id 条件（authUserId 域）+ Supabase RLS
     const { data: project } = await supabase
       .from("projects")
       .select("domain")
       .eq("id", idParam)
-      .eq("user_id", userId)
+      .eq("user_id", authUserId)
       .single();
     if (!project) {
       return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
@@ -143,7 +179,7 @@ export async function DELETE(req: Request) {
       .from("projects")
       .delete()
       .eq("id", idParam)
-      .eq("user_id", userId);
+      .eq("user_id", authUserId);
     if (delErr) {
       return NextResponse.json({ error: "删除项目失败", code: "PROJECT_DELETE_FAILED" }, { status: 500 });
     }

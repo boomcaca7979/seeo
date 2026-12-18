@@ -113,6 +113,27 @@ export async function removeProject(userId: string, id: number): Promise<boolean
   // 8. 删除追踪关键词
   await db.run(`DELETE FROM tracked_keywords WHERE domain = ? AND user_id = ?`, [domain, userId]);
 
+  // 8b. 核心产品闭环 v8：清理 Finding / 验证 / Finding 行动 / 规则级处理状态 / 观测 / 机会与执行 / 站点扫描
+  const cleanup: Array<[string, unknown[]]> = [
+    [`DELETE FROM audit_finding_events WHERE finding_id IN (SELECT id FROM audit_findings WHERE domain = ? AND user_id = ?)`, [domain, userId]],
+    [`DELETE FROM audit_findings WHERE domain = ? AND user_id = ?`, [domain, userId]],
+    [`DELETE FROM audit_verifications WHERE domain = ? AND user_id = ?`, [domain, userId]],
+    [`DELETE FROM finding_actions WHERE domain = ? AND user_id = ?`, [domain, userId]],
+    [`DELETE FROM audit_issue_resolutions WHERE domain = ? AND user_id = ?`, [domain, userId]],
+    [`DELETE FROM task_observations WHERE domain = ? AND user_id = ?`, [domain, userId]],
+    [`DELETE FROM seo_actions WHERE user_id = ? AND (project_id = ? OR opportunity_id IN (SELECT id FROM seo_opportunities WHERE project_id = ? AND user_id = ?))`, [userId, id, id, userId]],
+    [`DELETE FROM seo_opportunities WHERE project_id = ? AND user_id = ?`, [id, userId]],
+    [`DELETE FROM site_content_pages WHERE scan_id IN (SELECT id FROM site_scans WHERE domain = ? AND user_id = ?)`, [domain, userId]],
+    [`DELETE FROM site_scans WHERE domain = ? AND user_id = ?`, [domain, userId]],
+  ];
+  for (const [sql, params] of cleanup) {
+    try {
+      await db.run(sql, params as Array<string | number | null>);
+    } catch {
+      // 旧库可能缺表：忽略单表清理失败，不阻断项目删除
+    }
+  }
+
   // 9. 删除项目本身
   await db.run(`DELETE FROM projects WHERE id = ? AND user_id = ?`, [id, userId]);
 

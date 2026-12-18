@@ -77,13 +77,6 @@ export default function Footer() {
                 O
               </span>
             </div>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-60">
-              {t("tagline")}
-            </p>
-            <div className="mt-4 flex items-center gap-2 font-mono text-xs text-ink-40">
-              <span className="h-1.5 w-1.5 rounded-full bg-pos" />
-              {t("dataSource")}
-            </div>
             <a
               href="mailto:support@seeo.asia"
               className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs text-ink-60 transition-colors hover:text-ink"

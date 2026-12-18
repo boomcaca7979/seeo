@@ -13,6 +13,7 @@ import { generateWeeklyReport } from "@/lib/automation/weekly";
 import { getUserPlan } from "@/lib/supabase/admin";
 import { peekUsage } from "@/lib/seo/cache";
 import type { PlanTier } from "@/lib/auth";
+import { resolveAuthUserIdFromTurso } from "@/lib/identity/context";
 
 /**
  * 单次 Cron 执行的 SerpApi 调用全局硬上限（P3.5：系统级成本保险丝）
@@ -89,6 +90,28 @@ export function isStarted(): boolean {
 }
 
 /**
+ * 双身份（策略 B）：Turso 域 userId → Supabase 域 plan 解析。
+ * getUserPlan 查询的是 profiles（按 authUserId 主键），不能直接传 Turso 身份——
+ * 已认领旧身份的用户会查不到而误降 free。
+ * 返回 null = 解析失败（调用方安全停止该用户任务，不降级不放大权限）。
+ */
+async function resolvePlanForTursoUser(userId: string): Promise<PlanTier | null> {
+  let authUserId: string | null;
+  try {
+    authUserId = await resolveAuthUserIdFromTurso(userId);
+  } catch {
+    // identity_map 查询失败：fail-closed，记录后跳过该用户
+    console.error("[Automation] 身份映射解析失败，跳过该用户任务");
+    return null;
+  }
+  if (!authUserId) {
+    // 非 UUID 身份（guest:*/demo-user）：固定 free，绝不获得付费套餐
+    return "free";
+  }
+  return getUserPlan(authUserId, "free");
+}
+
+/**
  * 手动执行每日刷新（指定用户）
  * - 手动触发（POST /api/automation/run）传入 cronCtx（cost=MAX_SERPAPI_CALLS_MANUAL, runtime=MAX_MANUAL_RUNTIME_MS）
  * - Cron 触发（GET /api/automation/run）传入 cronCtx（cost=MAX_SERPAPI_CALLS_PER_RUN, runtime=MAX_CRON_RUNTIME_MS）
@@ -107,8 +130,19 @@ export async function runDailyRefresh(
   });
 
   try {
-    // 未传 plan 时尝试查询；查询失败 fallback 为 free（最保守保护）
-    const resolvedPlan: PlanTier = plan ?? (await getUserPlan(userId, "free"));
+    // 未传 plan 时解析：Turso 身份反向映射到 authUserId 再查 profiles
+    // （策略 B；解析失败 → 安全停止该用户任务）
+    const resolvedPlan: PlanTier | null =
+      plan ?? (await resolvePlanForTursoUser(userId));
+    if (resolvedPlan === null) {
+      await addAutomationLog(userId, {
+        type: "daily_refresh",
+        status: "failed",
+        summary: "跳过：身份映射解析失败（fail-closed）",
+        details: null,
+      });
+      return;
+    }
 
     // Cron 模式：预检查用户 SerpApi 额度，已耗尽则跳过该用户（不影响其他用户）
     if (cronCtx) {

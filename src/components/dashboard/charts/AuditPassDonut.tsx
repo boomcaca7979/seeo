@@ -27,7 +27,7 @@ export default function AuditPassDonut({ passed, failed }: Props) {
 
   const total = passed + failed;
   if (total === 0) {
-    return <ChartEmpty message={t("passDonutEmpty")} hint={t("passDonutEmptyHint")} />;
+    return <ChartEmpty message={t("passDonutEmpty")} />;
   }
 
   const data = [

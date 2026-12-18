@@ -160,7 +160,6 @@ export default function ScopedOverview({
         projectCount={scope.kind === "all" ? totalProjects : 1}
         auditedCount={overview.auditedDomains}
         unreadAlertCount={unreadAlertCount}
-        scope={scope.kind}
       />
       <div className="dash-container px-6 pt-6 sm:px-8">
         {/* ---- 范围切换：当前项目（默认）/ 全部项目（显式入口，保留跨项目汇总视图）---- */}
@@ -199,7 +198,7 @@ export default function ScopedOverview({
         ) : (
           <>
             <div className="mt-4">
-              <WorkspaceDashboard data={overview} scopeAll={scope.kind === "all"} />
+              <WorkspaceDashboard data={overview} />
             </div>
             <div className="mt-6">
               <GrowthOpportunityPanel summary={actionSummary} />

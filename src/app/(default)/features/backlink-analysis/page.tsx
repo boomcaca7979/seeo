@@ -88,10 +88,17 @@ export default async function BacklinkAnalysisFeaturePage() {
 
       <div className="doc-shell px-6 py-16">
         <span className="font-mono text-xs text-brand">{s("eyebrow")}</span>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink mb-2">
+        <h1 className="mt-3 mb-4 font-display text-3xl font-semibold text-ink">
           {t("title")}
         </h1>
-        <p className="font-sans text-sm text-ink-60 mb-12">{t("subtitle")}</p>
+        {!BACKLINK_CHECKER_ENABLED && (
+          <p
+            role="status"
+            className="mb-10 rounded-md border border-line bg-card px-4 py-3 font-sans text-xs leading-5 text-ink-60"
+          >
+            {t("unavailableNotice")}
+          </p>
+        )}
 
         {/* 01 What it does */}
         <section className="mb-14">
@@ -153,9 +160,6 @@ export default async function BacklinkAnalysisFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("metrics.intro")}
-          </p>
           <p className="mb-3 font-mono text-xs text-brand">
             {locale === "zh" ? "汇总指标" : "SUMMARY METRICS"}
           </p>
@@ -189,9 +193,6 @@ export default async function BacklinkAnalysisFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("reading.intro")}
-          </p>
           <div className="space-y-3">
             {reading.map((item) => (
               <div key={item.name} className="card-a p-4">
@@ -211,9 +212,6 @@ export default async function BacklinkAnalysisFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("workflow.intro")}
-          </p>
           <div className="space-y-3">
             {workflow.map((step) => (
               <div key={step.n} className="card-a p-4">
@@ -236,9 +234,6 @@ export default async function BacklinkAnalysisFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("positioning.intro")}
-          </p>
           {/* 免费工具入口：正面回应「搜索者期待免费 checker，而完整分析需要账号」这一落差。
               工具暂缓上线期间不对外导流（避免把访客带到不可用的页面）。 */}
           {BACKLINK_CHECKER_ENABLED && (
@@ -320,7 +315,6 @@ export default async function BacklinkAnalysisFeaturePage() {
               <h3 className="mt-1 font-display text-sm font-semibold text-ink">
                 {t(`related.${key}.title`)}
               </h3>
-              <p className="mt-1 font-sans text-xs text-ink-60">{t(`related.${key}.desc`)}</p>
             </Link>
           ))}
         </div>
@@ -337,7 +331,6 @@ export default async function BacklinkAnalysisFeaturePage() {
               <h3 className="mt-1 font-display text-sm font-semibold text-ink">
                 {t("freeTool.title")}
               </h3>
-              <p className="mt-1 font-sans text-xs text-ink-60">{t("freeTool.desc")}</p>
             </Link>
           )}
           <Link
@@ -346,13 +339,11 @@ export default async function BacklinkAnalysisFeaturePage() {
           >
             <span className="font-mono text-xs text-brand">{s("guideCard")}</span>
             <h3 className="mt-1 font-display text-sm font-semibold text-ink">{t("guide.title")}</h3>
-            <p className="mt-1 font-sans text-xs text-ink-60">{t("guide.desc")}</p>
           </Link>
         </div>
 
         <div className="mt-8 card-a p-6 text-center">
           <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
-          <p className="font-sans text-sm text-ink-60 mb-4">{t("cta.subtitle")}</p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary inline-block px-6 py-2">
               {s("cta.signup")}

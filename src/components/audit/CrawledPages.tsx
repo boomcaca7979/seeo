@@ -230,14 +230,12 @@ export default function CrawledPages({
           label={t("pcPages")}
           value={fmtNum(stats.pages)}
           caption={t("pcRequestsCaption", { requests: fmtNum(snapshot.pagesCrawled), redirects: fmtNum(snapshot.crawler.redirects) })}
-          hint={t("pcPagesHint")}
           hintStyle="plain"
         />
         <MetricCard
           label={t("pcOk")}
           value={fmtNum(stats.ok)}
           caption={t("pcOkCaption")}
-          hint={t("pcOkHint")}
           hintStyle="plain"
           tone={stats.ok > 0 ? "pos" : undefined}
         />
@@ -245,7 +243,6 @@ export default function CrawledPages({
           label={t("pcFailed")}
           value={fmtNum(stats.failed)}
           caption={stats.failed > 0 ? t("pcFailedCaption") : t("pcFailedNone")}
-          hint={t("pcFailedHint")}
           hintStyle="plain"
           tone={stats.failed > 0 ? "neg" : undefined}
         />
@@ -253,7 +250,6 @@ export default function CrawledPages({
           label={t("pcWithIssues")}
           value={fmtNum(stats.withIssues)}
           caption={t("pcFindingsCaption", { n: fmtNum(stats.findings) })}
-          hint={t("pcWithIssuesHint")}
           hintStyle="plain"
           tone={stats.withIssues > 0 ? "warn" : undefined}
         />
@@ -388,9 +384,9 @@ export default function CrawledPages({
 
         {stats.pages === 0 ? (
           /* 独立空态：本次抓取没有可展示的页面记录（不与"筛选无匹配"混淆） */
-          <EmptyBlock title={t("pcNoPagesTitle")} hint={t("pcNoPagesHint")} />
+          <EmptyBlock title={t("pcNoPagesTitle")} />
         ) : rows.length === 0 ? (
-          <EmptyBlock title={t("noPagesMatch")} hint={t("clearFiltersHint")} />
+          <EmptyBlock title={t("noPagesMatch")} />
         ) : (
           <DataTable minWidthRem={0} ariaLabel={t("crawledPagesTitle")}>
             <THead>

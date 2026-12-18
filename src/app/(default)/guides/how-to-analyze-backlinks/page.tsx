@@ -70,10 +70,9 @@ export default async function GuideBacklinkAnalysisPage() {
         <span className="font-mono text-xs text-brand">
           {locale === "zh" ? "指南" : "GUIDE"}
         </span>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink mb-2">
+        <h1 className="mt-3 mb-10 font-display text-3xl font-semibold text-ink">
           {t("title")}
         </h1>
-        <p className="font-sans text-sm text-ink-60 mb-12">{t("subtitle")}</p>
 
         {/* Intro */}
         <section className="mb-14">
@@ -185,7 +184,6 @@ export default async function GuideBacklinkAnalysisPage() {
         {/* CTA */}
         <div className="mt-8 card-a p-6 text-center">
           <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
-          <p className="font-sans text-sm text-ink-60 mb-4">{t("cta.subtitle")}</p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary inline-block px-6 py-2">
               {locale === "zh" ? "免费注册" : "Start free"}

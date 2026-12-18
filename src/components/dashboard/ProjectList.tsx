@@ -132,9 +132,6 @@ export default function ProjectList({ projects, alerts }: ProjectListProps) {
                 <div className="mt-3 font-sans text-sm font-medium text-ink">
                   {t("emptyTitle")}
                 </div>
-                <div className="mt-1 font-sans text-xs text-ink-40">
-                  {t("emptyHint")}
-                </div>
                 <button
                   onClick={openCreateProject}
                   className="btn-primary mt-6"
@@ -260,7 +257,6 @@ export default function ProjectList({ projects, alerts }: ProjectListProps) {
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
             <ChartCard
               title={t("healthByProject")}
-              subtitle={t("healthByProjectSub")}
               height={Math.max(220, healthData.length * 32 + 80)}
               className="lg:col-span-7"
             >
@@ -268,7 +264,6 @@ export default function ProjectList({ projects, alerts }: ProjectListProps) {
             </ChartCard>
             <ChartCard
               title={t("alerts7d")}
-              subtitle={t("alerts7dSub", { count: alerts.length })}
               height={260}
               className="lg:col-span-5"
             >
@@ -359,9 +354,6 @@ export default function ProjectList({ projects, alerts }: ProjectListProps) {
         {/* 最终核对：完整项目 UUID（与 DELETE 请求 ?id= 参数一致） */}
         <p className="mt-2 font-mono text-xs break-all text-ink-40">
           ID: {deleteTarget?.id}
-        </p>
-        <p className="mt-2 font-sans text-xs text-ink-40">
-          {t("deleteNote")}
         </p>
       </Modal>
 

@@ -30,7 +30,9 @@ import IssuesCenter from "@/components/audit/IssuesCenter";
 import CrawledPages from "@/components/audit/CrawledPages";
 import { LinkingSection, StructuredDataSection, AiSearchSection, CrawlerStatsSection } from "@/components/audit/Analysis";
 import HistorySection from "@/components/audit/HistorySection";
+import FindingsLoopSummary from "@/components/audit/FindingsLoopSummary";
 import type { DashboardSnapshot } from "@/lib/seo/audit-dashboard";
+import { normalizeDomain } from "@/lib/seo/domain";
 
 const severityConfig = {
   error: { badge: "badge-err", bar: "#EF4444", text: "text-neg", dot: "bg-neg" },
@@ -53,7 +55,7 @@ interface IssueGroup {
 interface AuditData {
   id: number;
   domain: string;
-  status: "running" | "completed" | "failed";
+  status: "running" | "completed" | "completed_with_warnings" | "failed";
   pagesCrawled: number;
   healthScore: number | null;
   errors: number;
@@ -68,6 +70,13 @@ interface AuditData {
   pagesDetail?: Array<{ url: string; responseTimeMs: number; status: number; ok: boolean }>;
   dashboard: DashboardSnapshot | null;
   error?: string | null;
+  engineVersion?: string | null;
+  ruleSetVersion?: string | null;
+  pagesOk?: number | null;
+  pagesFailed?: number | null;
+  scanScope?: string | null;
+  dataSource?: string | null;
+  errorCode?: string | null;
 }
 
 type AuditDepth = "quick" | "full";
@@ -200,12 +209,31 @@ function AuditPageInner() {
   //   3. 刷新 / 前进后退：localStorage 里的当前项目由 Provider 恢复，本页得到同一个项目；
   //   4. 上次审计域名只在"没有可用项目"时兜底（例如未登录访客）。
   const appliedProjectRef = useRef<string | null | undefined>(undefined);
+  const appliedUrlDomainRef = useRef<string | null>(null);
   useEffect(() => {
+    // 1) URL ?domain=（首页 Hero / 站内深链传入）：这是显式范围，不被全局项目覆盖。
+    //    必须把 URL 域名规范化后回填到输入框，否则游客进入审计页时 domain 为空，
+    //    点击 Quick Audit 会得到 400 DOMAIN_REQUIRED。
+    const rawUrlDomain = (searchParams.get("domain") ?? "").trim();
+    if (rawUrlDomain) {
+      const normalizedUrlDomain = normalizeDomain(rawUrlDomain);
+      if (normalizedUrlDomain) {
+        if (appliedUrlDomainRef.current !== normalizedUrlDomain) {
+          appliedUrlDomainRef.current = normalizedUrlDomain;
+          appliedProjectRef.current = undefined;
+          setDomain(normalizedUrlDomain);
+        }
+        return;
+      }
+      // 非法 URL 域名：忽略该参数并回落到正常初始化（不把非法值写进输入框，
+      // 也不让它覆盖当前项目/上次审计域名）
+      appliedUrlDomainRef.current = null;
+    } else {
+      appliedUrlDomainRef.current = null;
+    }
     if (projectsLoading) return;
-    // URL 明确指定域名：这是显式范围，不被全局项目无条件覆盖
-    if ((searchParams.get("domain") ?? "").trim()) return;
-    // 同一个项目只应用一次（避免 setDomain 自我循环 / 覆盖用户手动输入）。
-    // 首次必须应用：activeId 可能为 null（无项目的访客），此时要靠 last-audit-domain 兜底。
+    // 2) 同一个项目只应用一次（避免 setDomain 自我循环 / 覆盖用户手动输入）。
+    //    首次必须应用：activeId 可能为 null（无项目的访客），此时要靠 last-audit-domain 兜底。
     if (appliedProjectRef.current !== undefined && appliedProjectRef.current === activeId) return;
 
     let lastAuditDomain = "";
@@ -298,7 +326,7 @@ function AuditPageInner() {
           const data = pollJson.data;
           if (!data) continue;
           if (typeof data.pagesCrawled === "number") setProgressPages(data.pagesCrawled);
-          if (data.status === "completed" || data.status === "failed") break;
+          if (data.status === "completed" || data.status === "completed_with_warnings" || data.status === "failed") break;
         } catch {
           // 网络抖动：下轮重试
         }
@@ -359,7 +387,7 @@ function AuditPageInner() {
               const data = pollJson.data;
               if (!data) break;
               if (typeof data.pagesCrawled === "number") setProgressPages(data.pagesCrawled);
-              if (data.status === "completed" || data.status === "failed") {
+              if (data.status === "completed" || data.status === "completed_with_warnings" || data.status === "failed") {
                 finalStatus = data.status;
                 break;
               }
@@ -371,7 +399,7 @@ function AuditPageInner() {
             const pollRes = await fetch(`/api/audit/latest?domain=${encodeURIComponent(domain.trim())}`, { cache: "no-store" });
             const pollJson = await pollRes.json();
             const status = pollJson.data?.status;
-            if (status === "completed" || status === "failed") {
+            if (status === "completed" || status === "completed_with_warnings" || status === "failed") {
               finalStatus = status;
               break;
             }
@@ -380,9 +408,9 @@ function AuditPageInner() {
         }
         // 完成后仅取一次完整结果（删除原先的重复 latest 请求）
         const finalAudit = await loadLatest(domain);
-        if (finalAudit?.status === "completed" || finalStatus === "completed") {
-          show(t("toastDone", { score: finalAudit?.healthScore ?? 0, pages: finalAudit?.dashboard?.pagesCrawled ?? finalAudit?.pagesCrawled ?? 0 }), "success");
-          // 业务事件：轮询确认为 completed（真实完成，非点击）
+        if (finalAudit?.status === "completed" || finalAudit?.status === "completed_with_warnings" || finalStatus === "completed" || finalStatus === "completed_with_warnings") {
+          show(t("toastDone", { score: finalAudit?.healthScore ?? 0, pages: finalAudit?.dashboard?.pagesCrawled ?? finalAudit?.pagesCrawled ?? 0 }), finalAudit?.status === "completed_with_warnings" ? "info" : "success");
+          // 业务事件：轮询确认为完成（真实完成，非点击）
           track("audit_completed", {
             refId: json.data?.auditId,
             domain: domain.trim(),
@@ -399,8 +427,8 @@ function AuditPageInner() {
           show(t("recordMissing"), "error");
         }
       } else {
-        if (json.data?.status === "completed") {
-          show(t("toastDone", { score: json.data?.healthScore ?? 0, pages: json.data?.pagesCrawled ?? 0 }), "success");
+        if (json.data?.status === "completed" || json.data?.status === "completed_with_warnings") {
+          show(t("toastDone", { score: json.data?.healthScore ?? 0, pages: json.data?.pagesCrawled ?? 0 }), json.data?.status === "completed_with_warnings" ? "info" : "success");
           track("audit_completed", {
             refId: json.data?.auditId,
             domain: domain.trim(),
@@ -463,6 +491,29 @@ function AuditPageInner() {
     if (!audit) return;
     setSaving(true);
     try {
+      // 保存时附带当时的问题/行动/验证真实快照（读取失败不阻断保存，报告页仍会按域名实时读取）
+      let loopSnapshot: unknown = null;
+      try {
+        const loopRes = await fetch(`/api/findings?domain=${encodeURIComponent(audit.domain)}&audit=${audit.id}`, { cache: "no-store" });
+        if (loopRes.ok) {
+          const loopJson = await loopRes.json();
+          const d = loopJson?.data;
+          if (d) {
+            loopSnapshot = {
+              counts: d.counts,
+              verification: d.verification ?? null,
+              actions: (d.actions ?? []).map((a: { id: number; title: string; status: string; verifiedAt?: string | null }) => ({
+                id: a.id,
+                title: a.title,
+                status: a.status,
+                verifiedAt: a.verifiedAt ?? null,
+              })),
+            };
+          }
+        }
+      } catch {
+        loopSnapshot = null;
+      }
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -470,9 +521,29 @@ function AuditPageInner() {
           type: "audit",
           title: t("reportTitle", { domain: audit.domain }),
           data_json: JSON.stringify({
+            auditId: audit.id,
+            domain: audit.domain,
+            depth: (audit.dashboard as { depth?: string } | null | undefined)?.depth ?? activeDepth,
+            status: audit.status,
+            engineVersion: audit.engineVersion ?? (audit.dashboard as { engineVersion?: string } | null | undefined)?.engineVersion ?? null,
+            ruleSetVersion: audit.ruleSetVersion ?? (audit.dashboard as { ruleSetVersion?: string } | null | undefined)?.ruleSetVersion ?? null,
+            scanScope: audit.scanScope ?? null,
+            dataSource: audit.dataSource ?? null,
+            pagesCrawled: audit.dashboard ? audit.dashboard.pagesCrawled : audit.pagesCrawled,
+            pagesOk: audit.pagesOk ?? null,
+            pagesFailed: audit.pagesFailed ?? null,
             healthScore: audit.healthScore,
+            errors: audit.errors,
+            warnings: audit.warnings,
+            notices: audit.notices,
             issues: audit.issues,
             coverage: audit.coverage,
+            comparison: audit.comparison,
+            history: audit.history,
+            error: audit.error ?? null,
+            errorCode: audit.errorCode ?? null,
+            loop: loopSnapshot,
+            savedAt: new Date().toISOString(),
           }),
           project_id: null,
         }),
@@ -506,7 +577,7 @@ function AuditPageInner() {
     await loadLatest(d);
   };
 
-  const hasResult = audit && audit.status === "completed";
+  const hasResult = audit && (audit.status === "completed" || audit.status === "completed_with_warnings");
   const hasFailed = audit && audit.status === "failed";
   const hasDashboard = !!audit?.dashboard;
   // 历史审计视图：URL audit 参数指向的记录被成功加载且不是最新一次
@@ -514,18 +585,35 @@ function AuditPageInner() {
   const isHistoricalView = !!(
     auditParam &&
     audit &&
-    audit.status === "completed" &&
+    (audit.status === "completed" || audit.status === "completed_with_warnings") &&
     String(audit.id) === auditParam &&
     latestHistoryId !== null &&
     audit.id !== latestHistoryId
   );
-  // 抓取失败（起始页未能解析）：审计行虽标记 completed，但没有任何检查真正执行——
+  // 抓取失败（起始页未能解析）：审计行虽标记完成，但没有任何检查真正执行——
   // 不能把「无法判断」渲染成健康分 0/100 + 检查项全部通过。按失败路径呈现真实原因与恢复动作。
   const unusableAudit =
-    audit?.status === "completed" && audit.issues.some((i) => i.checkId === "startpage-unparsed");
+    (audit?.status === "completed" || audit?.status === "completed_with_warnings") &&
+    audit.issues.some((i) => i.checkId === "startpage-unparsed");
   const unusableDetail = unusableAudit
     ? audit.issues.find((i) => i.checkId === "startpage-unparsed")
     : null;
+  // 覆盖范围警告：抓取失败页数 > 0 或触达页面上限（partial）——结果可用，但未检查部分不能被当作已解决
+  const pagesFailedCount = audit?.pagesFailed ?? 0;
+  const coverageWarning =
+    hasResult &&
+    !unusableAudit &&
+    (audit.status === "completed_with_warnings" ||
+      pagesFailedCount > 0 ||
+      audit.dashboard?.partial === true ||
+      audit.errorCode === "PAGES_FAILED" ||
+      audit.errorCode === "PARTIAL_CRAWL");
+  const scopeLabel = (scope: string | null | undefined) => {
+    if (scope?.startsWith("full")) return t("scopeFull");
+    if (scope?.startsWith("quick")) return t("scopeQuick");
+    return null;
+  };
+  const dataSourceLabel = audit?.dataSource === "live-crawl" ? t("sourceLive") : (audit?.dataSource ?? null);
 
   // 访客注册跳转：带上当前域名，注册后直接回到同域名的审计页
   const signupHref = `/signup?redirect=${encodeURIComponent(domain.trim() ? `/app/audit?domain=${encodeURIComponent(domain.trim())}` : "/app/audit")}`;
@@ -575,10 +663,6 @@ function AuditPageInner() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between print:hidden">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("title")}</h1>
-          {/* 范围说明随实际可用深度切换：仅当套餐具备 full_audit 权限时才宣称多页抓取
-              （上限 50 页）；游客 / 免费用户在加载期间即按 Quick（仅首页 1 页）如实说明。
-              只切换文案，不改变抓取数量、套餐权益或审计逻辑。 */}
-          <p className="mt-1 font-sans text-sm text-ink-60">{t(canFullAudit ? "subtitle" : "subtitleQuick")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -638,16 +722,20 @@ function AuditPageInner() {
             {projectsLoading ? (
               <div className="h-10 w-44 animate-pulse rounded-md border border-line bg-paper" />
             ) : (
-              <DomainSelect value={domain} onChange={setDomain} className="min-w-0 max-w-full rounded-md border border-line bg-card px-2 py-1.5 font-mono text-xs text-ink focus:border-ink-25 focus:outline-none" />
+              <DomainSelect value={domain} onChange={setDomain} suppressProjectLoadError={isGuest} className="min-w-0 max-w-full rounded-md border border-line bg-card px-2 py-1.5 font-mono text-xs text-ink focus:border-ink-25 focus:outline-none" />
             )}
             <button type="submit" className="btn-secondary px-2 py-1.5 text-xs">{t("viewBtn")}</button>
           </form>
           {audit ? (
             <>
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-pos" aria-hidden />
-                {t("statusCompleted")}
-              </span>
+              {audit.status === "running" && <span className="text-warn">{t("auditInProgress")}</span>}
+              {audit.status === "failed" && <span className="text-neg">{t("failedTitle")}</span>}
+              {hasResult && (
+                <span className="flex items-center gap-1.5">
+                  <span className={`h-1.5 w-1.5 rounded-full ${audit.status === "completed_with_warnings" ? "bg-warn" : "bg-pos"}`} aria-hidden />
+                  {audit.status === "completed_with_warnings" ? t("statusCompletedWithWarnings") : t("statusCompleted")}
+                </span>
+              )}
               <span>·</span>
               <span>{t("lastAuditColon")}{formatTime(audit.finishedAt ?? audit.startedAt)}</span>
               <span>·</span>
@@ -656,16 +744,38 @@ function AuditPageInner() {
                 {/* P1-6：单一可信来源——V2 用 dashboard 快照，legacy 才读 DB 列 */}
                 <b className="text-ink">{audit.dashboard ? audit.dashboard.pagesCrawled : audit.pagesCrawled}</b>
               </span>
+              {typeof audit.pagesOk === "number" ? (
+                <>
+                  <span>·</span>
+                  <span>
+                    {t("pagesOkLabel")} <b className="text-ink">{audit.pagesOk}</b>
+                  </span>
+                </>
+              ) : null}
+              {pagesFailedCount > 0 ? (
+                <>
+                  <span>·</span>
+                  <span className="text-warn">
+                    {t("pagesFailedLabel")} <b>{pagesFailedCount}</b>
+                  </span>
+                </>
+              ) : null}
               <span>·</span>
               <span className="badge-info">{audit.dashboard?.depth === "full" ? t("depthFull") : t("depthQuick")}</span>
-              {audit.dashboard?.partial ? <span className="badge-warn">{t("partialAudit")}</span> : null}
+              {(scopeLabel(audit.scanScope) ?? dataSourceLabel) ? (
+                <>
+                  {scopeLabel(audit.scanScope) ? <span className="badge-info">{scopeLabel(audit.scanScope)}</span> : null}
+                  {dataSourceLabel ? <span className="badge-info">{dataSourceLabel}</span> : null}
+                </>
+              ) : null}
+              {hasResult && (audit.dashboard?.partial || pagesFailedCount > 0 || audit.status === "completed_with_warnings") ? (
+                <span className="badge-warn">{t("partialAudit")}</span>
+              ) : null}
               {audit.dashboard?.engineVersion ? <span className="badge-info">engine {audit.dashboard.engineVersion} · rules {audit.dashboard.ruleSetVersion}</span> : null}
             </>
           ) : domain.trim() ? (
             <span>{t("noAuditRecord")}</span>
           ) : null}
-          {audit?.status === "running" && <span className="text-warn">{t("auditInProgress")}</span>}
-          {audit?.status === "failed" && <span className="text-neg">{t("failedTitle")}</span>}
         </div>
       )}
 
@@ -687,6 +797,22 @@ function AuditPageInner() {
           >
             {t("backToLatest")}
           </button>
+        </div>
+      )}
+
+      {/* ===== 覆盖范围警告：审计可用但存在未检查部分（抓取失败页 / 触达抓取上限） ===== */}
+      {!loading && coverageWarning && audit && (
+        <div className="mt-4 flex items-start gap-3 rounded-lg border border-warn/30 bg-warn/5 px-4 py-3 print:hidden">
+          <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-warn/15 font-mono text-xs text-warn">!</span>
+          <div className="min-w-0">
+            <div className="font-display text-sm font-semibold text-ink">{t("coverageWarningTitle")}</div>
+            {audit.error ? <p className="mt-1 break-all font-sans text-xs text-ink-60">{audit.error}</p> : null}
+            <p className="mt-1 font-sans text-xs text-ink-60">
+              {audit.dashboard?.partial
+                ? t("coverageWarningPartial")
+                : t("coverageWarningBody", { ok: audit.pagesOk ?? audit.pagesCrawled ?? 0, failed: pagesFailedCount })}
+            </p>
+          </div>
         </div>
       )}
 
@@ -749,7 +875,6 @@ function AuditPageInner() {
             </svg>
           </div>
           <div className="mt-3 text-sm font-medium text-ink">{t("emptyProjectsTitle")}</div>
-          <p className="mt-1 text-xs text-ink-40">{t("emptyProjectsHint")}</p>
         </div>
       )}
 
@@ -810,6 +935,8 @@ function AuditPageInner() {
               onClearLink={() => navigate({ search: "", issue: "" })}
             />
           )}
+          {/* 问题与行动闭环摘要（真实验证结果 / 行动进展 / 验证历史） */}
+          <FindingsLoopSummary domain={audit.domain} auditId={audit.id} />
         </div>
       )}
       {/* 无审计记录 */}
@@ -876,7 +1003,6 @@ function AuditPageInner() {
               <Link href={signupHref} className="btn-primary flex items-center justify-center">
                 {t("guestCtaBtn")}
               </Link>
-              <p className="font-sans text-xs text-ink-40">{t("guestExportNote")}</p>
             </>
           ) : (
             <div className="flex flex-col gap-2">
@@ -890,7 +1016,7 @@ function AuditPageInner() {
               <button onClick={handleSaveToReports} disabled={exporting || saving} className="btn-secondary disabled:opacity-60">
                 {saving ? t("saving") : t("saveToReports")}
               </button>
-              {audit?.status === "completed" && audit.domain && (
+              {(audit?.status === "completed" || audit?.status === "completed_with_warnings") && audit.domain && (
                 <Link
                   href={`/app/reports/audit?domain=${encodeURIComponent(audit.domain)}&audit=${audit.id}`}
                   target="_blank"
@@ -901,10 +1027,6 @@ function AuditPageInner() {
               )}
             </div>
           )}
-          <p className="font-sans text-xs text-ink-40">
-            {t("exportNote1")}<br />
-            {t("exportNote2")}
-          </p>
         </div>
       </Modal>
 
@@ -918,6 +1040,14 @@ function AuditPageInner() {
             issues={audit.issues.map((i) => ({ type: i.checkId, severity: i.severity, url: i.sampleUrl, detail: i.detail, suggestion: i.suggestion ?? "" }))}
             coverage={audit.coverage.map((c) => ({ id: c.id, name: c.name, passed: c.passed }))}
             generatedAt={formatTime(audit.finishedAt ?? audit.startedAt)}
+            auditId={audit.id}
+            status={audit.status}
+            scanScope={audit.scanScope ?? null}
+            dataSource={audit.dataSource ?? null}
+            pagesOk={audit.pagesOk ?? null}
+            pagesFailed={audit.pagesFailed ?? null}
+            warningText={audit.error ?? null}
+            history={audit.history.map((h) => ({ id: h.id, score: h.score, issuesCount: h.issuesCount, checkedAt: h.checkedAt }))}
           />
         </div>
       )}

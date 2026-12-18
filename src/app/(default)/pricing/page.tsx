@@ -99,6 +99,9 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // 正在创建支付订单的 plan key（防止重复提交）
   const [purchasing, setPurchasing] = useState<string | null>(null);
+  // 收费总闸真实状态（服务端 /api/plans 下发）：默认 false（fail-closed），
+  // 关闭时付费卡 CTA 为不可点击占位，不发起任何 checkout 请求。
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
 
   // 当前用户套餐：undefined = 加载中；null = 未登录（anonymous/free）
   // 401 视为未登录，不是系统错误
@@ -137,6 +140,7 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
         const json = await res.json();
         if (!cancelled && res.ok && Array.isArray(json.data)) {
           setPlans(json.data as PlanInfo[]);
+          setCheckoutEnabled(json.checkoutEnabled === true);
         } else if (!cancelled && initialPlans === null) {
           setErrorMsg(t("pricing.loadFailed"));
         }
@@ -153,6 +157,11 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
   // POST /api/payment/creem/create → 服务端创建 pending 订单 + Creem checkout → 跳转支付
   // 前端不传金额 / Product ID，仅传 plan key；支付结果以 Creem webhook 为准
   async function handleCheckoutClick(plan?: "lite" | "pro" | "custom") {
+    if (!checkoutEnabled) {
+      // 总闸关闭：不发起任何 checkout 请求（双保险，按钮已禁用）
+      show(t("pricing.checkoutClosedNotice"), "info");
+      return;
+    }
     if (!plan) {
       show(t("pricing.paymentMigrating"), "info");
       return;
@@ -243,7 +252,12 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
         ctaHref: display.ctaHref,
         highlighted: display.highlighted,
       },
-      { renew: tp("cta.renew"), noDowngrade: tp("cta.noDowngrade") }
+      {
+        renew: tp("cta.renew"),
+        noDowngrade: tp("cta.noDowngrade"),
+        checkoutUnavailable: t("pricing.checkoutUnavailable"),
+      },
+      { checkoutEnabled }
     );
     return { display, features, state };
   });
@@ -264,7 +278,12 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
             ctaHref: customPlan.display.ctaHref,
             highlighted: customPlan.display.highlighted,
           },
-          { renew: tp("cta.renew"), noDowngrade: tp("cta.noDowngrade") }
+          {
+            renew: tp("cta.renew"),
+            noDowngrade: tp("cta.noDowngrade"),
+            checkoutUnavailable: t("pricing.checkoutUnavailable"),
+          },
+          { checkoutEnabled }
         ),
       }
     : null;
@@ -279,6 +298,18 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
       <Navbar />
 
       <PricingHero />
+
+      {/* 收费总闸关闭时的如实提示：付费购买尚未开放，功能与价格仅作参考 */}
+      {!checkoutEnabled && (
+        <div className="wide-shell mx-auto px-6 pb-6">
+          <p
+            role="status"
+            className="mx-auto max-w-3xl rounded-md border border-line bg-card px-4 py-3 text-center font-sans text-xs leading-5 text-ink-60"
+          >
+            {t("pricing.checkoutClosedNotice")}
+          </p>
+        </div>
+      )}
 
       {/* 定价卡 */}
       <div className="pb-0">

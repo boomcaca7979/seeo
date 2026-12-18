@@ -3,6 +3,7 @@
 // POST：更新配置，重启定时任务
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
   getAutomationSettings,
   updateAutomationSettings,
@@ -18,7 +19,15 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const settings = await getAutomationSettings(userId);
   if (!settings) {
     return NextResponse.json({ error: "配置不存在", code: "SETTINGS_NOT_FOUND" }, { status: 404 });
@@ -31,7 +40,15 @@ export async function POST(request: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   let body: Record<string, unknown>;
   try {
     body = await request.json();

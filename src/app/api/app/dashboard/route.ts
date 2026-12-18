@@ -13,6 +13,7 @@
 
 import { NextResponse } from "next/server";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { createServer } from "@/lib/supabase/server";
 import { listProjectsWithMetrics, listProjectsWithMetricsForUser } from "@/lib/db";
@@ -26,7 +27,17 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  // 双身份拆分：Supabase projects 查询走 RLS 会话（不需要显式 id）；
+  // Turso 业务面（项目指标 / workspace 概况）必须用解析后的 tursoUserId。
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
 
   const { searchParams } = new URL(req.url);
   const projectId = (searchParams.get("projectId") ?? "").trim();

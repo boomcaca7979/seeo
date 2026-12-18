@@ -1012,8 +1012,6 @@ function KeywordOverviewInner() {
             <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               {t("heroTitle")}
             </h1>
-            <p className="mx-auto mt-3 max-w-xl font-sans text-sm text-ink-60">{t("heroSubtitle")}</p>
-            <p className="mx-auto mt-2 max-w-xl font-sans text-xs text-ink-40">{t("scopeNote")}</p>
           </div>
           <div className="mt-8">
             <KeywordSearchHero
@@ -1032,14 +1030,13 @@ function KeywordOverviewInner() {
           </div>
           <div className="mx-auto mt-10 grid max-w-3xl grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { title: t("featureVariantsTitle"), desc: t("featureVariantsDesc") },
-              { title: t("featureQuestionsTitle"), desc: t("featureQuestionsDesc") },
-              { title: t("featureClustersTitle"), desc: t("featureClustersDesc") },
-              { title: t("featureSerpTitle"), desc: t("featureSerpDesc") },
-            ].map((f) => (
-              <div key={f.title} className="card-a p-4">
-                <div className="font-sans text-sm font-semibold text-ink">{f.title}</div>
-                <p className="mt-1 font-sans text-xs text-ink-40">{f.desc}</p>
+              t("featureVariantsTitle"),
+              t("featureQuestionsTitle"),
+              t("featureClustersTitle"),
+              t("featureSerpTitle"),
+            ].map((title) => (
+              <div key={title} className="card-a p-4">
+                <div className="font-sans text-sm font-semibold text-ink">{title}</div>
               </div>
             ))}
           </div>
@@ -1108,7 +1105,6 @@ function KeywordOverviewInner() {
               <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-2xl">
                 {expand ? `${t("resultTitle")}${expand.seed}` : t("title")}
               </h1>
-              <p className="mt-1 font-sans text-xs text-ink-40">{t("scopeNote")}</p>
               {/* 市场/设备/日期选择行（Semrush 蓝色下拉风格；日期为数据获取日，非筛选器） */}
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <label className="flex items-center gap-1">
@@ -1332,22 +1328,24 @@ function KeywordOverviewInner() {
                     <MetricValue value={seedVolume === null ? null : formatNumber(seedVolume, locale)} />
                     <span className="text-xl leading-none" title={display(location)} aria-hidden="true">{MARKET_FLAG[location] ?? "🌐"}</span>
                   </div>
-                  <div className="mt-1 font-sans text-xs text-ink-40">
-                    {seedVolume === null
-                      ? metricsNotInPlan
+                  {seedVolume === null && (
+                    <div className="mt-1 font-sans text-xs text-ink-40">
+                      {metricsNotInPlan
                         ? t("volumeNaPlanNotIncluded")
-                        : metricsState === "unconfigured" ? t("volumeNaUnconfigured") : t("volumeNaNoData")
-                      : t("volumeSourceNote")}
-                  </div>
+                        : metricsState === "unconfigured" ? t("volumeNaUnconfigured") : t("volumeNaNoData")}
+                    </div>
+                  )}
                   <CardDivider />
                   <MetricLabel>{t("metricKd")}</MetricLabel>
                   <div className="mt-2 flex items-center justify-between gap-3">
                     <MetricValue value={seedKd === null ? null : String(Math.round(seedKd))} />
                     <KdRing value={seedKd} />
                   </div>
-                  <p className="mt-2 font-sans text-xs leading-relaxed text-ink-40">
-                    {metricsNotInPlan ? t("kdNaPlanNotIncluded") : t("kdNaNote")}
-                  </p>
+                  {seedKd === null && (
+                    <p className="mt-2 font-sans text-xs leading-relaxed text-ink-40">
+                      {metricsNotInPlan ? t("kdNaPlanNotIncluded") : t("kdNaNote")}
+                    </p>
+                  )}
                 </div>
 
                 {/* 栏 2：搜索结果 + 快照捕获条形列表（全部为本次快照真实计数） */}
@@ -1440,9 +1438,11 @@ function KeywordOverviewInner() {
                       </div>
                     )}
                   </div>
-                  <div className="mt-1.5 font-sans text-xs text-ink-40">
-                    {trends.data.TIMESERIES ? t("trendNote", { range: trends.data.TIMESERIES.dateRange }) : t("trendIndexNote")}
-                  </div>
+                  {trends.data.TIMESERIES && (
+                    <div className="mt-1.5 font-sans text-xs text-ink-40">
+                      {t("trendNote", { range: trends.data.TIMESERIES.dateRange })}
+                    </div>
+                  )}
                 </div>
 
                 {/* 栏 4：CPC + 竞争密度 + 广告位 + SERP 竞争信号 */}
@@ -1459,17 +1459,17 @@ function KeywordOverviewInner() {
                             : seedCpc.toFixed(2)
                     }
                   />
-                  <div className="mt-1 font-sans text-xs text-ink-40">
-                    {seedCpc === null
-                      ? metricsNotInPlan
+                  {seedCpc === null && (
+                    <div className="mt-1 font-sans text-xs text-ink-40">
+                      {metricsNotInPlan
                         ? t("volumeNaPlanNotIncluded")
-                        : metricsState === "unconfigured" ? t("volumeNaUnconfigured") : t("cpcNaNoData")
-                      : t("volumeSourceNote")}
-                  </div>
+                        : metricsState === "unconfigured" ? t("volumeNaUnconfigured") : t("cpcNaNoData")}
+                    </div>
+                  )}
                   <CardDivider />
                   <MetricLabel>{t("metricCompetitionDensity")}</MetricLabel>
                   <MetricValue value={seedCd === null ? null : seedCd.toFixed(2)} />
-                  <div className="mt-1 font-sans text-xs text-ink-40">{t("cdNaNote")}</div>
+                  {seedCd === null && <div className="mt-1 font-sans text-xs text-ink-40">{t("cdNaNote")}</div>}
                   <CardDivider />
                   <div className="flex items-end justify-between gap-3">
                     <div>
@@ -1710,7 +1710,6 @@ function KeywordOverviewInner() {
                     )}
                   </div>
                 </div>
-                <p className="mt-6 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("intentNote")}</p>
               </section>
 
               {/* ===== 趋势与地区需求 ===== */}
@@ -1718,7 +1717,6 @@ function KeywordOverviewInner() {
                 {/* 地区热度（Trends 相对指数 0-100） */}
                 <ChartFrame
                   title={t("geoTitle")}
-                  subtitle={t("geoSubtitle")}
                   legend={
                     trends.data.GEO_MAP_0
                       ? [{ label: t("trendIndexLabel"), tone: "accent" as const, color: RK.accent }]
@@ -1726,7 +1724,6 @@ function KeywordOverviewInner() {
                   }
                   isEmpty={trends.phases.GEO_MAP_0 === "done" && (trends.data.GEO_MAP_0?.geoInterest?.length ?? 0) === 0}
                   emptyTitle={t("geoEmpty")}
-                  emptyHint={t("trendFailedHint")}
                   showEmptyIcon={false}
                   chartHeight={trends.phases.GEO_MAP_0 === "done" && (trends.data.GEO_MAP_0?.geoInterest?.length ?? 0) > 0 ? Math.max(200, Math.min((trends.data.GEO_MAP_0?.geoInterest?.length ?? 0), 10) * 30 + 56) : undefined}
                   chart={
@@ -1756,15 +1753,14 @@ function KeywordOverviewInner() {
                     ) : undefined
                   }
                 >
-                  <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
-                    {trends.phases.GEO_MAP_0 === "loading" ? tc("loading") : t("trendIndexNote")}
-                  </p>
+                  {trends.phases.GEO_MAP_0 === "loading" && (
+                    <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{tc("loading")}</p>
+                  )}
                 </ChartFrame>
 
                 {/* 时间趋势（完整曲线） */}
                 <ChartFrame
                   title={t("timeseriesTitle")}
-                  subtitle={t("timeseriesSubtitle")}
                   legend={
                     trends.data.TIMESERIES
                       ? [{ label: t("trendIndexLabel"), tone: "accent" as const, color: RK.accent }]
@@ -1772,7 +1768,6 @@ function KeywordOverviewInner() {
                   }
                   isEmpty={trends.phases.TIMESERIES === "done" && (trends.data.TIMESERIES?.timeline?.length ?? 0) === 0}
                   emptyTitle={t("timeseriesEmpty")}
-                  emptyHint={t("trendFailedHint")}
                   showEmptyIcon={false}
                   chartHeight={240}
                   chart={
@@ -1800,9 +1795,9 @@ function KeywordOverviewInner() {
                     ) : undefined
                   }
                 >
-                  <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
-                    {trends.phases.TIMESERIES === "loading" ? tc("loading") : t("trendIndexNote")}
-                  </p>
+                  {trends.phases.TIMESERIES === "loading" && (
+                    <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{tc("loading")}</p>
+                  )}
                 </ChartFrame>
               </div>
 
@@ -1822,7 +1817,6 @@ function KeywordOverviewInner() {
                       title={block.title}
                       isEmpty={block.phase === "done" && top.length === 0 && rising.length === 0}
                       emptyTitle={t("relatedEmpty")}
-                      emptyHint={t("trendFailedHint")}
                       showEmptyIcon={false}
                     >
                       {block.phase === "loading" ? (
@@ -1879,7 +1873,6 @@ function KeywordOverviewInner() {
               <section className="card-a mt-4 p-5">
                 <header>
                   <h2 className="font-display text-xl font-semibold tracking-tight text-ink">{t("gscTitle")}</h2>
-                  <p className="mt-0.5 font-sans text-xs text-ink-40">{t("gscSubtitle")}</p>
                 </header>
                 {gscPhase === "checking" && <p className="mt-3 font-sans text-xs text-ink-40">{tc("loading")}</p>}
                 {gscPhase === "noprovider" && (
@@ -1958,7 +1951,6 @@ function KeywordOverviewInner() {
                 <div className="card-a flex flex-col justify-between p-5">
                   <div>
                     <h3 className="font-sans text-base font-semibold text-ink">{t("opportunityTitle")}</h3>
-                    <p className="mt-1 font-sans text-xs text-ink-40">{t("opportunityDesc")}</p>
                   </div>
                   <a href={`/app/opportunities?keyword=${encodeURIComponent(expand.seed)}`} className="btn-secondary mt-4 h-9 w-fit px-4 text-sm">
                     {t("opportunityAction")}
@@ -1967,9 +1959,6 @@ function KeywordOverviewInner() {
                 <div className="card-a flex flex-col justify-between p-5">
                   <div>
                     <h3 className="font-sans text-base font-semibold text-ink">{t("gapTitle")}</h3>
-                    <p className="mt-1 font-sans text-xs text-ink-40">
-                      {activeProject?.activeDomain ? t("gapDescProject", { domain: activeProject.activeDomain }) : t("gapDescNoProject")}
-                    </p>
                   </div>
                   <Link href="/app/competitors" className="btn-secondary mt-4 h-9 w-fit px-4 text-sm">
                     {t("gapAction")}
@@ -2325,7 +2314,6 @@ function KeywordOverviewInner() {
               <section className="card-a mt-4 p-5">
                 <header>
                   <h2 className="font-display text-xl font-semibold tracking-tight text-ink">{t("signalTitle")}</h2>
-                  <p className="mt-0.5 font-sans text-xs text-ink-40">{t("signalSubtitle")}</p>
                 </header>
                 {!competitionSignal ? (
                   <p className="mt-3 font-sans text-xs text-ink-40">{t("signalUnavailable")}</p>

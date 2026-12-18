@@ -19,6 +19,7 @@ import type { ApiType } from "@/lib/db";
 import type { PlanLimits } from "@/lib/billing";
 import type { ApiUsage } from "@/lib/seo/types";
 import type { PlanTier } from "@/lib/auth";
+import { resolveAuthUserIdFromTurso } from "@/lib/identity/context";
 import {
   FeatureNotAllowedError,
   QuotaExceededError,
@@ -34,6 +35,16 @@ export {
   billingErrorToResponse,
   type BillingErrorBody,
 } from "@/lib/errors/billing-errors";
+
+/**
+ * 双身份（策略 B）plan 解析：guards 的入参 userId 是 Turso 域
+ * （用量/业务表归属键），plan 判定必须反向解析到 authUserId 再查 profiles。
+ * 解析失败/非 UUID 身份按 free 处理（只降级不放大权限）。
+ */
+async function planOfTursoUser(userId: string): Promise<PlanTier> {
+  const authUserId = await resolveAuthUserIdFromTurso(userId).catch(() => null);
+  return (await getUserPlan(authUserId ?? userId)).effectivePlan;
+}
 
 // ---------- 公共 API ----------
 
@@ -57,7 +68,7 @@ export async function requireFeature(
   userId: string,
   feature: Feature
 ): Promise<void> {
-  const { effectivePlan } = await getUserPlan(userId);
+  const effectivePlan = await planOfTursoUser(userId);
   const result = await checkFeature(userId, feature);
   if (!result.allowed) {
     throw new FeatureNotAllowedError(feature, effectivePlan, result.reason);
@@ -95,9 +106,17 @@ export async function requireQuota(
   userId: string,
   apiType: ApiType
 ): Promise<ApiUsage> {
-  const { effectivePlan } = await getUserPlan(userId);
+  const effectivePlan = await planOfTursoUser(userId);
   try {
-    return await consumeQuota(userId, apiType, effectivePlan);
+    const usage = await consumeQuota(userId, apiType, effectivePlan);
+    // 配额使用埋点（仅资源名；失败静默，不影响配额消耗结果）
+    try {
+      const { recordQuotaUsed } = await import("@/lib/analytics/server");
+      await recordQuotaUsed(userId, apiType);
+    } catch {
+      // analytics 失败不影响业务
+    }
+    return usage;
   } catch (e) {
     // 将 cache.ts 的 QuotaExceededError 转换为 billing-errors 的统一格式
     if (e instanceof Error && e.name === "QuotaExceededError") {
@@ -129,7 +148,7 @@ export async function peekQuota(
   userId: string,
   apiType: ApiType
 ): Promise<ApiUsage> {
-  const { effectivePlan } = await getUserPlan(userId);
+  const effectivePlan = await planOfTursoUser(userId);
   return peekUsage(userId, apiType, effectivePlan);
 }
 
@@ -150,7 +169,7 @@ export async function requirePlanLimit(
   limitField: keyof PlanLimits,
   code?: string
 ): Promise<void> {
-  const { effectivePlan } = await getUserPlan(userId);
+  const effectivePlan = await planOfTursoUser(userId);
   const limits = await getPlanLimits(effectivePlan);
   const limit = limits[limitField];
   if (typeof limit === "number" && currentCount >= limit) {
@@ -165,7 +184,7 @@ export async function requirePlanLimit(
 export async function getUserBillingContext(
   userId: string
 ): Promise<{ plan: PlanTier; limits: PlanLimits }> {
-  const { effectivePlan } = await getUserPlan(userId);
+  const effectivePlan = await planOfTursoUser(userId);
   const limits = await getPlanLimits(effectivePlan);
   return { plan: effectivePlan, limits };
 }

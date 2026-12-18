@@ -35,16 +35,9 @@ export default function Hero() {
       <div className="relative site-shell">
         {/* 标题 */}
         <div className="mx-auto max-w-4xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1 font-mono text-xs text-ink-60">
-            <span className="h-1.5 w-1.5 rounded-full bg-pos" />
-            {t("badge")}
-          </span>
-          <h1 className="mt-5 text-balance font-display text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-6xl">
+          <h1 className="text-balance font-display text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-6xl">
             {t("title")}
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base text-ink-60 sm:text-lg">
-            {t("subtitle")}
-          </p>
 
           {/* URL 快速审计入口：Hero 区第一互动 CTA（首屏可见，先于按钮与视觉面板） */}
           <UrlAuditBox />
@@ -90,10 +83,7 @@ export default function Hero() {
               ))}
             </div>
 
-            <div className="mt-5 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center">
-              <p className="font-sans text-sm leading-relaxed text-white/70">
-                {tp("sectionSubheading")}
-              </p>
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-white/10 pt-4">
               <Link
                 href="/app/audit"
                 className="inline-flex flex-none items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/90"

@@ -189,9 +189,9 @@ describe("BUG-39：缓存管理卡片小屏纵向堆叠", () => {
     expect(cache).toContain('<div className="min-w-0">');
   });
 
-  it("文案列仍是标题 + 说明两段，未被删减", () => {
+  it("文案列保留标题与条目数（说明性段落已按全站清理移除）", () => {
     expect(cache).toContain('{t("cacheTitle")}');
-    expect(cache).toContain('{t("cacheDesc")}');
     expect(cache).toContain('{t("cacheEntries")}');
+    expect(cache).not.toContain('{t("cacheDesc")}');
   });
 });

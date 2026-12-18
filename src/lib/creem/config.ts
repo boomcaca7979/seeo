@@ -66,6 +66,16 @@ export function getCreemConfig(): CreemConfig | null {
   };
 }
 
+/**
+ * 收费总闸（代码级默认关闭，fail-closed）。
+ * 仅当显式设置 PAYMENTS_ENABLED=true 时才允许创建 Creem Checkout。
+ * 未设置或任何其他值（"1"/"yes"/空…）一律关闭：当前阶段结论 C —— 仅免费，
+ * 不开启真实收费；即使 CREEM_API_KEY 已配置，也必须同时打开本开关才会发起支付。
+ */
+export function isPaymentCheckoutEnabled(): boolean {
+  return (process.env.PAYMENTS_ENABLED ?? "").trim() === "true";
+}
+
 /** Webhook secret（未配置返回空字符串，由调用方决定拒绝策略） */
 export function getCreemWebhookSecret(): string {
   return (process.env.CREEM_WEBHOOK_SECRET ?? "").trim();

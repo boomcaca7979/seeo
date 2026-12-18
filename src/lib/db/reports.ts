@@ -1,6 +1,8 @@
 // ===== 报告领域：reports + 报告导出查询 + alerts =====
 
 import { getAdapter } from "./migrations";
+import { getAuditById } from "./audits";
+import { getProjectById } from "./projects";
 import { parseAlertText, serializeAlertText } from "@/lib/alert-text";
 import type { LocalizedText } from "@/lib/seo/audit-ltext";
 
@@ -90,6 +92,19 @@ function rowToReport(row: Record<string, unknown>): ReportRow {
   };
 }
 
+export type ReportOwnershipErrorCode = "PROJECT_NOT_FOUND" | "AUDIT_NOT_FOUND" | "INVALID_ID";
+
+/** 创建报告时的关联资源归属校验失败（H-1：project_id / auditId 必须属于当前用户） */
+export class ReportOwnershipError extends Error {
+  code: ReportOwnershipErrorCode;
+  status: number;
+  constructor(code: ReportOwnershipErrorCode, message: string, status = 404) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
 export async function createReport(
   userId: string,
   projectId: number | null,
@@ -97,6 +112,48 @@ export async function createReport(
   title: string,
   dataJson: string
 ): Promise<number> {
+  let project: Awaited<ReturnType<typeof getProjectById>> = null;
+  if (projectId !== null) {
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new ReportOwnershipError("PROJECT_NOT_FOUND", "Project not found", 404);
+    }
+    project = await getProjectById(userId, projectId);
+    if (!project) {
+      throw new ReportOwnershipError("PROJECT_NOT_FOUND", "Project not found", 404);
+    }
+  }
+
+  // Report → Audit：审计快照内的 auditId 必须指向当前用户自己的审计，且 domain 与项目一致
+  if (type === "audit") {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(dataJson);
+    } catch {
+      parsed = null;
+    }
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const obj = parsed as Record<string, unknown>;
+      if (obj.auditId !== undefined && obj.auditId !== null) {
+        const auditId = typeof obj.auditId === "number" ? obj.auditId : Number(obj.auditId);
+        if (!Number.isInteger(auditId) || auditId <= 0) {
+          throw new ReportOwnershipError("INVALID_ID", "auditId 参数无效", 400);
+        }
+        const audit = await getAuditById(userId, auditId);
+        if (!audit) {
+          throw new ReportOwnershipError("AUDIT_NOT_FOUND", "审计记录不存在", 404);
+        }
+        const snapshotDomain = typeof obj.domain === "string" ? obj.domain.trim().toLowerCase() : "";
+        const auditDomain = audit.domain.trim().toLowerCase();
+        if (snapshotDomain && snapshotDomain !== auditDomain) {
+          throw new ReportOwnershipError("AUDIT_NOT_FOUND", "审计记录不存在", 404);
+        }
+        if (project && project.domain.trim().toLowerCase() !== auditDomain) {
+          throw new ReportOwnershipError("PROJECT_NOT_FOUND", "Project not found", 404);
+        }
+      }
+    }
+  }
+
   const db = await getAdapter();
   const info = await db.run(`
     INSERT INTO reports (project_id, type, title, data_json, user_id)

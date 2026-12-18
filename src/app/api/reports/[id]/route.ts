@@ -1,6 +1,7 @@
 // /api/reports/[id] — 删除报告
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { deleteReport, getReport } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 
@@ -21,7 +22,15 @@ export async function DELETE(
     return NextResponse.json({ error: "id 无效", code: "INVALID_ID" }, { status: 400 });
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const existing = await getReport(userId, id);
   if (!existing) {
     return NextResponse.json({ error: "报告不存在", code: "REPORT_NOT_FOUND" }, { status: 404 });

@@ -8,6 +8,9 @@ import {
   computeConversions,
   getSourceBreakdown,
   getDailyFunnel,
+  getTimeToFirstValue,
+  getWeeklyReturn,
+  getMonthlyActiveUsers,
 } from "@/lib/analytics/funnel";
 
 export const runtime = "nodejs";
@@ -23,18 +26,21 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const days = Number(searchParams.get("days") ?? "30");
+  const requestedDays = Number.isInteger(days) && days > 0 && days <= 365 ? days : 30;
 
   try {
     const windows = await Promise.all([getFunnelWindow(1), getFunnelWindow(7), getFunnelWindow(30)]);
     const payload = {
       windows: windows.map((w) => ({ ...w, conversions: computeConversions(w) })),
-      requestedDays: Number.isInteger(days) && days > 0 && days <= 365 ? days : 30,
-      sourceBreakdown: await getSourceBreakdown(
-        Number.isInteger(days) && days > 0 && days <= 365 ? days : 30
-      ),
-      daily: await getDailyFunnel(
-        Number.isInteger(days) && days > 0 && days <= 365 ? days : 30
-      ),
+      requestedDays,
+      sourceBreakdown: await getSourceBreakdown(requestedDays),
+      daily: await getDailyFunnel(requestedDays),
+      // 留存 / 首次价值时间 / 月活：独立口径，无数据时返回 0/null（不制造留存率）
+      productMetrics: {
+        timeToFirstValue: await getTimeToFirstValue(requestedDays),
+        weeklyReturn: await getWeeklyReturn(),
+        monthlyActiveUsers: await getMonthlyActiveUsers(30),
+      },
     };
     return NextResponse.json({ data: payload });
   } catch (err) {

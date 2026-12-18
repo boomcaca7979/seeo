@@ -113,7 +113,6 @@ export default function GrowthOpportunityPanel({ summary }: GrowthOpportunityPan
               <span className="badge-info">{tp("auditedDomains", { n: summary.auditedDomains })}</span>
             )}
           </div>
-          <p className="mt-1 font-sans text-sm text-ink-60">{tg("subtitle")}</p>
         </div>
         <div className="flex flex-none items-center gap-2">
           {hasAudit ? (
@@ -240,7 +239,6 @@ export default function GrowthOpportunityPanel({ summary }: GrowthOpportunityPan
               {technicalTop.target.replace(/^https?:\/\//, "")}
             </div>
           )}
-          <p className="mt-2 font-sans text-xs text-ink-60">{tg("technicalNote")}</p>
           <ul className="mt-2 list-disc pl-4">
             {technicalTop.reasonCodes.map((r, i) => (
               <li key={`${r.code}-${i}`} className="font-sans text-xs text-ink-60">

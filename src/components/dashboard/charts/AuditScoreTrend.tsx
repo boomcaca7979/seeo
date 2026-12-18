@@ -44,7 +44,7 @@ export default function AuditScoreTrend({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length) {
-    return <ChartEmpty message={t("scoreTrendEmpty")} hint={t("scoreTrendEmptyHint")} />;
+    return <ChartEmpty message={t("scoreTrendEmpty")} />;
   }
 
   const chartData = data.slice(-10).map((d) => ({

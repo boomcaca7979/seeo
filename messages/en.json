@@ -294,7 +294,7 @@
       "serpapiDaily": "{count} SerpApi calls per day",
       "pdf": "PDF report export (Pro)",
       "excel": "CSV report export (Pro)",
-      "email": "Email weekly reports"
+      "email": "Manual report email (requires a configured email delivery service)"
     },
     "unlimited": "Unlimited"
   },
@@ -394,7 +394,7 @@
       "contentChecks": "Content checks / month",
       "pdf": "PDF report export",
       "excel": "CSV report export (Excel-compatible)",
-      "email": "Scheduled email reports"
+      "email": "Manual report email (one-off, not scheduled; requires a configured email delivery service)"
     },
     "ctaTitle": "Ready to improve your search visibility?",
     "ctaSubtitle": "Start with the free plan today. No credit card required — upgrade when you're ready.",
@@ -403,7 +403,9 @@
     "ctaRiskReversal": "Free forever. Upgrade or cancel any time — no lock-in.",
     "orRenew": "or renew 30 days",
     "expandDetails": "Expand details",
-    "collapseDetails": "Collapse details"
+    "collapseDetails": "Collapse details",
+    "checkoutUnavailable": "Checkout is not open yet",
+    "checkoutClosedNotice": "Paid checkout is not open yet. Everything on the Free plan is available now; Lite and Pro limits and prices are shown for reference only."
   },
   "paymentResult": {
     "metaTitle": "Payment Result — SeeO",
@@ -1061,7 +1063,8 @@
     "cta": {
       "title": "Use backlink analysis",
       "subtitle": "Backlink analysis is included in the Pro plan — start with a single domain query"
-    }
+    },
+    "unavailableNotice": "Backlink analysis is not currently available: its data provider is not configured in this deployment. This page describes the intended capability only and no real backlink data is served."
   },
   "docsPage": {
     "meta": {
@@ -1475,6 +1478,141 @@
     "emailLabel": "Customer Support"
   },
   "dashboard": {
+    "findingActions": {
+      "title": "Findings & actions",
+      "counts": "{total} findings · {unresolved} unresolved · {resolved} resolved",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadFailed": "Could not load findings",
+      "empty": "No tracked findings yet. Run an audit to detect real issues.",
+      "goAudit": "Run an audit",
+      "actionListTitle": "Optimization actions",
+      "emptyActions": "No actions yet. Select findings below to create one.",
+      "findingListTitle": "Findings",
+      "filterStatus": "Status",
+      "filterAll": "All",
+      "filterUnresolved": "Unresolved",
+      "noMatch": "No findings match this filter.",
+      "sort": "Sort",
+      "sortSeverity": "Severity",
+      "sortLastSeen": "Last seen",
+      "selectAll": "Select unresolved",
+      "selected": "{n} selected",
+      "createFromFindings": "Create action ({n})",
+      "createCustom": "New custom action",
+      "dismiss": "Dismiss",
+      "reopen": "Reopen",
+      "dismissReason": "Reason (optional)",
+      "rule": "Rule",
+      "page": "Page",
+      "severity": "Severity",
+      "statusLabel": "Status",
+      "firstSeen": "First seen",
+      "lastSeen": "Last seen",
+      "resolvedAt": "Resolved",
+      "regressedAt": "Reappeared",
+      "regressionCount": "{n} regressions",
+      "linkedFindings": "Linked findings",
+      "noLinkedFindings": "Custom action (no linked findings)",
+      "description": "Description",
+      "owner": "Owner",
+      "dueDate": "Due date",
+      "priority": "Priority",
+      "priorityLow": "Low",
+      "priorityMedium": "Medium",
+      "priorityHigh": "High",
+      "note": "Notes",
+      "executionNote": "Execution notes",
+      "saveNote": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "operations": "Activity log",
+      "lastVerification": "Latest verification",
+      "verificationNone": "Not verified yet — mark work done, then re-run an audit to verify.",
+      "verificationSummary": "Audit #{auditId}: {resolved} resolved · {stillPresent} still present · {unable} unable to verify",
+      "verificationIncomparable": "Rule set changed between audits — results cannot be compared directly.",
+      "verificationOutcome": {
+        "resolved": "Verified resolved",
+        "still_present": "Still present",
+        "unable_to_verify": "Unable to verify",
+        "regressed": "Reappeared",
+        "new_issue": "New issue"
+      },
+      "nextStep": "Next step",
+      "startWork": "Start work",
+      "markDone": "Mark work done & request verification",
+      "resumeWork": "Resume work",
+      "dismissAction": "Dismiss action",
+      "reopenAction": "Reopen action",
+      "verifyNow": "Re-run audit & verify",
+      "verifying": "Starting re-audit…",
+      "reauditStarted": "Re-audit started. Verification results update when it finishes.",
+      "reauditFailed": "Could not start re-audit",
+      "actionTitle": "Action title",
+      "create": "Create",
+      "creating": "Creating…",
+      "cancel": "Cancel",
+      "duplicateNotice": "An action already exists for these findings.",
+      "created": "Action created",
+      "createFailed": "Could not create action",
+      "statusChanged": "Status updated",
+      "updateFailed": "Update failed",
+      "actionStatus": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "awaiting_verification": "Awaiting verification",
+        "verified": "Verified resolved",
+        "dismissed": "Dismissed",
+        "regressed": "Reappeared"
+      },
+      "findingStatus": {
+        "new": "New",
+        "persisting": "Still present",
+        "resolved": "Resolved",
+        "regressed": "Reappeared",
+        "dismissed": "Dismissed",
+        "unverified": "Unable to verify"
+      },
+      "events": {
+        "created": "Action created",
+        "in_progress": "Work started",
+        "awaiting_verification": "Work marked done — awaiting verification",
+        "verified": "Verified resolved by re-audit",
+        "dismissed": "Dismissed",
+        "open": "Reopened",
+        "regressed": "Issue reappeared",
+        "verification_failed": "Verification failed — issue still present",
+        "verification_inconclusive": "Verification inconclusive",
+        "note_updated": "Note updated",
+        "execution_note_updated": "Execution note updated",
+        "reopened": "Reopened"
+      },
+      "statusChangedHint": "Marking work done does not prove the SEO issue is fixed. Only a re-audit with sufficient evidence moves an action to Verified resolved.",
+      "verification": {
+        "title": "Verification history",
+        "empty": "No verification results yet. Results appear after a re-audit.",
+        "resolved": "Resolved",
+        "stillPresent": "Still present",
+        "regressed": "Reappeared",
+        "newIssue": "New",
+        "unable": "Unable to verify",
+        "incomparable": "Not directly comparable: rule set or engine changed",
+        "viewActions": "Manage actions"
+      },
+      "linkage": {
+        "detected": "Detected by audit",
+        "estimated": "Estimated suggestion (not a confirmed defect)",
+        "unverified": "Detected, not yet tracked",
+        "findings": "{n} findings",
+        "resolved": "{n} verified resolved",
+        "action": "Action",
+        "noAction": "No action yet",
+        "verified": "Verified resolved",
+        "notVerified": "Not verified yet"
+      },
+      "recheck": "Re-run audit (check regression)",
+      "createdAtLabel": "Created"
+    },
     "metaDescription": "The SeeO workspace: run technical SEO audits, track keyword rankings daily, export reports, and analyze competitors for the selected project.",
     "viz": {
       "tableLabel": "Data table",
@@ -2337,7 +2475,7 @@
       "thRedirect": "Redirect",
       "showingPages": "{from}-{to} of {total}",
       "finalUrl": "Final URL",
-      "sourceLabel": "Source",
+      "sourceLabel": "Data source",
       "contentStatus": "Content status",
       "textHtmlRatio": "Text/HTML",
       "internalLinks": "Internal links",
@@ -2556,7 +2694,23 @@
       "hiCurrent": "Viewing",
       "viewHistoricalTitle": "Viewing historical audit #{id} · {time}",
       "viewHistoricalBody": "This is a past snapshot. Issue handling and verification records still belong to the domain and follow their own status.",
-      "backToLatest": "Back to latest audit"
+      "backToLatest": "Back to latest audit",
+      "statusCompletedWithWarnings": "Completed with warnings",
+      "coverageWarningTitle": "Some pages were not checked",
+      "coverageWarningBody": "This audit checked {ok} page(s) and failed to fetch {failed}. Findings on unchecked pages stay as unable to verify and are not marked resolved.",
+      "coverageWarningPartial": "The crawl reached its page limit; not every page on the site was checked.",
+      "scopeLabel": "Scan scope",
+      "scopeFull": "Full crawl",
+      "scopeQuick": "Homepage only",
+      "sourceLive": "Live crawl",
+      "pagesOkLabel": "Checked",
+      "pagesFailedLabel": "Failed",
+      "createActionForRule": "Create optimization action",
+      "loopTitle": "Findings & actions",
+      "loopVerificationEmpty": "No verification results yet. Start a re-audit from an action to verify the fix.",
+      "loopAuditLabel": "Audit #{id}",
+      "loopFindingsTotal": "{total} findings",
+      "loopActionCounts": "{open} active · {awaiting} awaiting verification · {verified} verified"
     },
     "positionTracking": {
       "metricRanked": "With rank data",
@@ -3692,7 +3846,7 @@
       "title": "Backlink Analysis",
       "subtitle": "Data from the DataForSEO Backlinks API — total backlinks, referring domains, authority, DoFollow share and backlink details.",
       "proTitle": "Pro Plan Exclusive",
-      "proDesc": "Backlink analysis requires the Pro plan. Unlock total backlinks, referring domains, authority and more.",
+      "proDesc": "Backlink analysis requires a Pro-plan account and a configured DataForSEO data source; it is not available while the data provider is unconfigured.",
       "upgradeToPro": "Upgrade to Pro",
       "analyzeDomain": "Domain to analyze",
       "viewBtn": "View",
@@ -3854,7 +4008,7 @@
       "aboutTitle": "About report export",
       "aboutPdf": "· PDF reports are generated in-browser with html2pdf.js — no server rendering required",
       "aboutCsv": "· CSV exports include a UTF-8 BOM so Chinese text opens correctly in Excel",
-      "aboutEmail": "· Email reports send a summary to your inbox",
+      "aboutEmail": "· Email reports send a summary to your inbox when the email delivery service is configured",
       "aboutData": "· Everything is based on real local SQLite data — no SerpApi quota consumed",
       "previewTitle": "{type} Report Preview",
       "closeLabel": "Close",
@@ -3982,7 +4136,7 @@
       "runTimeLabel": "Run at",
       "everyDay": "Every day",
       "weeklyTitle": "Weekly Report",
-      "weeklyDesc": "Automatically summarize the last 7 days of rank changes, audits, and keyword highlights",
+      "weeklyDesc": "Generates an in-page weekly summary record of the last 7 days of rank changes, audits, and keyword tracking. It does not send email and is not delivered to your inbox.",
       "runDayLabel": "Run on",
       "saveBtn": "Save Settings",
       "saving": "Saving…",
@@ -3993,10 +4147,10 @@
       "manualDesc": "Run a task immediately — schedules are not affected",
       "runDailyBtn": "Run Daily Refresh Now",
       "runningBtn": "Running…",
-      "runWeeklyBtn": "Generate Weekly Report Now",
+      "runWeeklyBtn": "Generate Weekly Summary Now",
       "generatingBtn": "Generating…",
       "dailyRunDone": "Daily refresh completed",
-      "weeklyRunDone": "Weekly report generated",
+      "weeklyRunDone": "Weekly summary recorded (no email sent)",
       "runFailed": "Run failed",
       "runNetworkError": "Network error, run failed",
       "historyTitle": "Run History",
@@ -4011,7 +4165,20 @@
       "typeWeekly": "Weekly Report",
       "statusSuccess": "Success",
       "statusFailed": "Failed",
-      "statusRunning": "Running"
+      "statusRunning": "Running",
+      "tabRecovery": "Data Recovery",
+      "deleteTitle": "Delete account",
+      "deleteDesc": "After deletion: your account and credentials are removed, legacy identity mappings are archived (audit records retained), and you lose access to legacy business data. Note: historical business data itself is not erased; unexpired paid benefits are forfeited without refund. This action is irreversible.",
+      "deleteBtn": "Delete account…",
+      "deletePasswordLabel": "Current password",
+      "deleteTypeLabel": "Type DELETE to confirm",
+      "deleteConfirmBtn": "Permanently delete account",
+      "deleteCancel": "Cancel",
+      "deleting": "Deleting…",
+      "deleteInvalidCredentials": "Incorrect password. Account not deleted.",
+      "deleteFailed": "Deletion failed, the account still exists. Please retry later or contact support.",
+      "deleteNetworkError": "Network error, deletion request not completed, the account still exists.",
+      "deleteSuccess": "Account deleted. Signing out…"
     },
     "pdf": {
       "ranking": {
@@ -4046,7 +4213,46 @@
         "severityError": "Error",
         "severityWarning": "Warning",
         "severityNotice": "Notice",
-        "footer": "Auto-generated by SeeO · Based on 20+ technical SEO checks"
+        "footer": "Auto-generated by SeeO · Based on 20+ technical SEO checks",
+        "metaScope": "Scope: {value}",
+        "metaSource": "Source: {value}",
+        "metaPagesOk": "Checked: {value}",
+        "metaPagesFailed": "Failed: {value}",
+        "scopeFull": "Full crawl",
+        "scopeQuick": "Homepage only",
+        "sourceLive": "Live crawl",
+        "sourceUnknown": "Unknown",
+        "statusWarnings": "Completed with warnings",
+        "warningTitle": "Coverage warning",
+        "warningBody": "Some pages or checks did not complete. Issues on unchecked pages are not treated as resolved.",
+        "actionsTitle": "Optimization actions",
+        "actionsEmpty": "No optimization actions have been created for this website.",
+        "thTitle": "Title",
+        "thStatus": "Status",
+        "thVerifiedAt": "Verified at",
+        "verificationTitle": "Re-audit verification",
+        "verificationNone": "No re-audit verification recorded yet.",
+        "verificationMeta": "Verification audit #{audit} compared with #{prev}",
+        "verificationIncomparable": "Not directly comparable: rule set or engine changed",
+        "outcome": {
+          "resolved": "Resolved",
+          "still_present": "Still present",
+          "regressed": "Reappeared",
+          "new_issue": "New",
+          "unable_to_verify": "Unable to verify"
+        },
+        "unableTitle": "Could not be verified",
+        "unableEmpty": "No items were left unverified.",
+        "historyTitle": "Audit comparison",
+        "historyEmpty": "No earlier completed audits for comparison.",
+        "historyScore": "Score {score}",
+        "historyIssues": "{n} issue types",
+        "resolved": "Resolved",
+        "stillPresent": "Still present",
+        "regressed": "Reappeared",
+        "newIssue": "New",
+        "unableToVerify": "Unable to verify",
+        "dataInsufficient": "Not enough audit data to build this section."
       },
       "content": {
         "docLabel": "SeeO · Content Check Report",
@@ -4307,14 +4513,56 @@
       "thDetail": "Details",
       "thSampleUrl": "Sample URL",
       "thSuggestion": "Fix suggestion",
-      "footer": "Auto-generated by SeeO · {time} · Domain {domain}"
+      "footer": "Auto-generated by SeeO · {time} · Domain {domain}",
+      "metaScope": "Scope: {value}",
+      "metaPagesOk": "Checked: {value}",
+      "metaPagesFailed": "Failed: {value}",
+      "metaDataSource": "Source: {value}",
+      "scopeFull": "Full crawl",
+      "scopeQuick": "Homepage only",
+      "sourceLive": "Live crawl",
+      "sourceUnknown": "Unknown",
+      "statusWarnings": "Completed with warnings",
+      "warningTitle": "Coverage warning",
+      "warningBody": "Some pages or checks did not complete. Issues on unchecked pages are not treated as resolved.",
+      "actionsTitle": "Optimization actions",
+      "actionsEmpty": "No optimization actions have been created for this website.",
+      "verificationTitle": "Re-audit verification",
+      "verificationEmpty": "No re-audit verification has been recorded yet.",
+      "verificationMeta": "Verification audit #{audit} compared with #{prev}",
+      "verificationIncomparable": "Not directly comparable: rule set or engine changed",
+      "resolved": "Resolved",
+      "stillPresent": "Still present",
+      "regressed": "Reappeared",
+      "newIssue": "New",
+      "unableToVerify": "Unable to verify",
+      "unableTitle": "Could not be verified",
+      "unableEmpty": "No items were left unverified.",
+      "unableReason": {
+        "page_not_checked": "Page was not checked in this audit",
+        "rule_not_executed": "Rule was not executed",
+        "audit_incomplete": "Audit did not complete",
+        "no_snapshot": "Audit has no snapshot",
+        "rule_set_changed": "Rule set changed since last audit",
+        "engine_changed": "Engine version changed"
+      },
+      "historyTitle": "Audit comparison",
+      "historyEmpty": "No earlier completed audits for comparison.",
+      "historyRow": "Audit #{id}",
+      "historyScore": "Score {score}",
+      "historyIssues": "{n} issue types",
+      "prevComparable": "Compared with previous audit #{id}",
+      "dataInsufficient": "Not enough audit data to build this section.",
+      "thTime": "Time",
+      "thAction": "Action",
+      "thScope": "Mode"
     },
     "opportunities": {
       "title": "SEO Opportunities",
       "subtitle": "Prioritized, evidence-backed next actions from SeeO's Opportunity Engine",
       "scanBtn": "Run scan",
       "scanning": "Scanning…",
-      "empty": "No opportunities yet. Run a scan to generate them from your tracked keywords, GSC, audits and AI Search data.",
+      "empty": "No opportunities yet. Run a scan to generate them from your tracked keywords, GSC, audits and AI Search data (where those data sources are configured).",
       "colPriority": "Priority",
       "colType": "Type",
       "colTarget": "Target",
@@ -4429,7 +4677,77 @@
       "stageNone": "No pull request yet (nothing has executed).",
       "actionApproved": "Execution action approved.",
       "manualCompleted": "Manual completion recorded — verification started.",
-      "verifyDone": "Verification finished (rank re-checked now; GSC and AI data still pending)."
+      "verifyDone": "Verification finished (rank re-checked now; GSC and AI data still pending).",
+      "noProjectTitle": "Create a project to scan for opportunities",
+      "createProjectCta": "Create project",
+      "projectsLoadFailed": "Failed to load projects.",
+      "retryBtn": "Retry",
+      "loadErrorTitle": "Failed to load opportunities",
+      "authRequiredTitle": "Sign in required",
+      "authRequiredHint": "Your session has expired. Sign in again to view opportunities.",
+      "signInCta": "Sign in",
+      "noPermissionTitle": "No access to this project",
+      "noPermissionHint": "You do not have permission to view opportunities for this project."
+    },
+    "recovery": {
+      "title": "Legacy Data Recovery",
+      "intro": "If you previously created audits, keywords or reports with an older SeeO account, you can request to restore them to this account after identity verification by our team.",
+      "noteNotAutomatic": "Submitting a request does not grant access to legacy data; the final decision follows the review result.",
+      "noteEmailNotSufficient": "A matching email address never grants automatic access — additional credentials and a manual review are required.",
+      "notePrivacy": "For privacy, request contents are visible only to reviewers.",
+      "demoMode": "Legacy data recovery is not available in demo mode.",
+      "formTitle": "Submit Recovery Request",
+      "pendingBlocker": "You already have a pending request. Please wait for the result, or cancel it before submitting a new one.",
+      "fieldReference": "Old Account Credential / Order Reference",
+      "placeholderReference": "e.g. old account email, historical order number, domains you used",
+      "fieldEvidence": "Additional Details",
+      "placeholderEvidence": "Describe information that proves account ownership (registration time, features used, data characteristics)",
+      "submit": "Submit Request",
+      "submitting": "Submitting…",
+      "successSubmitted": "Request submitted, pending review.",
+      "myRequests": "My Requests",
+      "emptyRequests": "No requests yet.",
+      "status_pending": "Pending",
+      "status_approved": "Approved",
+      "status_rejected": "Rejected",
+      "status_cancelled": "Cancelled",
+      "reviewNoteLabel": "Review note: ",
+      "cancel": "Cancel request",
+      "cancelling": "Cancelling…",
+      "successCancelled": "Request cancelled.",
+      "errorLoad": "Failed to load.",
+      "errorSubmit": "Submission failed, please try again.",
+      "errorCancel": "Failed to cancel.",
+      "errorRequired": "Please complete all fields.",
+      "errorEmailNotVerified": "Please verify your email before submitting.",
+      "errorPendingExists": "A pending request already exists.",
+      "errorService": "Identity service temporarily unavailable, please try again later."
+    },
+    "recoveryAdmin": {
+      "title": "Legacy Identity Review",
+      "claimsTitle": "Claim Requests",
+      "emptyClaims": "No requests.",
+      "mappingsTitle": "Active Mappings",
+      "emptyMappings": "No active mappings.",
+      "status_pending": "Pending",
+      "status_approved": "Approved",
+      "status_rejected": "Rejected",
+      "status_cancelled": "Cancelled",
+      "statusMappingActive": "Active",
+      "emailUnverified": "email unverified",
+      "fieldOldUserId": "Legacy user UUID (owner-verified)",
+      "fieldConfidence": "Confidence",
+      "fieldReviewNote": "Review note (required for B)",
+      "placeholderRevokeReason": "Reason for revocation (required)",
+      "approve": "Approve & Bind",
+      "reject": "Reject",
+      "revoke": "Revoke Mapping",
+      "successApproved": "Mapping activated.",
+      "successRejected": "Request rejected.",
+      "successRevoked": "Mapping revoked; legacy data untouched.",
+      "errorOldIdRequired": "Please enter the legacy user UUID.",
+      "errorNoteRequired": "Please enter a review note.",
+      "errorLoad": "Failed to load."
     }
   },
   "apiErrors": {
@@ -4473,11 +4791,15 @@
     "TRACKING_DUPLICATE": "This keyword is already being tracked (same keyword + region + device + domain).",
     "GROUP_NOT_FOUND": "Group not found.",
     "REPORT_NOT_FOUND": "Report not found.",
+    "REPORT_CREATE_FAILED": "Failed to create report.",
+    "REPORT_CONTENT_INVALID": "Report content is invalid and cannot be sent.",
     "AUDIT_NOT_FOUND": "Audit record not found.",
+    "ISSUE_NOT_FOUND": "This issue does not belong to the specified audit.",
     "ORDER_NOT_FOUND": "Order not found.",
     "INVALID_PLAN": "Invalid plan parameter.",
     "MISSING_ORDER": "Missing order number parameter.",
     "PAYMENT_NOT_CONFIGURED": "The payment provider is not configured. Please try again later.",
+    "PAYMENTS_DISABLED": "Paid checkout is not open yet. The Free plan is available now.",
     "PURCHASE_NOT_ALLOWED": "Your current plan does not allow this purchase.",
     "ORDER_CREATE_FAILED": "Failed to create the order. Please try again later.",
     "ORDER_QUERY_FAILED": "We cannot confirm this order right now. Your payment is unaffected — please try again shortly.",
@@ -4515,6 +4837,7 @@
     "DATAFORSEO_NOT_CONFIGURED": "Backlink data is temporarily unavailable. Please try again later.",
     "RESEND_NOT_CONFIGURED": "Email reports are currently unavailable. Please try again later.",
     "SEND_FAILED": "Failed to send.",
+    "FETCH_FAILED": "Failed to fetch SERP snapshots. Snapshots already fetched are kept; retrying will not charge again.",
     "ADMIN_CLIENT_UNAVAILABLE": "Admin client is unavailable.",
     "VERIFY_READ_FAILED": "Sync succeeded but verification read failed. Please retry.",
     "NO_CONTENT_CHECKS": "No content check records yet. Run a check on the Content Optimization page first.",
@@ -4541,6 +4864,12 @@
     "AI_SEARCH_NOT_AVAILABLE_ON_PLAN": "AI Search requires a SeeO account with DataForSEO quota. Sign in and upgrade to use it.",
     "OPPORTUNITY_NOT_FOUND": "The opportunity was not found.",
     "INVALID_TRANSITION": "That status change is not allowed for this opportunity.",
+    "FINDING_NOT_FOUND": "The finding was not found.",
+    "ACTION_NOT_FOUND": "The action was not found.",
+    "VERIFICATION_REQUIRED": "Verification can only be completed by a re-audit; marking work done moves the action to awaiting verification.",
+    "NOTHING_TO_VERIFY": "There are no pending actions or unresolved findings to verify.",
+    "FINDING_DISMISSED": "Dismissed findings cannot be added to an action.",
+    "ACTION_FAILED": "The action could not be completed.",
     "STATUS_NOT_USER_SETTABLE": "You cannot set this status directly. \"Verified resolved\" is only set by a later audit's detection evidence.",
     "STATUS_UPDATE_FAILED": "Could not update the handling status. Please try again.",
     "GITHUB_NOT_CONNECTED": "This project is not connected to GitHub yet. Connect a repository to execute actions.",
@@ -4577,7 +4906,14 @@
     "CONTEXT_MISMATCH": "Snapshots come from different market/device/language and cannot be compared.",
     "SHARE_TOKEN_FAILED": "Failed to create share link. Please retry.",
     "SCAN_RUNNING": "A scan is already running for this project.",
-    "SCAN_NOT_FOUND": "Scan not found."
+    "SCAN_NOT_FOUND": "Scan not found.",
+    "EMAIL_NOT_VERIFIED": "Please verify your email first.",
+    "PENDING_EXISTS": "A pending request already exists.",
+    "INVALID_INPUT": "Invalid request content.",
+    "SERVICE_UNAVAILABLE": "Identity service temporarily unavailable.",
+    "CLAIM_FAILED": "Claim submission failed.",
+    "CANCEL_FAILED": "Failed to cancel the request.",
+    "INVALID_ACTION": "Unknown action."
   },
   "keywordResearch": {
     "meta": {
@@ -4880,11 +5216,11 @@
   "alternativesSemrush": {
     "meta": {
       "title": "SeeO vs Semrush: A Practical Comparison for SEO Teams | SeeO",
-      "description": "A neutral SeeO vs Semrush comparison: how SeeO's six-module workbench stacks up against Semrush's broad suite — including where Semrush leads."
+      "description": "Neutral SeeO vs Semrush comparison: SeeO's focused SEO workbench versus Semrush's broad suite — including what SeeO does not currently offer."
     },
     "title": "SeeO vs Semrush: Which SEO Tool Fits Your Team?",
     "subtitle": "Both are SEO platforms, but they are built differently. Here is an honest, side-by-side look at what each does well — including where Semrush leads.",
-    "intro": "Both SeeO and Semrush help you improve organic search, but they are shaped differently. Semrush is a long-established, broad marketing suite with a very large keyword and backlink database and a wide range of PPC, social, and competitive-research features. SeeO is a focused workbench that combines the six core SEO modules — keyword research, rank tracking, technical audit, competitor analysis, content optimization, and backlink analysis — and adds AI search monitoring and an MCP server for agentic workflows. This page compares them on the dimensions that matter for an SEO team, and points out where Semrush is the stronger choice so you can decide without the hype.",
+    "intro": "Both SeeO and Semrush help you improve organic search, but they are shaped differently. Semrush is a long-established, broad marketing suite with a very large keyword and backlink database and a wide range of PPC, social, and competitive-research features. SeeO is a focused workbench that combines keyword research, rank tracking, technical audit, competitor analysis, and content optimization, plus an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Semrush is the stronger choice so you can decide without the hype.",
     "comparison": [
       {
         "dim": "Keyword research",
@@ -4913,12 +5249,12 @@
       },
       {
         "dim": "Backlink analysis",
-        "seeo": "Backlink snapshot: totals, referring domains, Domain Rank, anchor mix (Pro).",
+        "seeo": "Not currently offered — SeeO does not provide a backlink index or backlink analysis yet.",
         "other": "One of the largest backlink indexes in the industry with rich link analytics."
       },
       {
         "dim": "AI search monitoring",
-        "seeo": "Tracks brand presence and citations in AI search results (AI Overview / LLM answers).",
+        "seeo": "Not currently offered — SeeO does not provide live AI search tracking or brand monitoring yet.",
         "other": "AI features are expanding but not its original focus."
       },
       {
@@ -4933,8 +5269,8 @@
       }
     ],
     "seeoFits": [
-      "You want the six core SEO modules in one place without a large monthly commitment",
-      "You care about AI search / brand-monitoring visibility, not just classic blue links",
+      "You want the core technical SEO workflow — audits, rank tracking, keyword research, and content optimization — in one place without a large monthly commitment",
+      "You prefer a focused toolset over a large data suite, and don't need a backlink index",
       "You want an MCP server so agents can run SEO work as part of an automated workflow",
       "You prefer a simple, transparent one-time membership over seat-based pricing"
     ],
@@ -4947,11 +5283,11 @@
     "faqs": [
       {
         "q": "Is SeeO a replacement for Semrush?",
-        "a": "Not always. SeeO covers the six core SEO workflows and adds AI search monitoring and an MCP server. Semrush offers a broader marketing suite with very large databases and PPC/social tooling. If you need enterprise-scale data and multi-channel marketing in one place, Semrush may fit better; if you want focused SEO plus AI-search and agent access, SeeO is a strong fit."
+        "a": "Not always. SeeO covers technical audits, rank tracking, keyword research, competitor analysis, and content optimization, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Semrush offers a broader marketing suite with very large databases and PPC/social tooling. If you need enterprise-scale data and multi-channel marketing in one place, Semrush may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
       },
       {
         "q": "Does SeeO have as much backlink data as Semrush?",
-        "a": "No. SeeO currently focuses on technical audits, rank tracking, keyword research, and competitor analysis — it does not offer a backlink index comparable to Semrush's. If backlink data depth is your top priority, Semrush is the stronger choice."
+        "a": "No. SeeO does not currently offer backlink analysis or a backlink index, so it is not comparable to Semrush on backlink data depth. If backlink data depth is your top priority, Semrush is the stronger choice."
       },
       {
         "q": "Which is better for a small team or solo SEO?",
@@ -4959,7 +5295,7 @@
       },
       {
         "q": "Can I use SeeO alongside Semrush?",
-        "a": "Yes. Many teams use SeeO for its AI-search monitoring and MCP agent access while keeping Semrush for its databases — they are not mutually exclusive."
+        "a": "Yes. Many teams use SeeO for technical audits, rank tracking, keyword research and MCP agent access while keeping Semrush for its databases — they are not mutually exclusive."
       }
     ],
     "related": {
@@ -4984,11 +5320,11 @@
   "alternativesAhrefs": {
     "meta": {
       "title": "SeeO vs Ahrefs: An Honest Comparison for SEO Teams | SeeO",
-      "description": "A neutral SeeO vs Ahrefs comparison across keyword research, rank tracking, site audit, backlinks, content, and AI search — including where Ahrefs leads."
+      "description": "Neutral SeeO vs Ahrefs comparison across keyword research, rank tracking, site audit and content optimization — including what SeeO does not offer."
     },
     "title": "SeeO vs Ahrefs: Which SEO Tool Fits Your Team?",
     "subtitle": "Both are SEO platforms, but they are shaped differently. Here is an honest, side-by-side look at what each does well — including where Ahrefs leads.",
-    "intro": "Both SeeO and Ahrefs help you earn organic traffic, but they are shaped differently. Ahrefs is a long-established SEO toolset famous for one of the largest backlink indexes in the industry, alongside Site Audit, Keyword Explorer, and Content Explorer. SeeO is a focused workbench that combines the six core SEO modules — keyword research, rank tracking, technical audit, competitor analysis, content optimization, and backlink analysis — and adds AI search monitoring and an MCP server for agentic workflows. This page compares them on the dimensions that matter for an SEO team, and points out where Ahrefs is the stronger choice so you can decide without the hype.",
+    "intro": "Both SeeO and Ahrefs help you earn organic traffic, but they are shaped differently. Ahrefs is a long-established SEO toolset famous for one of the largest backlink indexes in the industry, alongside Site Audit, Keyword Explorer, and Content Explorer. SeeO is a focused workbench that combines keyword research, rank tracking, technical audit, competitor analysis, and content optimization, plus an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Ahrefs is the stronger choice so you can decide without the hype.",
     "comparison": [
       {
         "dim": "Keyword research",
@@ -5017,12 +5353,12 @@
       },
       {
         "dim": "Backlink analysis",
-        "seeo": "Backlink snapshot: totals, referring domains, Domain Rank, anchor mix (Pro).",
+        "seeo": "Not currently offered — SeeO does not provide a backlink index or backlink analysis yet.",
         "other": "One of the largest backlink indexes in the industry with rich link analytics."
       },
       {
         "dim": "AI search monitoring",
-        "seeo": "Tracks brand presence and citations in AI search results (AI Overview / LLM answers).",
+        "seeo": "Not currently offered — SeeO does not provide live AI search tracking or brand monitoring yet.",
         "other": "AI features are expanding but not its original focus."
       },
       {
@@ -5037,8 +5373,8 @@
       }
     ],
     "seeoFits": [
-      "You want the six core SEO modules in one place without a large monthly commitment",
-      "You care about AI search / brand-monitoring visibility, not just classic blue links",
+      "You want the core technical SEO workflow — audits, rank tracking, keyword research, and content optimization — in one place without a large monthly commitment",
+      "You prefer a focused toolset over a large data suite, and don't need a backlink index",
       "You want an MCP server so agents can run SEO work as part of an automated workflow",
       "You prefer a simple, transparent one-time membership over seat-based pricing"
     ],
@@ -5051,11 +5387,11 @@
     "faqs": [
       {
         "q": "Is SeeO a replacement for Ahrefs?",
-        "a": "Not always. SeeO covers the six core SEO workflows and adds AI search monitoring and an MCP server. Ahrefs is renowned for its backlink index and link-building toolset. If backlink depth and link prospecting are your top priority, Ahrefs may fit better; if you want focused SEO plus AI-search and agent access, SeeO is a strong fit."
+        "a": "Not always. SeeO covers technical audits, rank tracking, keyword research, competitor analysis, and content optimization, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Ahrefs is renowned for its backlink index and link-building toolset. If backlink depth and link prospecting are your top priority, Ahrefs may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
       },
       {
         "q": "Does SeeO have as much backlink data as Ahrefs?",
-        "a": "No. SeeO currently focuses on technical audits, rank tracking, keyword research, and competitor analysis — it does not offer a backlink index comparable to Ahrefs'. If backlink data depth is your top priority, Ahrefs is the stronger choice."
+        "a": "No. SeeO does not currently offer backlink analysis or a backlink index, so it is not comparable to Ahrefs on backlink data depth. If backlink data depth is your top priority, Ahrefs is the stronger choice."
       },
       {
         "q": "Which is better for a small team or solo SEO?",
@@ -5063,7 +5399,7 @@
       },
       {
         "q": "Can I use SeeO alongside Ahrefs?",
-        "a": "Yes. Many teams use SeeO for its AI-search monitoring and MCP agent access while keeping Ahrefs for its backlink index — they are not mutually exclusive."
+        "a": "Yes. Many teams use SeeO for technical audits, rank tracking, keyword research and MCP agent access while keeping Ahrefs for its backlink index — they are not mutually exclusive."
       }
     ],
     "related": {

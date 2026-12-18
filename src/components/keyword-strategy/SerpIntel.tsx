@@ -144,9 +144,6 @@ export function SerpIntelPanel({ doc, onNotify }: { doc: StrategyDoc; onNotify: 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-md border border-[#e3e4e3] bg-white p-4">
           <h3 className="text-[0.8125rem] font-semibold text-[#1a1e19]">Domain Distribution</h3>
-          <p className="mt-1 text-[0.6875rem] leading-[16px] text-[#8a8c89]">
-            SERP 观察指标（域名集中度），不是 Keyword Difficulty。
-          </p>
           <div className="mt-3 space-y-2">
             {domainDist.map(([domain, count]) => (
               <div key={domain} className="flex items-center gap-2">
@@ -167,9 +164,6 @@ export function SerpIntelPanel({ doc, onNotify }: { doc: StrategyDoc; onNotify: 
 
         <div className="rounded-md border border-[#e3e4e3] bg-white p-4">
           <h3 className="text-[0.8125rem] font-semibold text-[#1a1e19]">SERP Features</h3>
-          <p className="mt-1 text-[0.6875rem] leading-[16px] text-[#8a8c89]">
-            仅显示供应商真实返回的 feature；未列出 = 该次响应未包含，不做猜测。
-          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {snapshot.features.length > 0 ? (
               snapshot.features.map((f) => (
@@ -325,7 +319,6 @@ export function CompareSerpDialog({
       onClose={onClose}
       wide
       title="Compare SERP"
-      description={`比较所选 ${selectedKeywords.length} 个关键词的 Top 10 URL 重合度（Jaccard），判断是否适合同一页面覆盖。证据来自已保存快照；不足时经你确认才发起请求。`}
     >
         <div className="rounded-md bg-[#f7f8f7] p-3 text-[0.75rem] leading-[18px] text-[#4b4d4a]">
           所选关键词：{selectedKeywords.join("、")}
@@ -376,7 +369,6 @@ export function CompareSerpDialog({
                   {p.sharedUrls} / {p.unionUrls} URLs overlap
                   {p.overlapRatio !== null ? `（${Math.round(p.overlapRatio * 100)}%）` : ""}
                 </p>
-                <p className="mt-1 text-[0.75rem] leading-[18px] text-[#4b4d4a]">{p.explanation}</p>
                 {p.sharedUrlList.length > 0 ? (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-[0.75rem] text-[#245ee2]">共同排名 URL（{p.sharedUrlList.length}）</summary>

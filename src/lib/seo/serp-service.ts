@@ -1,6 +1,7 @@
 import { serpApiProvider, fetchAutocompleteSuggestions, fetchRelatedQuestions, resolveSerpHl, assertSerpApiConfigured, type AutocompleteSuggestion } from "./serpapi";
 import { readCache, writeCache, consumeQuota, peekUsage } from "./cache";
 import { refundOnPlatformCredentialError } from "./credential-guard";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { normalizeSerpResult } from "./serp-normalize";
 import type { RankResult, SerpResult, RelatedQuestion } from "./types";
 import type { PlanTier } from "@/lib/auth";
@@ -51,6 +52,9 @@ export async function searchSerp(
   const cacheParams = buildSerpCacheParams(params);
   const cached = await readCache<SerpResult>("serp", cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "serpapi", module: "serp", operation: "search", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return {
       // 读缓存时统一规范化：历史快照里的 /goto?url= 脏值在这里被一次性还原成
       // resolvedUrl / resolvedDomain / linkStatus（原始 link/domain 保留供内部逻辑）
@@ -63,19 +67,21 @@ export async function searchSerp(
       fromCache: true,
     };
   }
-  // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前就失败（不扣费、不请求）
-  assertSerpApiConfigured();
-  await consumeQuota(userId, "serpapi", plan);
-  let result: SerpResult;
-  try {
-    result = await serpApiProvider.searchSerp(params);
-  } catch (e) {
-    // 供应商判定认证失败＝平台凭据问题，回滚本次预扣（用户没有拿到任何数据）
-    await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
-    throw e;
-  }
-  try { await writeCache("serp", cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
-  return { result: normalizeSerpResult(result), fromCache: false };
+  return withProviderContext({ userId, module: "serp", operation: "search" }, async () => {
+    // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前就失败（不扣费、不请求）
+    assertSerpApiConfigured();
+    await consumeQuota(userId, "serpapi", plan);
+    let result: SerpResult;
+    try {
+      result = await serpApiProvider.searchSerp(params);
+    } catch (e) {
+      // 供应商判定认证失败＝平台凭据问题，回滚本次预扣（用户没有拿到任何数据）
+      await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
+      throw e;
+    }
+    try { await writeCache("serp", cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
+    return { result: normalizeSerpResult(result), fromCache: false };
+  });
 }
 
 // SERP 分页（P4-D）：SerpApi 官方 start 偏移（0/10/20…），经 SerpServiceParams.start
@@ -125,25 +131,30 @@ export async function searchRank(
   };
   const cached = await readCache<RankResult>("rank", cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "serpapi", module: "rank", operation: "rank", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return { result: { ...cached, fromCache: true }, fromCache: true };
   }
-  assertSerpApiConfigured();
-  await consumeQuota(userId, "serpapi", plan);
-  let result: RankResult;
-  try {
-    result = await serpApiProvider.checkRank({
-      keyword: params.keyword,
-      domain: params.domain,
-      location: params.location,
-      device: params.device,
-      ...(params.language ? { language: params.language } : {}),
-    });
-  } catch (e) {
-    await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
-    throw e;
-  }
-  try { await writeCache("rank", cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
-  return { result, fromCache: false };
+  return withProviderContext({ userId, module: "rank", operation: "rank" }, async () => {
+    assertSerpApiConfigured();
+    await consumeQuota(userId, "serpapi", plan);
+    let result: RankResult;
+    try {
+      result = await serpApiProvider.checkRank({
+        keyword: params.keyword,
+        domain: params.domain,
+        location: params.location,
+        device: params.device,
+        ...(params.language ? { language: params.language } : {}),
+      });
+    } catch (e) {
+      await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
+      throw e;
+    }
+    try { await writeCache("rank", cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
+    return { result, fromCache: false };
+  });
 }
 
 export async function expandKeyword(
@@ -208,6 +219,9 @@ async function loadSuggestions(
   const cached = await readCache<string[]>("suggest", cacheParams);
   const resolvedLanguage = resolveSerpHl(params.location, params.language);
   if (cached) {
+    await recordProviderUsage({
+      provider: "serpapi", module: "suggest", operation: "autocomplete", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return {
       seed: params.keyword,
       location: params.location,
@@ -216,28 +230,30 @@ async function loadSuggestions(
       fromCache: true,
     };
   }
-  assertSerpApiConfigured();
-  await consumeQuota(userId, "serpapi", plan);
-  let rows: AutocompleteSuggestion[];
-  try {
-    rows = await fetchAutocompleteSuggestions(
-      params.keyword,
-      params.location,
-      params.language
-    );
-  } catch (e) {
-    await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
-    throw e;
-  }
-  const suggestions = rows.map((row) => row.value);
-  try { await writeCache("suggest", cacheParams, suggestions); } catch { /* cache failure does not fail a provider result */ }
-  return {
-    seed: params.keyword,
-    location: params.location,
-    language: resolvedLanguage,
-    suggestions,
-    fromCache: false,
-  };
+  return withProviderContext({ userId, module: "suggest", operation: "autocomplete" }, async () => {
+    assertSerpApiConfigured();
+    await consumeQuota(userId, "serpapi", plan);
+    let rows: AutocompleteSuggestion[];
+    try {
+      rows = await fetchAutocompleteSuggestions(
+        params.keyword,
+        params.location,
+        params.language
+      );
+    } catch (e) {
+      await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
+      throw e;
+    }
+    const suggestions = rows.map((row) => row.value);
+    try { await writeCache("suggest", cacheParams, suggestions); } catch { /* cache failure does not fail a provider result */ }
+    return {
+      seed: params.keyword,
+      location: params.location,
+      language: resolvedLanguage,
+      suggestions,
+      fromCache: false,
+    };
+  });
 }
 
 export async function fetchKeywordSuggestions(
@@ -278,19 +294,24 @@ async function loadPaaQuestions(
   const cacheParams = { provider: PAA_PROVIDER_VERSION, token };
   const cached = await readCache<RelatedQuestion[]>("paa", cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "serpapi", module: "paa", operation: "related_questions", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return { questions: cached, fromCache: true };
   }
-  assertSerpApiConfigured();
-  await consumeQuota(userId, "serpapi", plan);
-  let questions: RelatedQuestion[];
-  try {
-    ({ questions } = await fetchRelatedQuestions(token));
-  } catch (e) {
-    await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
-    throw e;
-  }
-  try { await writeCache("paa", cacheParams, questions); } catch { /* cache failure does not fail a provider result */ }
-  return { questions, fromCache: false };
+  return withProviderContext({ userId, module: "paa", operation: "related_questions" }, async () => {
+    assertSerpApiConfigured();
+    await consumeQuota(userId, "serpapi", plan);
+    let questions: RelatedQuestion[];
+    try {
+      ({ questions } = await fetchRelatedQuestions(token));
+    } catch (e) {
+      await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
+      throw e;
+    }
+    try { await writeCache("paa", cacheParams, questions); } catch { /* cache failure does not fail a provider result */ }
+    return { questions, fromCache: false };
+  });
 }
 
 export async function expandPaaQuestions(

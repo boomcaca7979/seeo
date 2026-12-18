@@ -4,6 +4,7 @@
 import { domainToUnicode as nodeDomainToUnicode } from "node:url";
 import type { OrganicResult, RelatedQuestion, SerpFeature, SerpResult, RankResult } from "./types";
 import { SeoProvider, SeoProviderError, type SeoQueryParams, type RankQueryParams } from "./provider";
+import { currentProviderContext, recordProviderUsage } from "@/lib/observability/provider-usage";
 
 // ===== 市场参数映射（gl 国家码 / location 地区名 / 默认 hl 搜索语言码）=====
 // 参数定义参考 SerpApi 官方文档：https://serpapi.com/search-api（gl / location / hl，
@@ -259,6 +260,17 @@ export function isSerpApiConfigured(): boolean {
 /** 未配置凭据时抛出明确的配置错误（401 INVALID_KEY），不发起任何网络请求 */
 export function assertSerpApiConfigured(): void {
   if (!isSerpApiConfigured()) {
+    const ctx = currentProviderContext();
+    void recordProviderUsage({
+      provider: "serpapi",
+      module: ctx?.module ?? "serpapi",
+      operation: "preflight",
+      userId: ctx?.userId ?? null,
+      requestId: ctx?.requestId ?? null,
+      outcome: "unconfigured",
+      httpRequests: 0,
+      externalTasks: 0,
+    });
     throw new SeoProviderError("INVALID_KEY", "服务端未配置 SERPAPI_KEY，请在 .env.local 中填入");
   }
 }
@@ -273,6 +285,17 @@ async function fetchSerpApiJson(params: Record<string, string>): Promise<Record<
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const ctx = currentProviderContext();
+  const usageBase = {
+    provider: "serpapi" as const,
+    module: ctx?.module ?? "serpapi",
+    operation: String(params.engine ?? "google_search"),
+    userId: ctx?.userId ?? null,
+    requestId: ctx?.requestId ?? null,
+    httpRequests: 1,
+    externalTasks: 1,
+  };
+  const t0 = Date.now();
 
   try {
     const res = await fetch(url, {
@@ -286,16 +309,21 @@ async function fetchSerpApiJson(params: Record<string, string>): Promise<Record<
       // SerpApi 错误信息样例："Error: \"Invalid API\""
       const msg = String(json.error).toLowerCase();
       if (msg.includes("invalid api") || msg.includes("api key")) {
+        await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
         throw new SeoProviderError("INVALID_KEY", `SerpApi Key 无效：${json.error}`);
       }
       if (msg.includes("rate limit") || msg.includes("quota")) {
+        await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
         throw new SeoProviderError("QUOTA_EXCEEDED", `SerpApi 额度已耗尽：${json.error}`);
       }
+      await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
       throw new SeoProviderError("UPSTREAM_ERROR", `SerpApi 返回错误：${json.error}`);
     }
+    await recordProviderUsage({ ...usageBase, outcome: "success", durationMs: Date.now() - t0 });
     return json;
   } catch (e) {
     if (e instanceof SeoProviderError) throw e;
+    await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
     if (e instanceof DOMException && e.name === "AbortError") {
       throw new SeoProviderError("TIMEOUT", "SerpApi 请求超时（10s）");
     }

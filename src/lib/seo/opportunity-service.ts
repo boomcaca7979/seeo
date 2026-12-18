@@ -906,15 +906,109 @@ export async function verifyOpportunity(userId: string, plan: PlanTier, params: 
   const checks: VerificationOutcome["checks"] = [];
 
   if (params.type === "technical") {
-    const audit = await getLatestAudit(userId, (await getProjectById(userId, params.projectId))?.domain ?? "");
-    const issues = audit ? await getAuditIssues(userId, audit.id) : [];
-    const remaining = issues.filter((issue) => issue.url === params.targetValue && issue.severity === "error").length;
-    checks.push({
-      check: "technical",
-      status: remaining === 0 ? "pass" : "failed",
-      detail: remaining === 0 ? "该 URL 已无 error 级问题（最新审计）" : `仍有 ${remaining} 个 error 级问题`,
-      checkedAt: now,
-    });
+    const project = await getProjectById(userId, params.projectId);
+    const domain = project?.domain ?? "";
+    const audit = await getLatestAudit(userId, domain);
+    // 兼容既有测试/历史数据：audit 行没有 status 字段时按旧的「已完成」语义处理
+    const auditUsable =
+      !!audit && (!audit.status || audit.status === "completed" || audit.status === "completed_with_warnings");
+    const ruleId = typeof params.signals.ruleId === "string" ? params.signals.ruleId : null;
+
+    // 优先使用 Finding 生命周期（稳定指纹 + 覆盖范围 + 复验证据）；不可用时回退旧逻辑
+    let findings: Awaited<ReturnType<typeof import("@/lib/db/findings").listFindings>> | null = null;
+    if (ruleId) {
+      try {
+        const fn = await import("@/lib/db/findings");
+        findings = await fn.listFindings(userId, domain);
+      } catch {
+        findings = null;
+      }
+    }
+    const related = ruleId && findings ? findings.filter((f) => f.rule_id === ruleId) : [];
+
+    if (related.length > 0) {
+      const active = related.filter((f) => ["new", "persisting", "regressed"].includes(f.status));
+      const unverified = related.filter((f) => f.status === "unverified");
+      const resolved = related.filter((f) => f.status === "resolved");
+      const latestFindingAudit = Math.max(
+        ...related.map((f) => Math.max(f.last_audit_id ?? 0, f.resolved_audit_id ?? 0))
+      );
+      if (!auditUsable || !audit || audit.id < latestFindingAudit) {
+        checks.push({
+          check: "technical",
+          status: "pending",
+          detail: "最新审计尚未覆盖这些问题的验证（无可用审计结果）",
+          checkedAt: now,
+        });
+      } else if (active.length === 0 && unverified.length === 0 && resolved.length > 0) {
+        checks.push({
+          check: "technical",
+          status: "pass",
+          detail: `${resolved.length} 个关联问题已在审计 #${audit.id} 验证解决`,
+          checkedAt: now,
+        });
+      } else if (active.length === 0 && unverified.length > 0) {
+        checks.push({
+          check: "technical",
+          status: "pending",
+          detail: `${unverified.length} 个关联问题在最近审计中未能验证（页面未检查/规则未执行/审计不完整）`,
+          checkedAt: now,
+        });
+      } else {
+        checks.push({
+          check: "technical",
+          status: "failed",
+          detail: `仍有 ${active.length} 个关联问题未解决（审计 #${audit.id}）`,
+          checkedAt: now,
+        });
+      }
+    } else if (!auditUsable || !audit) {
+      // 旧逻辑缺陷修复：不再把「审计失败/进行中/无审计」当作 0 个 error → pass
+      checks.push({
+        check: "technical",
+        status: "pending",
+        detail: "最新审计尚未完成，暂无法验证",
+        checkedAt: now,
+      });
+    } else {
+      const issues = await getAuditIssues(userId, audit.id);
+      const remaining = issues.filter((issue) => issue.url === params.targetValue && issue.severity === "error").length;
+      // 覆盖校验：若审计记录了页面明细且目标 URL 不在其中，无法判定为已解决
+      let urlCovered = true;
+      const pagesDetailRaw = (audit as { pages_detail?: string | null }).pages_detail;
+      if (pagesDetailRaw) {
+        try {
+          const pages = JSON.parse(pagesDetailRaw) as Array<{ url?: string }>;
+          if (Array.isArray(pages) && pages.length > 0) {
+            urlCovered = pages.some((p) => typeof p.url === "string" && p.url.replace(/\/$/, "") === params.targetValue.replace(/\/$/, ""));
+          }
+        } catch {
+          urlCovered = true;
+        }
+      }
+      if (remaining > 0) {
+        checks.push({
+          check: "technical",
+          status: "failed",
+          detail: `仍有 ${remaining} 个 error 级问题`,
+          checkedAt: now,
+        });
+      } else if (!urlCovered) {
+        checks.push({
+          check: "technical",
+          status: "pending",
+          detail: "该 URL 未在最近审计中被检查，无法确认问题是否解决",
+          checkedAt: now,
+        });
+      } else {
+        checks.push({
+          check: "technical",
+          status: "pass",
+          detail: "该 URL 已无 error 级问题（最新审计）",
+          checkedAt: now,
+        });
+      }
+    }
   } else if (params.targetType === "keyword" && (params.type === "rank_improvement" || params.type === "lost_recovery" || params.type === "content_refresh")) {
     try {
       const domain = (await getProjectById(userId, params.projectId))?.domain ?? "";

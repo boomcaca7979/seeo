@@ -1,6 +1,16 @@
 // ===== 简单内存级 Rate Limiter（serverless 单实例内有效） =====
 // 匿名用户按 IP 限流，登录用户按 userId 限流
-// 注：Vercel serverless 多实例间内存不共享，此为基础防护层
+// 注：Vercel serverless 多实例间内存不共享，此为基础防护层。
+//
+// H-9 评估记录（不重构）：
+//   - 多实例/冷启动下，本文件的 Map 计数会被重置或分实例计数 → IP 维度可被绕过；
+//   - 已有的持久化原子计数（tryIncrementAuditDailyUsage / api_usage_daily_per_user）
+//     在 Turso 等共享库上可作为多实例一致的限制，但覆盖的是「已归属账号/访客会话的
+//     审计日额度与 Provider 配额」，不是任意 IP 的通用滑动窗口；
+//   - 若要彻底解决匿名 IP 限流绕过，需要新增独立计数表并以 (key, window) 原子 UPSERT
+//     （不能复用现有按 user_id + 日期的额度表，且匿名 IP 不属账号维度）。
+//   - 当前阶段无付费/无高价值滥用面，按「无必要不重构」保留现状并在就绪报告标记
+//     BLOCKED / NOT TESTED（生产多实例限流未验证）。
 
 interface RateBucket {
   count: number;

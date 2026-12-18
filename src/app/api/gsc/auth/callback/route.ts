@@ -5,6 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { completeOAuth, isGscOAuthConfigured, verifyOAuthState } from "@/lib/seo/gsc-service";
 
 export const runtime = "nodejs";
@@ -31,14 +32,17 @@ export async function GET(req: Request) {
   if (!code || !state) return redirectToSettings("error", "missing_params");
   if (!isGscOAuthConfigured()) return redirectToSettings("error", "not_configured");
 
+  // 双身份（策略 B）：state 以 tursoUserId 签发与比对（gsc_connections 属 Turso 域）
+  const turso = requireTursoIdentity(auth);
+  if (!turso.ok) return redirectToSettings("error", "identity_unavailable");
   const stateUserId = verifyOAuthState(state);
-  if (!stateUserId || stateUserId !== auth.user.id) {
+  if (!stateUserId || stateUserId !== turso.userId) {
     return redirectToSettings("error", "invalid_state");
   }
 
   try {
     const redirectUri = process.env.GSC_OAUTH_REDIRECT_URI ?? `${url.origin}/api/gsc/auth/callback`;
-    await completeOAuth({ userId: auth.user.id, code, redirectUri });
+    await completeOAuth({ userId: turso.userId, code, redirectUri });
     return redirectToSettings("connected");
   } catch {
     return redirectToSettings("error", "token_exchange_failed");

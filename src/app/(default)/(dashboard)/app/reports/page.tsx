@@ -14,7 +14,7 @@ import { TableSkeleton } from "@/components/dashboard/Skeleton";
 import { useEntitlements } from "@/components/billing/EntitlementsContext";
 import { formatNumber, intlLocale } from "@/lib/ui-locale";
 import RankingReport from "@/components/reports/RankingReport";
-import AuditReport from "@/components/reports/AuditReport";
+import AuditReport, { type AuditReportAction, type AuditReportHistoryItem, type AuditReportVerification } from "@/components/reports/AuditReport";
 import ContentReport from "@/components/reports/ContentReport";
 import WeeklyReport from "@/components/reports/WeeklyReport";
 import { generatePDF, downloadPDF } from "@/lib/pdf/generator";
@@ -73,8 +73,24 @@ interface AuditLatestData {
   id: number;
   domain: string;
   healthScore: number | null;
+  status?: string | null;
   issues: AuditIssueItem[];
   coverage: Array<{ id: string; name: string; passed: boolean }>;
+  scanScope?: string | null;
+  dataSource?: string | null;
+  pagesCrawled?: number | null;
+  pagesOk?: number | null;
+  pagesFailed?: number | null;
+  error?: string | null;
+  errorCode?: string | null;
+  history?: Array<{ id: number; score: number | null; issuesCount: number; checkedAt: string }>;
+  dashboard?: { partial?: boolean } | null;
+}
+
+interface AuditLoopSnapshot {
+  actions: AuditReportAction[];
+  verification: AuditReportVerification | null;
+  counts: { total: number; resolved: number; regressed: number; dismissed: number } | null;
 }
 
 interface ContentCheckFull {
@@ -113,7 +129,6 @@ export default function ReportsPage() {
   const locale = useLocale() as "en" | "zh";
   const typeLabel = (type: ReportType) => t(`types.${type}.label`);
   const typeName = (type: ReportType) => t(`types.${type}.name`);
-  const typeDesc = (type: ReportType) => t(`types.${type}.desc`);
   const formatTime = (iso: string | null): string => {
     if (!iso) return "—";
     try {
@@ -164,6 +179,16 @@ export default function ReportsPage() {
     issues: Array<{ type: string; severity: string; url: string; detail: string; suggestion: string }>;
     coverage: Array<{ id: string; name: string; passed: boolean }>;
     generatedAt: string;
+    auditId?: number | null;
+    status?: string | null;
+    scanScope?: string | null;
+    dataSource?: string | null;
+    pagesOk?: number | null;
+    pagesFailed?: number | null;
+    warningText?: string | null;
+    actions?: AuditReportAction[];
+    verification?: AuditReportVerification | null;
+    history?: AuditReportHistoryItem[];
   } | null>(null);
   const [contentData, setContentData] = useState<{
     projectName: string;
@@ -360,6 +385,31 @@ export default function ReportsPage() {
           setGenerating(false);
           return;
         }
+        // 闭环数据（行动 / 验证 / 历史比较）真实读取；读取失败不伪造，保留空数组或 null 明确显示
+        let loop: AuditLoopSnapshot | null = null;
+        try {
+          const loopRes = await fetch(`/api/findings?domain=${encodeURIComponent(data.domain)}&audit=${data.id}`, { cache: "no-store" });
+          if (loopRes.ok) {
+            const loopJson = await loopRes.json();
+            const ld = loopJson?.data;
+            if (ld) {
+              loop = {
+                actions: (ld.actions ?? []).map((a: { id: number; title: string; status: string; verifiedAt?: string | null }) => ({
+                  id: a.id,
+                  title: a.title,
+                  status: a.status,
+                  verifiedAt: a.verifiedAt ?? null,
+                })),
+                verification: (ld.verification ?? null) as AuditReportVerification | null,
+                counts: ld.counts
+                  ? { total: ld.counts.total ?? 0, resolved: ld.counts.resolved ?? 0, regressed: ld.counts.regressed ?? 0, dismissed: ld.counts.dismissed ?? 0 }
+                  : null,
+              };
+            }
+          }
+        } catch {
+          loop = null;
+        }
         setAuditData({
           projectName: data.domain,
           domain: data.domain,
@@ -373,6 +423,16 @@ export default function ReportsPage() {
           })),
           coverage: data.coverage ?? [],
           generatedAt: now,
+          auditId: data.id,
+          status: data.status ?? null,
+          scanScope: data.scanScope ?? null,
+          dataSource: data.dataSource ?? null,
+          pagesOk: data.pagesOk ?? null,
+          pagesFailed: data.pagesFailed ?? null,
+          warningText: data.error ?? null,
+          actions: loop?.actions ?? [],
+          verification: loop?.verification ?? null,
+          history: data.history ?? [],
         });
       } else if (selectedType === "content") {
         // 取最近一条内容检查
@@ -508,6 +568,16 @@ export default function ReportsPage() {
           healthScore: auditData.healthScore,
           issues: auditData.issues,
           coverage: auditData.coverage,
+          auditId: auditData.auditId ?? null,
+          status: auditData.status ?? null,
+          scanScope: auditData.scanScope ?? null,
+          dataSource: auditData.dataSource ?? null,
+          pagesOk: auditData.pagesOk ?? null,
+          pagesFailed: auditData.pagesFailed ?? null,
+          warningText: auditData.warningText ?? null,
+          actions: auditData.actions ?? [],
+          verification: auditData.verification ?? null,
+          history: auditData.history ?? [],
         });
       } else if (selectedType === "content" && contentData) {
         title = t("saveTitleContent", { url: contentData.url.slice(0, 40) });
@@ -609,7 +679,6 @@ export default function ReportsPage() {
       {/* 页头：标题 + 副标题 + 浏览器打印版入口（与 /app/reports/audit 保持互通） */}
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         meta={
           <Link
             href={printReportHref}
@@ -643,7 +712,6 @@ export default function ReportsPage() {
                 <div className="mt-2 font-display text-sm font-semibold text-ink">
                   {typeName(rt)}
                 </div>
-                <div className="mt-1 font-sans text-xs text-ink-60">{typeDesc(rt)}</div>
               </button>
             );
           })}
@@ -681,9 +749,6 @@ export default function ReportsPage() {
             <span className="font-mono text-xs text-ink-40">CSV</span>
           </div>
           <h3 className="mt-3 font-display text-base font-semibold text-ink">{t("csvRankingTitle")}</h3>
-          <p className="mt-1 font-sans text-xs text-ink-60">
-            {t("csvRankingDesc")}
-          </p>
           <div className="mt-3 rounded-lg border border-line bg-card p-3">
             <div className="font-sans text-xs text-ink-40">{t("trackedLabel")}</div>
             <div className="mt-1 font-mono text-2xl font-semibold text-ink">
@@ -715,9 +780,6 @@ export default function ReportsPage() {
             <span className="font-mono text-xs text-ink-40">CSV</span>
           </div>
           <h3 className="mt-3 font-display text-base font-semibold text-ink">{t("csvContentTitle")}</h3>
-          <p className="mt-1 font-sans text-xs text-ink-60">
-            {t("csvContentDesc")}
-          </p>
           <div className="mt-3 rounded-lg border border-line bg-card p-3">
             <div className="font-sans text-xs text-ink-40">{t("checksLabel")}</div>
             <div className="mt-1 font-mono text-2xl font-semibold text-ink">
@@ -756,8 +818,7 @@ export default function ReportsPage() {
           ) : reports.length === 0 ? (
             <div className="px-4 py-12 text-center">
               <div className="font-display text-base font-semibold text-ink-60">{t("emptyReportsTitle")}</div>
-              <p className="mt-2 font-sans text-sm text-ink-40">{t("emptyReportsDesc")}</p>
-            </div>
+              </div>
           ) : (
             <DataTable minWidthRem={40} ariaLabel={t("historyTitle")}>
               <THead>

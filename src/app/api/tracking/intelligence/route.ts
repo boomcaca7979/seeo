@@ -5,6 +5,7 @@
 //   - 纯 DB 读取，零 provider 成本；归属校验经 getTrackedKeywordById(userId, id)
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getTrackedKeywordById } from "@/lib/db";
 import { getKeywordRankIntelligence } from "@/lib/seo/rank-tracking-service";
 import { peekUsage } from "@/lib/seo/cache";
@@ -31,7 +32,15 @@ export async function GET(req: Request) {
     return NextResponse.json<SeoApiError>({ error: "days 参数无效（1-365）", code: "BAD_REQUEST" }, { status: 400 });
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
 
   // 归属校验：tracked keyword 必须属于当前用户

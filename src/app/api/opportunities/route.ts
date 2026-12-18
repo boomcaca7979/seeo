@@ -4,14 +4,55 @@
 // 授权：user → project（resolveSqliteProjectId + getProjectById）
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db";
 import { getOpportunityById, listOpportunities } from "@/lib/db/opportunities";
+import { listFindings, listFindingActions, type FindingActionRow } from "@/lib/db/findings";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
+import { parseStringArray, serializeFinding, serializeFindingAction } from "@/lib/seo/findings";
+import type { FindingRow } from "@/lib/db/findings";
 import type { SeoApiError } from "@/lib/seo/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * 机会 ↔ Finding ↔ 行动 关联与真实性标注：
+ * - detected：来自实际审计检测到的 Finding（可查看证据/严重度/页面/行动/复验状态）
+ * - estimated：基于排名/内容/CTR/AI 信号的估算建议（不是已确认 SEO 缺陷）
+ */
+function enrichLinked(
+  op: ReturnType<typeof parseOpportunity>,
+  findings: FindingRow[],
+  actions: FindingActionRow[]
+) {
+  const signals = (op.signals ?? {}) as Record<string, unknown>;
+  const ruleId = typeof signals.ruleId === "string" ? signals.ruleId : null;
+  const related = ruleId ? findings.filter((f) => f.rule_id === ruleId) : [];
+  const fingerprints = new Set(related.map((f) => f.fingerprint));
+  const relatedActions = actions.filter((a) =>
+    parseStringArray(a.finding_fingerprints_json).some((fp) => fingerprints.has(fp))
+  );
+  const active = related.filter((f) => ["new", "persisting", "regressed", "unverified"].includes(f.status));
+  const resolved = related.filter((f) => f.status === "resolved");
+  const latestAction = relatedActions[0] ?? null;
+  return {
+    ...op,
+    linkedFindings: related.slice(0, 20).map(serializeFinding),
+    linkedActions: relatedActions.slice(0, 5).map(serializeFindingAction),
+    linkage: {
+      evidenceKind: related.length > 0 ? "detected" : op.type === "technical" ? "unverified" : "estimated",
+      findingCount: related.length,
+      unresolvedCount: active.length,
+      resolvedCount: resolved.length,
+      verifiedResolved:
+        related.length > 0 && related.every((f) => f.status === "resolved" || f.status === "dismissed"),
+      actionId: latestAction?.id ?? null,
+      actionStatus: latestAction?.status ?? null,
+    },
+  };
+}
 
 function parseOpportunity(row: NonNullable<Awaited<ReturnType<typeof getOpportunityById>>>) {
   const parse = <T,>(raw: string | null, fallback: T): T => {
@@ -41,7 +82,15 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const { searchParams } = new URL(req.url);
 
   // 详情模式
@@ -59,7 +108,12 @@ export async function GET(req: Request) {
     if (projectId !== null && projectId !== row.project_id) {
       return NextResponse.json({ error: "未找到该机会", code: "OPPORTUNITY_NOT_FOUND" }, { status: 404 });
     }
-    return NextResponse.json({ data: parseOpportunity(row) });
+    const oppProject = await getProjectById(userId, row.project_id);
+    const domain = oppProject?.domain ?? "";
+    const [findings, actions] = domain
+      ? await Promise.all([listFindings(userId, domain), listFindingActions(userId, { domain })])
+      : [[], []];
+    return NextResponse.json({ data: enrichLinked(parseOpportunity(row), findings, actions) });
   }
 
   // 列表模式
@@ -82,5 +136,11 @@ export async function GET(req: Request) {
     return NextResponse.json<SeoApiError>({ error: "limit 必须是 1-200", code: "BAD_REQUEST" }, { status: 400 });
   }
   const rows = await listOpportunities(userId, { project_id: projectId, status, type, limit: limitRaw });
-  return NextResponse.json({ data: { opportunities: rows.map(parseOpportunity) } });
+  const [findings, actions] = await Promise.all([
+    listFindings(userId, project.domain),
+    listFindingActions(userId, { domain: project.domain }),
+  ]);
+  return NextResponse.json({
+    data: { opportunities: rows.map((row) => enrichLinked(parseOpportunity(row), findings, actions)) },
+  });
 }

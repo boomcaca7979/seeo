@@ -35,6 +35,14 @@ export const SERVER_EVENTS = [
   "subscription_active",
   "subscription_canceled",
   "payment_completed",
+  // ---- 核心产品闭环 / 配额使用（追加式：只增不改名不删除）----
+  "finding_created",
+  "action_created",
+  "action_completed",
+  "verification_succeeded",
+  "reaudit_started",
+  "reaudit_completed",
+  "quota_used",
 ] as const;
 
 export const ALL_EVENTS = [...CLIENT_EVENTS, ...SERVER_EVENTS] as const;
@@ -229,7 +237,7 @@ export async function bindIdentity(anonymousId: string, userId: string): Promise
 /**
  * 激活判定（服务端唯一写入点）：
  * 定义 —— 注册用户第一次拥有一次「已完成」的 SEO Audit（新跑或认领均可）。
- * guest:{ip} / demo-user 不计入。同一用户只写一条。
+ * guest:{session-token} / demo-user 不计入。同一用户只写一条。
  */
 export async function trackActivationIfFirst(userId: string): Promise<boolean> {
   if (!userId || userId.startsWith("guest:") || userId === "demo-user") return false;
@@ -375,6 +383,160 @@ export async function recordFeatureUsed(
   } catch {
     // 埋点失败不影响业务
   }
+}
+
+// ===== 核心产品闭环事件（追加式，服务端写入；失败静默，不影响业务）=====
+// 约束：
+//   - 只记录账号级（非 guest:/demo-user）事件；guest 身份的历史行为在注册绑定后归入账号；
+//   - 每条事件只写最小 props（计数 / 资源名），不写 URL、邮箱、token、cookie 或跨 Workspace 内容；
+//   - ref_id 相同的事件去重（同一次审计同步/同一次状态流转重复调用不重复计数）；
+//   - 任何异常都在本层吞掉，绝不向上抛，绝不阻断 Audit / Action / Verification。
+
+export interface ServerEventInput {
+  event: AnalyticsEventName;
+  userId: string;
+  refId?: string | number | null;
+  props?: Record<string, unknown> | null;
+}
+
+function trackableUserId(userId: string | null | undefined): userId is string {
+  return !!userId && !userId.startsWith("guest:") && userId !== "demo-user";
+}
+
+/** 服务端事件 props 白名单：只允许标量且拒绝敏感键（token/cookie/密码/邮箱/密钥等） */
+const SENSITIVE_PROP_KEY = /(token|cookie|password|passwd|secret|email|authorization|api[_-]?key|session)/i;
+function safeServerProps(props: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!props || typeof props !== "object" || Array.isArray(props)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (SENSITIVE_PROP_KEY.test(k)) continue;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * 写入一条服务端事件；有 refId 时按 (event, user, ref) 去重。
+ * 返回是否真正写入（去重/跳过/失败 → false）。永不抛错。
+ */
+export async function recordServerEventOnce(input: ServerEventInput): Promise<boolean> {
+  try {
+    if (!trackableUserId(input.userId)) return false;
+    const db = await getAdapter();
+    const refId = input.refId != null ? String(input.refId).slice(0, 120) : null;
+    if (refId) {
+      const existing = await db.get(
+        `SELECT id FROM analytics_events
+         WHERE event_name = ? AND user_id = ? AND ref_id = ? LIMIT 1`,
+        [input.event, input.userId, refId]
+      );
+      if (existing) return false;
+    }
+    const firstTouch = await getFirstTouchForUser(input.userId);
+    await insertEvent({
+      event: input.event,
+      userId: input.userId,
+      refId,
+      touch: firstTouch,
+      props: safeServerProps(input.props),
+    });
+    return true;
+  } catch {
+    // 埋点失败不影响业务
+    return false;
+  }
+}
+
+/** Finding 产生（同一审计同步多次只记一次；newCount<=0 不记） */
+export async function recordFindingCreated(
+  userId: string,
+  auditId: number,
+  newCount: number
+): Promise<boolean> {
+  if (!Number.isFinite(newCount) || newCount <= 0) return false;
+  return recordServerEventOnce({
+    event: "finding_created",
+    userId,
+    refId: String(auditId),
+    props: { auditId, newFindings: Math.trunc(newCount) },
+  });
+}
+
+/** Finding 行动创建（同一 action id 只记一次） */
+export async function recordActionCreated(
+  userId: string,
+  actionId: number,
+  findingCount: number
+): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "action_created",
+    userId,
+    refId: String(actionId),
+    props: { findings: Math.max(0, Math.trunc(findingCount || 0)) },
+  });
+}
+
+/** 用户标记行动完成（进入 awaiting_verification，同一 action 只记首次） */
+export async function recordActionCompleted(userId: string, actionId: number): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "action_completed",
+    userId,
+    refId: String(actionId),
+  });
+}
+
+/** 再审计验证成功（action 由 awaiting_verification/regressed → verified；同一 action 只记首次） */
+export async function recordVerificationSucceeded(
+  userId: string,
+  actionId: number,
+  auditId: number
+): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "verification_succeeded",
+    userId,
+    refId: String(actionId),
+    props: { actionId, auditId },
+  });
+}
+
+/** 用户发起复验（再审计） */
+export async function recordReauditStarted(userId: string, auditId: number): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "reaudit_started",
+    userId,
+    refId: String(auditId),
+    props: { auditId },
+  });
+}
+
+/** 复验完成（status=completed / completed_with_warnings） */
+export async function recordReauditCompleted(
+  userId: string,
+  auditId: number,
+  status: string
+): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "reaudit_completed",
+    userId,
+    refId: String(auditId),
+    props: { auditId, status: String(status).slice(0, 40) },
+  });
+}
+
+/**
+ * 免费/套餐配额被消耗 1 单位（审计日额度或外部 API 配额）。
+ * 只记资源名，不记业务内容；guest:/demo 不记。
+ */
+export async function recordQuotaUsed(
+  userId: string,
+  resource: string,
+  props?: Record<string, unknown> | null
+): Promise<boolean> {
+  return recordServerEventOnce({
+    event: "quota_used",
+    userId,
+    props: { resource: String(resource).slice(0, 40), ...(props ?? {}) },
+  });
 }
 
 /** 读取某匿名身份的归因（浏览器验证 / 调试用） */

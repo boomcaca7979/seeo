@@ -60,6 +60,7 @@ import { compareAudits } from "@/lib/seo/audit-history";
 import { buildDashboardSnapshot } from "@/lib/seo/audit-dashboard";
 import { reverifyClaimedIssues } from "@/lib/seo/issue-verification";
 import { observeAfterAudit } from "@/lib/seo/task-observations";
+import { withProviderContext } from "@/lib/observability/provider-usage";
 
 /** full 深度抓取上限（唯一上限入口；未来按套餐映射 100/500） */
 export const DEFAULT_CRAWL_LIMIT = 50;
@@ -92,7 +93,7 @@ export interface AuditResult {
   errors: number;
   warnings: number;
   notices: number;
-  status: "completed" | "failed";
+  status: "completed" | "completed_with_warnings" | "failed";
   error?: string;
   pagesDetail?: PageDetailEntry[];
   homepageParsed?: boolean;
@@ -322,6 +323,7 @@ export async function runAudit(
       notices: 0,
       status: "failed",
       error: errMsg,
+      error_code: "INVALID_URL",
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,
     });
@@ -340,7 +342,16 @@ export async function runAudit(
   }
 
   const origin = `${baseUrl.protocol}//${baseUrl.host}`;
-  const robotsReport: RobotsReport = await fetchRobotsReport(origin);
+  // 自有爬虫计量归属：同一审计的所有外部抓取共享 requestId，可归因到用户与模块
+  const crawlUsageCtx = {
+    userId,
+    module: "audit",
+    operation: "audit_crawl",
+    requestId: `audit:${auditId}`,
+  };
+  const robotsReport: RobotsReport = await withProviderContext(crawlUsageCtx, () =>
+    fetchRobotsReport(origin)
+  );
 
   const visited = new Set<string>();
   // 已审计页面的最终 URL 键（跟随重定向后）：同一最终页面只会被审计一次。
@@ -380,8 +391,8 @@ export async function runAudit(
       if (batch.length === 0) break;
 
       const isFirstBatch = pagesCrawled === 0;
-      const results = await Promise.allSettled(
-        batch.map((entry) => fetchRecordFor(entry.url, retriedRef))
+      const results = await withProviderContext(crawlUsageCtx, () =>
+        Promise.allSettled(batch.map((entry) => fetchRecordFor(entry.url, retriedRef)))
       );
 
       for (let i = 0; i < results.length; i++) {
@@ -473,12 +484,27 @@ export async function runAudit(
         errors: 1,
         warnings: 0,
         notices: 0,
-        status: "completed",
+        // 起始页未能解析 = 审计未真正完成检查：不冒充 completed 完整报告
+        status: "completed_with_warnings",
         comparison: null,
+        error: "起始页未能解析，单页检查项未执行，本次审计结果不可用",
+        error_code: "STARTPAGE_UNPARSED",
+        pages_ok: 0,
+        pages_failed: pagesCrawled,
         pages_detail: JSON.stringify(pagesDetail),
         engine_version: ENGINE_VERSION,
         rule_set_version: RULE_SET_VERSION,
       });
+
+      // 起始页未能解析 = 本次审计未真正检查页面：仍写入验证记录（全部 unable_to_verify），
+      // 保持原 Finding / 行动状态，绝不因抓取失败而把旧问题判为已解决。
+      try {
+        const project = await import("@/lib/db/projects").then((m) => m.getProjectByDomain(userId, domain)).catch(() => null);
+        const { syncFindingsAfterAudit } = await import("@/lib/seo/findings");
+        await syncFindingsAfterAudit(userId, domain, auditId, { projectId: project?.id ?? null });
+      } catch (err) {
+        console.error(`[audit ${auditId}] finding sync (startpage unparsed) failed:`, err);
+      }
 
       return {
         auditId,
@@ -489,7 +515,8 @@ export async function runAudit(
         errors: 1,
         warnings: 0,
         notices: 0,
-        status: "completed",
+        status: "completed_with_warnings",
+        error: "起始页未能解析，单页检查项未执行，本次审计结果不可用",
         pagesDetail,
         homepageParsed: false,
       };
@@ -504,8 +531,10 @@ export async function runAudit(
         knownStatuses.set(rec.url, { status: rec.status, hops: rec.hops });
         knownStatuses.set(rec.finalUrl, { status: rec.status, hops: rec.hops });
       }
-      sitemap = await fetchSitemapReport(origin, robotsReport, knownStatuses);
-      llmsTxt = await fetchLlmsTxtReport(origin);
+      sitemap = await withProviderContext(crawlUsageCtx, () =>
+        fetchSitemapReport(origin, robotsReport, knownStatuses)
+      );
+      llmsTxt = await withProviderContext(crawlUsageCtx, () => fetchLlmsTxtReport(origin));
     }
 
     const ctx: AuditContext = {
@@ -592,13 +621,31 @@ export async function runAudit(
       comparisonJson = JSON.stringify(comparison);
     }
 
+    const pagesOk = fetchRecords.filter((r) => r.ok).length;
+    const pagesFailed = fetchRecords.length - pagesOk;
+    // 部分抓取失败或触达抓取上限 → completed_with_warnings（保留已覆盖范围，不冒充完整扫描）
+    const hasCoverageWarning = partial || pagesFailed > 0;
+    const finalStatus: "completed" | "completed_with_warnings" = hasCoverageWarning
+      ? "completed_with_warnings"
+      : "completed";
+    const coverageWarning = partial
+      ? `达到抓取上限 ${crawlLimit} 页，仍有待抓页面未覆盖，本次为部分扫描`
+      : pagesFailed > 0
+        ? `${pagesFailed} 个页面未成功抓取（超时/网络/HTTP 错误），未检查页面上的问题不会被判定为已解决`
+        : null;
+    const finalErrorCode = partial ? "PARTIAL_CRAWL" : pagesFailed > 0 ? "PAGES_FAILED" : null;
+
     await finishAudit(userId, auditId, {
       health_score: healthScore,
       errors,
       warnings,
       notices,
-      status: "completed",
+      status: finalStatus,
       comparison: comparisonJson,
+      error: coverageWarning,
+      error_code: finalErrorCode,
+      pages_ok: pagesOk,
+      pages_failed: pagesFailed,
       pages_detail: JSON.stringify(pagesDetail),
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,
@@ -612,6 +659,16 @@ export async function runAudit(
       errors,
       allIssues.map((i) => ({ type: i.checkId, severity: i.severity }))
     );
+
+    // 核心产品闭环：同步 Finding 生命周期、生成跨审计验证结果并联动行动状态。
+    // 只有本次审计真实完成且抓到数据时才会判定 resolved；异常不影响审计本身。
+    try {
+      const project = await import("@/lib/db/projects").then((m) => m.getProjectByDomain(userId, domain)).catch(() => null);
+      const { syncFindingsAfterAudit } = await import("@/lib/seo/findings");
+      await syncFindingsAfterAudit(userId, domain, auditId, { projectId: project?.id ?? null });
+    } catch (err) {
+      console.error(`[audit ${auditId}] finding sync failed:`, err);
+    }
 
     // 闭环验证：用本次审计的真实检测结果校验用户已声称修复的问题。
     // 「标记完成 ≠ 已验证解决」——只有这里能把状态推进到 verified_resolved。
@@ -639,12 +696,14 @@ export async function runAudit(
       errors,
       warnings,
       notices,
-      status: "completed",
+      status: finalStatus,
+      error: coverageWarning ?? undefined,
       pagesDetail,
       homepageParsed: true,
     };
   } catch (err) {
     const errMsg = (err as Error)?.message ?? String(err);
+    const errCode = (err as { code?: string })?.code;
     await finishAudit(userId, auditId, {
       health_score: 0,
       errors: 1,
@@ -652,6 +711,9 @@ export async function runAudit(
       notices: 0,
       status: "failed",
       error: errMsg,
+      error_code: typeof errCode === "string" ? errCode : "AUDIT_FAILED",
+      pages_ok: fetchRecords.filter((r) => r.ok).length,
+      pages_failed: fetchRecords.filter((r) => !r.ok).length,
       pages_detail: JSON.stringify(pagesDetail),
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,

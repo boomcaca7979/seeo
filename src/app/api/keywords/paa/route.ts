@@ -5,6 +5,7 @@
 // 一次调用 = 1 个 serpapi 配额单位；新问题由调用方以 paa 来源并入统一发现表。
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { expandPaaQuestions, getSerpUsage } from "@/lib/seo/serp-service";
 import { serpApiErrorResponse } from "@/lib/seo/serp-route-errors";
 import type { SeoApiError } from "@/lib/seo/types";
@@ -22,7 +23,15 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   let body: { token?: string };
   try {

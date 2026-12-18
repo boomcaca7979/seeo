@@ -112,6 +112,8 @@ export const SEO_SHARED_FILES: readonly string[] = [
 export const INFRA_FILES: readonly string[] = [
   "src/lib/auth.ts",
   "src/lib/auth-config.ts",
+  "src/lib/identity/context.ts",
+  "src/lib/identity/require-turso.ts",
   "src/lib/rate-limit.ts",
   "src/lib/supabase/browser.ts",
   "src/lib/supabase/admin.ts",

@@ -5,6 +5,8 @@
 //   - https://docs.dataforseo.com/v3/dataforseo_labs/google/bulk_keyword_difficulty/live/
 // 仅在 API Route / Service 中通过 import 调用，确保 DATAFORSEO_LOGIN/PASSWORD 不暴露到前端 bundle
 
+import { currentProviderContext, recordProviderUsage } from "@/lib/observability/provider-usage";
+
 export interface BacklinkSummary {
   total_backlinks: number | null;
   referring_domains: number | null;
@@ -157,6 +159,22 @@ async function dfsFetch<T>(path: string, payload: unknown): Promise<DfsResponse<
   const authHeader = getAuthHeader();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const ctx = currentProviderContext();
+  const taskCount = Array.isArray(payload)
+    ? payload.length
+    : payload && typeof payload === "object" && Array.isArray((payload as { tasks?: unknown[] }).tasks)
+      ? (payload as { tasks: unknown[] }).tasks.length
+      : 1;
+  const usageBase = {
+    provider: "dataforseo" as const,
+    module: ctx?.module ?? "dataforseo",
+    operation: path,
+    userId: ctx?.userId ?? null,
+    requestId: ctx?.requestId ?? null,
+    httpRequests: 1,
+    externalTasks: Math.max(1, taskCount),
+  };
+  const t0 = Date.now();
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
@@ -173,22 +191,27 @@ async function dfsFetch<T>(path: string, payload: unknown): Promise<DfsResponse<
     try {
       json = JSON.parse(text) as DfsResponse<T>;
     } catch {
+      await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
       throw new Error(`DataForSEO 返回非 JSON（HTTP ${res.status}）：${text.slice(0, 200)}`);
     }
     // HTTP 层错误
     if (!res.ok) {
+      await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
       const msg = json.status_message || `HTTP ${res.status}`;
       throw new DataForSeoApiError(res.status, msg);
     }
     // 顶层业务错误
     if (json.status_code !== 20000) {
+      await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
       throw new DataForSeoApiError(json.status_code, json.status_message || "未知错误");
     }
     // task 层错误
     const task = json.tasks?.[0];
     if (task && task.status_code !== 20000) {
+      await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
       throw new DataForSeoApiError(task.status_code, task.status_message || "任务错误");
     }
+    await recordProviderUsage({ ...usageBase, outcome: "success", durationMs: Date.now() - t0 });
     return json;
   } catch (e) {
     if (e instanceof DataForSeoNotConfiguredError) throw e;
@@ -196,6 +219,7 @@ async function dfsFetch<T>(path: string, payload: unknown): Promise<DfsResponse<
     if (e instanceof DOMException && e.name === "AbortError") {
       throw new Error("DataForSEO 请求超时（30s）");
     }
+    await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
     throw new Error(`DataForSEO 请求失败：${(e as Error).message}`);
   } finally {
     clearTimeout(timer);
@@ -249,6 +273,17 @@ export function isDataForSeoConfigured(): boolean {
  */
 export function assertDataForSeoConfigured(): void {
   if (!isDataForSeoConfigured()) {
+    const ctx = currentProviderContext();
+    void recordProviderUsage({
+      provider: "dataforseo",
+      module: ctx?.module ?? "dataforseo",
+      operation: "preflight",
+      userId: ctx?.userId ?? null,
+      requestId: ctx?.requestId ?? null,
+      outcome: "unconfigured",
+      httpRequests: 0,
+      externalTasks: 0,
+    });
     throw new DataForSeoNotConfiguredError();
   }
 }

@@ -1481,7 +1481,6 @@ export default function KeywordExpandPage() {
     <div className="dash-container p-6 lg:p-8">
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         meta={
           <>
             <span>
@@ -1677,7 +1676,6 @@ export default function KeywordExpandPage() {
         <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-line py-14 text-center">
           <div className="font-mono text-xs uppercase tracking-wide text-ink-40">{t("title")}</div>
           <div className="mt-2 font-sans text-sm font-medium text-ink">{t("emptyTitle")}</div>
-          <p className="mt-1 max-w-md font-sans text-xs text-ink-40">{t("emptyHint")}</p>
         </div>
       )}
 
@@ -1700,9 +1698,9 @@ export default function KeywordExpandPage() {
           {seedHasMetrics && seedRow ? (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <MetricCard label={t("colVolume")} value={fmtVolume(seedRow.searchVolume)} />
-              <MetricCard label={t("colDifficulty")} value={fmtDifficulty(seedRow.difficulty)} hint={t("kdHint")} hintStyle="plain" />
+              <MetricCard label={t("colDifficulty")} value={fmtDifficulty(seedRow.difficulty)} />
               <MetricCard label={t("colCpc")} value={fmtCpc(seedRow.cpc, seedRow.currency)} />
-              <MetricCard label={t("colCompetition")} value={fmtCompetition(seedRow.competition)} hint={t("competitionHint")} hintStyle="plain" />
+              <MetricCard label={t("colCompetition")} value={fmtCompetition(seedRow.competition)} />
               <div className="col-span-2 sm:col-span-1">
                 <div className="font-mono text-xs uppercase tracking-wide text-ink-40">{t("colTrend")}</div>
                 <div className="mt-1 flex h-10 items-center">
@@ -1763,37 +1761,27 @@ export default function KeywordExpandPage() {
               <MetricCard
                 label={t("seedIntentLabel")}
                 value={seedIntent !== "未知" ? intentText(t, seedIntent) : null}
-                hint={t("intentNote")}
-                hintStyle="plain"
                 unavailableLabel={t("intentUnknown")}
                 unavailableReason={t("intentUnknownReason")}
               />
               <MetricCard
                 label={t("cardFirstPage")}
                 value={formatNumber(snapshot.organic.length, locale)}
-                hint={t("cardFirstPageHint")}
-                hintStyle="plain"
               />
               <MetricCard
                 label={t("cardTotalResults")}
                 value={snapshot.totalResults !== null ? formatNumber(snapshot.totalResults, locale) : null}
-                hint={t("cardTotalResultsHint")}
-                hintStyle="plain"
                 unavailableLabel="—"
               />
               <MetricCard
                 label={t("cardAds")}
                 value={snapshot.adsCount !== null ? formatNumber(snapshot.adsCount, locale) : null}
-                hint={snapshot.adsCount === 0 ? t("cardAdsZeroHint") : t("cardAdsHint")}
-                hintStyle="plain"
                 unavailableLabel="—"
                 unavailableReason={t("cardAdsUnavailable")}
               />
               <MetricCard
                 label={t("signalLabel")}
                 value={signal ? `${formatNumber(signal.score, locale)}/100` : null}
-                hint={t("signalShortHint")}
-                hintStyle="plain"
                 unavailableLabel="—"
                 unavailableReason={t("signalUnavailable")}
               />
@@ -1841,8 +1829,6 @@ export default function KeywordExpandPage() {
             label={t("metricTracked")}
             value={formatNumber(trackedThisSession, locale)}
             caption={trackDomain ? trackDomain : t("selectProjectFirst")}
-            hint={t("metricTrackedHint")}
-            hintStyle="plain"
             tone={trackedThisSession > 0 ? "pos" : undefined}
           />
         </div>
@@ -1854,7 +1840,6 @@ export default function KeywordExpandPage() {
           <ChartFrame
             className="lg:col-span-4"
             title={t("intentChartTitle")}
-            subtitle={t("intentChartSub")}
             legend={INTENTS.map((k) => ({
               label: intentText(t, k),
               tone: "neutral" as const,
@@ -1863,7 +1848,6 @@ export default function KeywordExpandPage() {
             }))}
             isEmpty={keywordRows.length === 0}
             emptyTitle={t("noRelated")}
-            emptyHint={t("emptyHint")}
             showEmptyIcon={false}
             chartHeight={keywordRows.length === 0 ? undefined : 220}
             chart={
@@ -1904,7 +1888,6 @@ export default function KeywordExpandPage() {
                 </button>
               ))}
             </div>
-            <p className="mt-2 font-sans text-xs text-ink-40">{t("intentNote")}</p>
           </ChartFrame>
 
           <ChartFrame
@@ -1913,7 +1896,6 @@ export default function KeywordExpandPage() {
             subtitle={t("countItems", { count: formatNumber(expand.data?.related.length ?? 0, locale) })}
             isEmpty={!expand.loading && (expand.data?.related.length ?? 0) === 0}
             emptyTitle={t("noRelated")}
-            emptyHint={t("emptyHint")}
             showEmptyIcon={false}
           >
             {expand.loading ? (
@@ -1933,7 +1915,6 @@ export default function KeywordExpandPage() {
             subtitle={t("countItems", { count: formatNumber((expand.data?.paa.length ?? 0) + paaExpanded.length, locale) })}
             isEmpty={!expand.loading && (expand.data?.paa.length ?? 0) === 0}
             emptyTitle={t("noPaa")}
-            emptyHint={t("emptyHint")}
             showEmptyIcon={false}
           >
             {expand.loading ? (
@@ -1957,7 +1938,6 @@ export default function KeywordExpandPage() {
                     无 token 时如实说明无法继续，绝不发起猜测性请求 */}
                 {paaTokenByQuestion.size > 0 ? (
                   <div className="mt-3 border-t border-line-soft pt-2">
-                    <p className="font-sans text-xs text-ink-40">{t("paaDeepNote")}</p>
                     <ul className="mt-2 space-y-1.5">
                       {(expand.data?.paa ?? [])
                         .filter((q) => paaTokenByQuestion.has(normalizeKeywordForDedup(q)))
@@ -2011,7 +1991,6 @@ export default function KeywordExpandPage() {
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="font-display text-lg font-semibold text-ink">{t("trendsTitle")}</h3>
-              <p className="mt-0.5 font-sans text-xs text-ink-40">{t("trendsSubtitle")}</p>
             </div>
           </header>
           <TrendsPanel
@@ -2020,7 +1999,6 @@ export default function KeywordExpandPage() {
             location={location}
             onQueriesLoaded={handleTrendsQueriesLoaded}
           />
-          <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("trendsScaleNote")}</p>
         </section>
       )}
 
@@ -2031,7 +2009,6 @@ export default function KeywordExpandPage() {
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="font-display text-lg font-semibold text-ink">{t("relatedKeywordsTitle")}</h3>
-              <p className="mt-0.5 font-sans text-xs text-ink-40">{t("relatedKeywordsSource")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {/* 研究结果 ↔ GSC 匹配视图切换（两视图数据口径不同：通用发现 vs 第一方 GSC） */}
@@ -2095,7 +2072,7 @@ export default function KeywordExpandPage() {
                 </select>
               </label>
               {/* 主题分组筛选：SeeO 规则型分组（真实结果高频核心词），与其他筛选 AND 组合 */}
-              <label className="flex items-center gap-1.5 font-sans text-xs text-ink-40" title={t("topicNote")}>
+              <label className="flex items-center gap-1.5 font-sans text-xs text-ink-40">
                 {t("topicFilter")}
                 <select
                   value={topicFilter}
@@ -2151,7 +2128,6 @@ export default function KeywordExpandPage() {
                     setSortMode(e.target.value as "alpha" | "length" | "volume" | "kd");
                     setVisibleCount(PAGE_SIZE);
                   }}
-                  title={!hasVolumeData || !hasKdData ? t("sortUnavailableHint") : undefined}
                   className="rounded-md border border-line bg-card px-2 py-1.5 font-mono text-xs text-ink focus:border-ink-25 focus:outline-none"
                 >
                   <option value="volume" disabled={!hasVolumeData}>
@@ -2547,19 +2523,12 @@ export default function KeywordExpandPage() {
             )}
           </div>
 
-          {/* 指标口径说明：三态不混为一谈——未配置 / 请求失败 / 正常返回（可能 0 结果）。
-              无指标时明确「不是 0、是没有数据来源」，已取得的真实数据（相关搜索/PAA）照常展示。 */}
-          <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
-            {discoveryAvailable || discoveryHasRows
-              ? t("metricsSourceNote")
-              : expand.data?.metrics?.discovery?.state === "error"
+          {/* 指标不可用警告：未配置 / 请求失败时明确「不是 0」，正常返回时不再重复说明 */}
+          {!(discoveryAvailable || discoveryHasRows) && (
+            <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
+              {expand.data?.metrics?.discovery?.state === "error"
                 ? t("metricsNoteError")
                 : t("metricsNoteUnconfigured")}
-          </p>
-          <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("intentNote")}</p>
-          {serpExtracted.length > 0 && (
-            <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
-              {t("serpContentNote", { count: serpExtracted.length })}
             </p>
           )}
           </>
@@ -2574,14 +2543,12 @@ export default function KeywordExpandPage() {
               <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center">
                 <p className="font-sans text-sm font-medium text-ink">{t("gscStateNeedsLogin")}</p>
                 {gscState.message && <p className="mt-1 font-sans text-xs text-ink-40">{gscState.message}</p>}
-                <p className="mt-2 font-sans text-xs text-ink-40">{t("gscStateNeedsLoginHint")}</p>
-              </div>
+                </div>
             )}
 
             {gscState.phase === "not-connected" && (
               <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center">
                 <p className="font-sans text-sm font-medium text-ink">{t("gscStateNotConnected")}</p>
-                <p className="mt-2 font-sans text-xs text-ink-40">{t("gscStateNotConnectedHint")}</p>
               </div>
             )}
 
@@ -2595,12 +2562,6 @@ export default function KeywordExpandPage() {
             {gscState.phase === "ready" && gscState.data.rows.length === 0 && (
               <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center">
                 <p className="font-sans text-sm font-medium text-ink">{t("gscStateEmpty")}</p>
-                <p className="mt-2 font-sans text-xs text-ink-40">
-                  {t("gscStateEmptyHint", {
-                    start: gscState.data.dateRange.start,
-                    end: gscState.data.dateRange.end,
-                  })}
-                </p>
               </div>
             )}
 
@@ -2614,8 +2575,6 @@ export default function KeywordExpandPage() {
                     total: formatNumber(keywordRows.length, locale),
                   })}
                 </p>
-                <p className="mt-1 font-sans text-xs text-ink-40">{t("matchCoverageNote")}</p>
-                <p className="mt-1 font-sans text-xs text-ink-40">{t("matchScopeNote")}</p>
 
                 {/* 已有机会列表为只读懒加载（首次进入本视图取一次）；失败不阻塞匹配展示 */}
                 {oppState.phase === "loading" && (
@@ -2629,7 +2588,6 @@ export default function KeywordExpandPage() {
                   {matchRows.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center">
                       <p className="font-sans text-sm font-medium text-ink">{t("matchNoMatches")}</p>
-                      <p className="mt-2 font-sans text-xs text-ink-40">{t("matchNoMatchesHint")}</p>
                     </div>
                   ) : (
                     <>
@@ -2867,8 +2825,6 @@ export default function KeywordExpandPage() {
                   )}
                 </div>
 
-                <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("matchRuleNote")}</p>
-                <p className="mt-3 font-sans text-xs text-ink-40">{t("gscSourceNote")}</p>
               </>
             )}
           </div>
@@ -2894,7 +2850,6 @@ export default function KeywordExpandPage() {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display text-lg font-semibold text-ink">{t("nextStepsTitle")}</h3>
-            <p className="mt-0.5 font-sans text-xs text-ink-40">{t("nextStepsSub")}</p>
           </div>
         </header>
         <div className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -2903,24 +2858,20 @@ export default function KeywordExpandPage() {
             className="rounded-lg border border-line bg-card p-4 transition-colors hover:border-ink-25"
           >
             <span className="font-sans text-sm font-medium text-ink">{t("entryCompetitors")}</span>
-            <p className="mt-1 font-sans text-xs text-ink-40">{t("entryCompetitorsHint")}</p>
           </Link>
           <Link
             href="/app/opportunities"
             className="rounded-lg border border-line bg-card p-4 transition-colors hover:border-ink-25"
           >
             <span className="font-sans text-sm font-medium text-ink">{t("entryOpportunities")}</span>
-            <p className="mt-1 font-sans text-xs text-ink-40">{t("entryOpportunitiesHint")}</p>
           </Link>
           <Link
             href="/app/position-tracking"
             className="rounded-lg border border-line bg-card p-4 transition-colors hover:border-ink-25"
           >
             <span className="font-sans text-sm font-medium text-ink">{t("entryTracking")}</span>
-            <p className="mt-1 font-sans text-xs text-ink-40">{t("entryTrackingHint")}</p>
           </Link>
         </div>
-        <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("nextStepsNote")}</p>
       </section>
 
       {/* 你的网站搜索机会（GSC · 独立数据域，与通用关键词发现明确分开） */}
@@ -2928,7 +2879,6 @@ export default function KeywordExpandPage() {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display text-lg font-semibold text-ink">{t("gscTitle")}</h3>
-            <p className="mt-0.5 font-sans text-xs text-ink-40">{t("gscSubtitle")}</p>
           </div>
           {gscState.phase === "ready" && (
             <StatusBadge
@@ -2952,14 +2902,12 @@ export default function KeywordExpandPage() {
             <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-6 text-center">
               <p className="font-sans text-sm font-medium text-ink">{t("gscStateNeedsLogin")}</p>
               {gscState.message && <p className="mt-1 font-sans text-xs text-ink-40">{gscState.message}</p>}
-              <p className="mt-2 font-sans text-xs text-ink-40">{t("gscStateNeedsLoginHint")}</p>
             </div>
           )}
 
           {gscState.phase === "not-connected" && (
             <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-6 text-center">
               <p className="font-sans text-sm font-medium text-ink">{t("gscStateNotConnected")}</p>
-              <p className="mt-2 font-sans text-xs text-ink-40">{t("gscStateNotConnectedHint")}</p>
             </div>
           )}
 
@@ -2973,12 +2921,6 @@ export default function KeywordExpandPage() {
           {gscState.phase === "ready" && gscState.data.rows.length === 0 && (
             <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-6 text-center">
               <p className="font-sans text-sm font-medium text-ink">{t("gscStateEmpty")}</p>
-              <p className="mt-2 font-sans text-xs text-ink-40">
-                {t("gscStateEmptyHint", {
-                  start: gscState.data.dateRange.start,
-                  end: gscState.data.dateRange.end,
-                })}
-              </p>
             </div>
           )}
 
@@ -3131,8 +3073,6 @@ export default function KeywordExpandPage() {
                 )}
               </div>
 
-              <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">{t("gscSourceNote")}</p>
-              <p className="mt-3 font-sans text-xs text-ink-40">{t("gscQuickRuleNote")}</p>
             </>
           )}
           </>

@@ -39,7 +39,7 @@ export default function RelatedKeywordBars({ data, topN = 15 }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length || data.every((d) => d.volume === 0)) {
-    return <ChartEmpty message={t("relatedEmpty")} hint={t("relatedEmptyHint")} />;
+    return <ChartEmpty message={t("relatedEmpty")} />;
   }
 
   const chartData = [...data]

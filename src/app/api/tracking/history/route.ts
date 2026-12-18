@@ -2,6 +2,7 @@
 // 返回某追踪词的历史排名数据
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getRankHistory } from "@/lib/db";
 import { peekUsage } from "@/lib/seo/cache";
 import { requireAuthOrDemo } from "@/lib/auth";
@@ -33,7 +34,15 @@ export async function GET(req: Request) {
     );
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   const history = await getRankHistory(userId, id, days);
   const usage = await peekUsage(userId, "serpapi", plan);

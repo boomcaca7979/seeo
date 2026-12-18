@@ -2,6 +2,7 @@
 // DELETE：删除分组（级联删除成员关联）
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { deleteKeywordGroup } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 
@@ -22,7 +23,15 @@ export async function DELETE(
     return NextResponse.json({ error: "id 参数无效", code: "INVALID_ID" }, { status: 400 });
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const ok = await deleteKeywordGroup(userId, id);
   if (!ok) {
     return NextResponse.json({ error: "未找到该分组", code: "GROUP_NOT_FOUND" }, { status: 404 });

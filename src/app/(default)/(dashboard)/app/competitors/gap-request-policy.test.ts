@@ -95,9 +95,9 @@ describe("gap 展示与导出语义", () => {
     expect(src).toContain("/app/position-tracking?keyword=${encodeURIComponent(r.keyword)}&domain=${encodeURIComponent(projectDomain)}");
   });
 
-  it("范围披露与刷新口径文案在页面上渲染", () => {
-    expect(src).toContain('t("gapScopeNote")');
-    expect(src).toContain('t("gapRefreshNote")');
+  it("范围披露与刷新口径的说明段落已移除，汇总数据行仍渲染", () => {
+    expect(src).not.toContain('t("gapScopeNote")');
+    expect(src).not.toContain('t("gapRefreshNote")');
     expect(src).toContain('t("gapSummaryLine"');
   });
 

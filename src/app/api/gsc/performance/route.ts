@@ -12,6 +12,7 @@ import { mapGscError } from "@/lib/seo/gsc-api-helpers";
 import type { SeoApiError } from "@/lib/seo/types";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,14 @@ export async function GET(req: Request) {
   if (!auth.allowed || !auth.user) {
     return NextResponse.json({ error: "使用 Search Console 数据需要登录 SeeO 账号", code: "GSC_NOT_CONFIGURED" }, { status: 403 });
   }
-  const userId = auth.user.id;
+  const turso = requireTursoIdentity(auth);
+  if (!turso.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: turso.reason },
+      { status: 503 },
+    );
+  }
+  const userId = turso.userId;
   const { searchParams } = new URL(req.url);
   const projectRef = (searchParams.get("project_id") ?? "").trim();
   if (!projectRef) {

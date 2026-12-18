@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { isGscOAuthConfigured, signOAuthState } from "@/lib/seo/gsc-service";
 import { buildGoogleAuthUrl, isGoogleOAuthConfigured } from "@/lib/seo/gsc-provider";
 
@@ -28,6 +29,15 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   // redirect_uri 必须与 Google Cloud Console 中登记的一致；可用 GSC_OAUTH_REDIRECT_URI 覆盖
   const redirectUri = process.env.GSC_OAUTH_REDIRECT_URI ?? `${url.origin}/api/gsc/auth/callback`;
-  const state = signOAuthState(auth.user.id);
+  // state 携带 tursoUserId（策略 B）：gsc_connections 是 Turso 域，
+  // callback 端以同键比对并写入，OAuth 凭据归属正确的 Turso 命名空间
+  const turso = requireTursoIdentity(auth);
+  if (!turso.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: turso.reason },
+      { status: 503 },
+    );
+  }
+  const state = signOAuthState(turso.userId);
   return NextResponse.redirect(buildGoogleAuthUrl(redirectUri, state));
 }

@@ -21,6 +21,13 @@ const authState = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   requireAuthOrDemo: async () => ({
     user: { id: authState.user },
+    identity: {
+      authUserId: authState.user,
+      legacyUserId: null,
+      tursoUserId: authState.user,
+      mappingStatus: "unmapped",
+      tursoAvailable: true,
+    },
     plan: "free",
     subscriptionStatus: "inactive",
     limits: { max_tracked_keywords: authState.limit },

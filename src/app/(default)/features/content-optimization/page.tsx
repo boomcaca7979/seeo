@@ -51,10 +51,9 @@ export default async function ContentOptimizationFeaturePage() {
 
       <div className="doc-shell px-6 py-16">
         <span className="font-mono text-xs text-brand">{s("eyebrow")}</span>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink mb-2">
+        <h1 className="mt-3 mb-12 font-display text-3xl font-semibold text-ink">
           {t("title")}
         </h1>
-        <p className="font-sans text-sm text-ink-60 mb-12">{t("subtitle")}</p>
 
         {/* What it does */}
         <section className="mb-14">
@@ -184,9 +183,6 @@ export default async function ContentOptimizationFeaturePage() {
             <h3 className="mt-1 font-display text-sm font-semibold text-ink">
               {t("related.keywordResearch.title")}
             </h3>
-            <p className="mt-1 font-sans text-xs text-ink-60">
-              {t("related.keywordResearch.desc")}
-            </p>
           </Link>
           <Link
             href={localePath(locale, "/features/seo-audit")}
@@ -196,9 +192,6 @@ export default async function ContentOptimizationFeaturePage() {
             <h3 className="mt-1 font-display text-sm font-semibold text-ink">
               {t("related.seoAudit.title")}
             </h3>
-            <p className="mt-1 font-sans text-xs text-ink-60">
-              {t("related.seoAudit.desc")}
-            </p>
           </Link>
         </div>
 
@@ -233,7 +226,6 @@ export default async function ContentOptimizationFeaturePage() {
         {/* CTA */}
         <div className="mt-8 card-a p-6 text-center">
           <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
-          <p className="font-sans text-sm text-ink-60 mb-4">{t("cta.subtitle")}</p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary inline-block px-6 py-2">
               {s("cta.signup")}

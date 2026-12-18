@@ -14,6 +14,7 @@ import {
 } from "@/lib/seo/gsc-service";
 import { mapGscError } from "@/lib/seo/gsc-api-helpers";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 
 export const runtime = "nodejs";
@@ -29,15 +30,23 @@ async function resolveProject(req: Request): Promise<{ userId: string; projectId
   if (!projectRef) {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }
-  const projectId = await resolveSqliteProjectId(auth.user.id, projectRef);
+  // 双身份（策略 B）：项目定位与 GSC 连接均为 Turso 域，用 tursoUserId
+  const turso = requireTursoIdentity(auth);
+  if (!turso.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: turso.reason },
+      { status: 503 },
+    );
+  }
+  const projectId = await resolveSqliteProjectId(turso.userId, projectRef);
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }
-  const project = await getProjectById(auth.user.id, projectId);
+  const project = await getProjectById(turso.userId, projectId);
   if (!project) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }
-  return { userId: auth.user.id, projectId };
+  return { userId: turso.userId, projectId };
 }
 
 export async function GET(req: Request) {

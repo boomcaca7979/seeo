@@ -23,6 +23,7 @@ export * from "./strategies";
 export * from "./rankings";
 export * from "./projects";
 export * from "./audits";
+export * from "./findings";
 export * from "./content";
 export * from "./reports";
 export * from "./backlinks";

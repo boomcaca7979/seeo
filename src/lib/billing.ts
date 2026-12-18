@@ -226,7 +226,7 @@ export const DEFAULT_PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 /**
  * 各 Feature 所需的最低套餐或对应权限字段
  * free: 全部禁止
- * lite: 解锁基础额度（无 PDF/Excel 导出、无邮件报告）
+ * lite: 解锁基础额度（无 PDF/Excel 导出、无手动邮件发送）
  * pro: 允许 pdf_export / excel_export / email_report / full_audit / backlinks
  */
 const FEATURE_PLAN_GATE: Record<Feature, {
@@ -236,7 +236,7 @@ const FEATURE_PLAN_GATE: Record<Feature, {
 }> = {
   pdf_export: { minPlan: "pro", flagField: "can_export_pdf", reason: "PDF 导出为 Pro 套餐功能" },
   excel_export: { minPlan: "pro", flagField: "can_export_excel", reason: "Excel 导出为 Pro 套餐功能" },
-  email_report: { minPlan: "pro", flagField: "can_email_report", reason: "邮件报告为 Pro 套餐功能" },
+  email_report: { minPlan: "pro", flagField: "can_email_report", reason: "手动邮件发送为 Pro 套餐功能" },
   full_audit: { minPlan: "pro", flagField: "audit_max_depth", reason: "完整深度审计为 Pro 套餐功能" },
   backlinks: { minPlan: "pro", flagField: "dataforseo_monthly_limit", reason: "外链查询为 Pro 套餐功能" },
 };

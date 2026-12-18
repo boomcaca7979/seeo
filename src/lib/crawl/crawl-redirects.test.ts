@@ -9,6 +9,7 @@ import {
   fetchPage,
   MAX_REDIRECT_HOPS,
 } from "@/lib/crawl";
+import { _setFetchImplForTests } from "@/lib/crawl/net-guard";
 
 function htmlResponse(status = 200, location?: string | null): Response {
   const headers = new Headers({ "content-type": "text/html" });
@@ -22,18 +23,19 @@ function htmlResponse(status = 200, location?: string | null): Response {
 /** 可编排的 fetch stub：按调用顺序返回 response 序列 */
 function stubFetchSequence(responses: Array<Response | (() => Response | Promise<Response>)>) {
   let i = 0;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      const cur = responses[Math.min(i, responses.length - 1)];
-      i++;
-      return typeof cur === "function" ? cur() : cur;
-    })
-  );
+  const stubbed = vi.fn(async (_url?: string | URL | Request, _init?: unknown) => {
+    const cur = responses[Math.min(i, responses.length - 1)];
+    i++;
+    return typeof cur === "function" ? cur() : cur;
+  });
+  vi.stubGlobal("fetch", stubbed);
+  // guardedFetch 使用的 undici.fetch 无法被全局 stub 覆盖，接缝指向同一个 stub
+  _setFetchImplForTests((url, init) => stubbed(url, init) as unknown as Promise<Response>);
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  _setFetchImplForTests(null);
 });
 
 describe("fetchPageWithRedirects：状态码", () => {

@@ -43,7 +43,7 @@ export default function RankChangeBars({ up, down }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (up === 0 && down === 0) {
-    return <ChartEmpty message={t("rankChangeEmpty")} hint={t("rankChangeEmptyHint")} />;
+    return <ChartEmpty message={t("rankChangeEmpty")} />;
   }
 
   const data = [

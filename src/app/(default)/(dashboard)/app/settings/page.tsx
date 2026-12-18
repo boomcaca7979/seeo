@@ -10,8 +10,9 @@ import { handleBillingError } from "@/lib/billing-error-client";
 import { formatNumber, intlLocale, type Locale } from "@/lib/ui-locale";
 import { PLAN_LABELS, planLabel, FEATURE_LABELS, featureLabel, subscriptionStatusLabel } from "@/lib/plan-labels";
 import PageHeader from "@/components/viz/PageHeader";
+import IdentityRecoveryPanel from "@/components/dashboard/IdentityRecoveryPanel";
 
-type TabKey = "account" | "plan" | "usage" | "automation";
+type TabKey = "account" | "plan" | "usage" | "automation" | "recovery";
 
 // 套餐展示数据（从 /api/plans 获取，不再前端硬编码）
 interface PlanDisplayInfo {
@@ -125,6 +126,11 @@ function SettingsContent() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("account");
   const [signingOut, setSigningOut] = useState(false);
+  // 账户删除（R22）：危险区状态；inFlight 用同步闸门语义，成功后不复位（页面即将销毁）
+  const [deletePanelOpen, setDeletePanelOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [accountLoading, setAccountLoading] = useState(true);
   // BUG-002：auth-enabled 生产环境的真实编辑流程状态
@@ -200,6 +206,43 @@ function SettingsContent() {
       show(t("signOutFailed", { message: (err as Error).message }), "error");
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  // 账户删除（R22）：POST /api/account/delete。目标 UUID 由服务端会话取得；
+  // 服务端强制「先归档映射（0018 purge）→ 再删 Auth 用户」顺序。
+  // 成功后不复位状态（页面即将销毁）；失败才重新可交互，绝不谎报成功。
+  const handleDeleteAccount = async () => {
+    if (deletingAccount) return;
+    setDeletingAccount(true);
+    let navigated = false;
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation: "DELETE", password: deletePassword }),
+      });
+      if (res.ok) {
+        navigated = true;
+        show(t("deleteSuccess"));
+        const supabase = createBrowser();
+        await supabase.auth.signOut({ scope: "global" }).catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        window.location.assign("/");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (data?.error === "invalid_credentials") {
+        show(t("deleteInvalidCredentials"), "error");
+      } else if (data?.error) {
+        show(t("deleteFailed"), "error");
+      } else {
+        show(t("deleteNetworkError"), "error");
+      }
+    } catch {
+      show(t("deleteNetworkError"), "error");
+    } finally {
+      if (!navigated) setDeletingAccount(false);
     }
   };
 
@@ -304,12 +347,13 @@ function SettingsContent() {
     { key: "plan", label: t("tabPlan") },
     { key: "usage", label: t("tabUsage") },
     { key: "automation", label: t("tabAutomation") },
+    { key: "recovery", label: t("tabRecovery") },
   ];
 
   return (
     <div className="dash-container p-4 lg:p-8">
       {/* 页头：标题 + 副标题（统一 PageHeader） */}
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* 左侧 Tab */}
@@ -428,6 +472,76 @@ function SettingsContent() {
                       </button>
                     </div>
                   )}
+
+                  {/* 账户删除危险区（R22；仅鉴权模式展示） */}
+                  {isAuthEnabled && (
+                    <div className="mt-6 border-t border-line-soft pt-5">
+                      <h3 className="text-sm font-semibold text-neg">{t("deleteTitle")}</h3>
+                      <p className="mt-1 text-xs text-ink-40">{t("deleteDesc")}</p>
+                      {!deletePanelOpen ? (
+                        <button
+                          onClick={() => setDeletePanelOpen(true)}
+                          className="btn-secondary mt-3 text-neg"
+                        >
+                          {t("deleteBtn")}
+                        </button>
+                      ) : (
+                        <div className="mt-3 max-w-sm space-y-3">
+                          <div>
+                            <label htmlFor="delete-password" className="font-mono text-xs text-ink-40">
+                              {t("deletePasswordLabel")}
+                            </label>
+                            <input
+                              id="delete-password"
+                              type="password"
+                              autoComplete="current-password"
+                              value={deletePassword}
+                              onChange={(e) => setDeletePassword(e.target.value)}
+                              disabled={deletingAccount}
+                              className="mt-1 w-full rounded-md border border-line bg-card h-8 px-3 font-sans text-sm text-ink focus:border-ink-25 focus:outline-none disabled:opacity-60"
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor="delete-confirm-word" className="font-mono text-xs text-ink-40">
+                              {t("deleteTypeLabel")}
+                            </label>
+                            <input
+                              id="delete-confirm-word"
+                              type="text"
+                              value={deleteConfirmText}
+                              onChange={(e) => setDeleteConfirmText(e.target.value)}
+                              disabled={deletingAccount}
+                              className="mt-1 w-full rounded-md border border-line bg-card h-8 px-3 font-sans text-sm text-ink focus:border-ink-25 focus:outline-none disabled:opacity-60"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => void handleDeleteAccount()}
+                              disabled={
+                                deletingAccount ||
+                                deletePassword.length === 0 ||
+                                deleteConfirmText !== "DELETE"
+                              }
+                              className="btn-primary text-neg disabled:opacity-60"
+                            >
+                              {deletingAccount ? t("deleting") : t("deleteConfirmBtn")}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setDeletePanelOpen(false);
+                                setDeletePassword("");
+                                setDeleteConfirmText("");
+                              }}
+                              disabled={deletingAccount}
+                              className="btn-secondary disabled:opacity-60"
+                            >
+                              {t("deleteCancel")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="mt-6 font-mono text-xs text-ink-40">{t("accountUnavailable")}</div>
@@ -531,6 +645,7 @@ function SettingsContent() {
           )}
 
           {/* 自动化 */}
+          {tab === "recovery" && <IdentityRecoveryPanel />}
           {tab === "automation" && (
             <AutomationPanel showToast={show} />
           )}
@@ -690,9 +805,6 @@ function AutomationPanel({ showToast }: { showToast: (msg: string, type?: "info"
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-ink">{t("dailyTitle")}</h2>
-            <p className="mt-1 font-mono text-xs text-ink-40">
-              {t("dailyDesc")}
-            </p>
           </div>
           <Toggle checked={dailyEnabled} onChange={setDailyEnabled} label={t("dailyTitle")} />
         </div>
@@ -716,9 +828,7 @@ function AutomationPanel({ showToast }: { showToast: (msg: string, type?: "info"
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-ink">{t("weeklyTitle")}</h2>
-            <p className="mt-1 font-mono text-xs text-ink-40">
-              {t("weeklyDesc")}
-            </p>
+            <p className="mt-1 font-sans text-xs leading-5 text-ink-40">{t("weeklyDesc")}</p>
           </div>
           <Toggle checked={weeklyEnabled} onChange={setWeeklyEnabled} label={t("weeklyTitle")} />
         </div>
@@ -765,9 +875,6 @@ function AutomationPanel({ showToast }: { showToast: (msg: string, type?: "info"
       {/* 手动执行 */}
       <div className="card-a p-6">
         <h2 className="font-display text-lg font-semibold text-ink">{t("manualTitle")}</h2>
-        <p className="mt-1 font-mono text-xs text-ink-40">
-          {t("manualDesc")}
-        </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             onClick={handleRunDaily}
@@ -817,9 +924,6 @@ function AutomationPanel({ showToast }: { showToast: (msg: string, type?: "info"
         {logs.length === 0 ? (
           <div className="mt-6 border-t border-line-soft pt-6 text-center">
             <div className="font-sans text-sm text-ink-40">{t("historyEmpty")}</div>
-            <p className="mt-1 font-mono text-xs text-ink-40">
-              {t("historyEmptyHint")}
-            </p>
           </div>
         ) : (
           <div className="mt-4 overflow-hidden border-t border-line-soft">
@@ -917,9 +1021,6 @@ function CacheManagement({ showToast }: { showToast: (msg: string, type?: "info"
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-semibold text-ink">{t("cacheTitle")}</h2>
-          <p className="mt-1 font-mono text-xs text-ink-40">
-            {t("cacheDesc")}
-          </p>
         </div>
         <div className="flex items-center justify-between gap-4 sm:flex-shrink-0">
           <div className="text-right">
@@ -1071,7 +1172,6 @@ function UsageDashboard({
       {/* Features 开关展示 */}
       <div className="card-a p-6">
         <h2 className="font-display text-lg font-semibold text-ink">{t("featuresTitle")}</h2>
-        <p className="mt-1 font-mono text-xs text-ink-40">{t("featuresSubtitle")}</p>
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Object.keys(FEATURE_LABELS[locale]).map((key) => {
             const enabled = !!usageData.features[key];

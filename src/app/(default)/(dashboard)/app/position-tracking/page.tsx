@@ -918,7 +918,6 @@ function PositionTrackingInner() {
     <div className="dash-container p-6 lg:p-8">
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={
           <>
             <button
@@ -993,7 +992,6 @@ function PositionTrackingInner() {
               </Link>
             )}
           </div>
-          <div className="mt-1 font-sans text-xs text-ink-40">{t("scopeBannerHint")}</div>
         </div>
       )}
 
@@ -1050,31 +1048,23 @@ function PositionTrackingInner() {
           caption={scopeDomain
             ? t("cardCaptionProject", { inScope: formatNumber(stats.total, locale), inProject: formatNumber(scopedTracked.length, locale) })
             : t("cardCaptionAccount", { inScope: formatNumber(stats.total, locale), account: formatNumber(tracked.length, locale) })}
-          hint={t("metricTrackedHint")}
-          hintStyle="plain"
         />
         <MetricCard
           label={t("metricRanked")}
           value={formatNumber(stats.ranked, locale)}
           caption={snapshotLabel}
-          hint={t("metricRankedHint")}
-          hintStyle="plain"
           tone={stats.ranked > 0 ? "pos" : undefined}
         />
         <MetricCard
           label={t("metricUp")}
           value={formatNumber(stats.up, locale)}
           caption={t("colChange")}
-          hint={t("metricUpHint")}
-          hintStyle="plain"
           tone={stats.up > 0 ? "pos" : undefined}
         />
         <MetricCard
           label={t("metricDown")}
           value={formatNumber(stats.down, locale)}
           caption={t("colChange")}
-          hint={t("metricDownHint")}
-          hintStyle="plain"
           tone={stats.down > 0 ? "neg" : undefined}
         />
       </div>
@@ -1149,7 +1139,6 @@ function PositionTrackingInner() {
             legend={rankSegments.map((s) => ({ label: s.label, tone: "neutral" as const, value: s.value, color: s.color }))}
             isEmpty={stats.total === 0}
             emptyTitle={tch("distributionEmpty")}
-            emptyHint={tch("distributionEmptyHint")}
             showEmptyIcon={false}
             chartHeight={stats.total === 0 ? undefined : 236}
             chart={
@@ -1183,9 +1172,6 @@ function PositionTrackingInner() {
                     </div>
                   ))}
                 </div>
-                <p className="border-t border-line-soft pt-2 font-mono text-xs text-ink-40">
-                  {t("chartDistributionSub", { count: formatNumber(stats.total, locale) })}
-                </p>
               </div>
             }
           />
@@ -1193,10 +1179,8 @@ function PositionTrackingInner() {
           <ChartFrame
             className="lg:col-span-5"
             title={t("chartTrend")}
-            subtitle={t("chartTrendSub")}
             isEmpty={!multiLoading && multiSeries.length === 0}
             emptyTitle={tch("multiRankEmpty")}
-            emptyHint={tch("multiRankEmptyHint")}
             showEmptyIcon={false}
             chart={
               multiLoading ? (
@@ -1233,7 +1217,6 @@ function PositionTrackingInner() {
             ]}
             isEmpty={stats.up === 0 && stats.down === 0}
             emptyTitle={tch("rankChangeEmpty")}
-            emptyHint={tch("rankChangeEmptyHint")}
             showEmptyIcon={false}
             chartHeight={stats.up === 0 && stats.down === 0 ? undefined : 236}
             chart={<RankChangeBars up={stats.up} down={stats.down} />}
@@ -1277,7 +1260,6 @@ function PositionTrackingInner() {
           }
           isEmpty={!historyLoading && !historyError && historyPoints === 0}
           emptyTitle={t("noHistory")}
-          emptyHint={t("mobileTrendHint")}
           showEmptyIcon={false}
           chart={
             historyLoading ? (
@@ -1623,7 +1605,6 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
         {t("tableTitle")}
       </div>
       <div className="mt-2 font-sans text-sm font-medium text-ink">{t("emptyTitle")}</div>
-      <div className="mt-1 font-sans text-xs text-ink-60">{t("emptyHint")}</div>
       <button onClick={onAdd} className="btn-primary mt-4">{t("emptyAddBtn")}</button>
     </div>
   );
@@ -1648,7 +1629,6 @@ function ProjectEmptyState({
       <div className="font-mono text-xs uppercase tracking-wide text-ink-40">{t("scopeProjectLabel")}</div>
       <div className="mt-2 font-sans text-sm font-medium text-ink">{t("projectEmptyTitle")}</div>
       <div className="mt-1 font-mono text-xs text-ink-60">{projectName} · {domain}</div>
-      <div className="mt-1 max-w-md font-sans text-xs text-ink-40">{t("projectEmptyHint")}</div>
       <button onClick={onAdd} className="btn-primary mt-4">{t("projectEmptyAddBtn")}</button>
     </div>
   );

@@ -3,6 +3,7 @@
 
 import { NextResponse } from "next/server";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db/projects";
 import { listSitePages } from "@/lib/db/site-content";
 import { getStrategy } from "@/lib/db/strategies";
@@ -16,7 +17,20 @@ export async function GET(req: Request) {
   const auth = await requireAuthOrDemo();
   if (!auth.allowed) return NextResponse.json({ error: "Unauthorized", code: "AUTH_REQUIRED" }, { status: 401 });
   // 项目数据用项目身份；策略数据用策略身份（demo 模式下两套身份不同，见 scan/route.ts 注释）
-  const projectOwnerId = auth.user?.id ?? (isAuthEnabled ? null : "demo-user");
+  // 双身份（策略 B）：项目归属键 = tursoUserId；解析不可用 fail-closed 返回 503
+  let projectOwnerId: string | null;
+  if (auth.user) {
+    const turso = requireTursoIdentity(auth);
+    if (!turso.ok) {
+      return NextResponse.json(
+        { error: "service_unavailable", reason: turso.reason },
+        { status: 503 },
+      );
+    }
+    projectOwnerId = turso.userId;
+  } else {
+    projectOwnerId = isAuthEnabled ? null : "demo-user";
+  }
   const strategyOwnerId = await (async () => {
     const { resolveStrategyOwner } = await import("@/lib/seo/strategy-service");
     return resolveStrategyOwner(auth);

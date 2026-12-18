@@ -27,6 +27,7 @@ import type { PageData } from "@/lib/crawl";
 // 端到端场景会 stub 全局 fetch（stubFetch），每个用例后必须还原，避免污染其他用例
 afterEach(() => {
   vi.unstubAllGlobals();
+  _setFetchImplForTests(null);
 });
 
 // ---------- 构造 ----------
@@ -459,22 +460,24 @@ type RouteMatcher = string | RegExp | ((url: string) => boolean);
 type RouteReply = () => Response | Promise<Response>;
 
 /** 按 URL 匹配的 fetch stub；未命中返回 404（模拟「这个路径没有文件」） */
+// guardedFetch 使用的 undici.fetch 无法被全局 stub 覆盖，接缝指向同一个 stub
+import { _setFetchImplForTests } from "@/lib/crawl/net-guard";
+
 function stubFetch(routes: Array<[RouteMatcher, RouteReply]>, fallback?: RouteReply) {
   const matches = (m: RouteMatcher, url: string): boolean => {
     if (typeof m === "string") return url.includes(m);
     if (m instanceof RegExp) return m.test(url);
     return m(url);
   };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      for (const [m, reply] of routes) {
-        if (matches(m, url)) return reply();
-      }
-      return fallback ? fallback() : resp("not found", 404);
-    })
-  );
+  const stubbed = vi.fn(async (input: string | URL | Request, _init?: unknown) => {
+    const url = String(input);
+    for (const [m, reply] of routes) {
+      if (matches(m, url)) return reply();
+    }
+    return fallback ? fallback() : resp("not found", 404);
+  });
+  vi.stubGlobal("fetch", stubbed);
+  _setFetchImplForTests((url, init) => stubbed(url, init) as unknown as Promise<Response>);
 }
 
 /** 真实跑完发现链路，并给出「判定结论 + 两条审计规则产出」 */

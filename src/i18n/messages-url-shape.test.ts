@@ -21,6 +21,7 @@ const PATH_DATA_ALLOWLIST = [
   "aboutPage.capabilities[", // .href → /features/*（暂缓页由 isPublicPathEnabled gating）
   "backlinkChecker.related.items[", // .path → feature/guide 路由（工具停用时整组不渲染）
   "dashboard.audit.llmsTxtSub", // 说明文字以 /llms.txt 开头；该路径真实存在（200），无 404 风险
+  "homeUseCases.items[", // .href → /features/{seo-audit,keyword-research,rank-tracking,competitor-analysis,content-optimization}（全部真实路由，HomeUseCases 以 <Link> 渲染内链）
 ];
 
 function isAllowlisted(path: string): boolean {

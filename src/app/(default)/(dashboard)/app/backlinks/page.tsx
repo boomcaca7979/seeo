@@ -193,7 +193,7 @@ function BacklinksPageInner() {
   if (!entitlementsLoading && !features.backlinks) {
     return (
       <div className="dash-container p-6 lg:p-8">
-        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <PageHeader title={t("title")} />
         <div className="card-a mt-6 p-10 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand/10">
             <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7 text-brand">
@@ -201,9 +201,6 @@ function BacklinksPageInner() {
             </svg>
           </div>
           <h2 className="mt-5 font-display text-lg font-semibold text-ink">{t("proTitle")}</h2>
-          <p className="mt-2 font-sans text-sm text-ink-60">
-            {t("proDesc")}
-          </p>
           <Link href="/pricing" className="mt-5 inline-block btn-primary text-sm">
             {t("upgradeToPro")}
           </Link>
@@ -217,7 +214,6 @@ function BacklinksPageInner() {
       {/* 页头：标题 + 副标题 + 当前域名元信息 */}
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         meta={domain.trim() ? <span>{domain.trim()}</span> : null}
       />
 
@@ -324,7 +320,6 @@ function BacklinksPageInner() {
       {!loading && !error && hasData && data!.summary.dofollowPct !== null && (
         <div className="card-a mt-6 p-5">
           <h2 className="font-display text-lg font-semibold text-ink">{t("distTitle")}</h2>
-          <p className="mt-1 font-mono text-xs text-ink-40">{t("distHint")}</p>
           <div className="mt-4">
             <DistributionBar
               label={t("distTitle")}
@@ -415,9 +410,6 @@ function BacklinksPageInner() {
       {!loading && !error && !hasData && (
         <div className="card-a mt-6 p-10 text-center">
           <div className="font-display text-base font-semibold text-ink-60">{t("emptyTitle")}</div>
-          <p className="mt-2 font-sans text-sm text-ink-40">
-            {t("emptyDesc")}
-          </p>
         </div>
       )}
 

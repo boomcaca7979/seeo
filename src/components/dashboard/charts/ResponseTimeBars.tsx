@@ -34,7 +34,7 @@ export default function ResponseTimeBars({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length || data.every((d) => d.count === 0)) {
-    return <ChartEmpty message={t("responseEmpty")} hint={t("responseEmptyHint")} />;
+    return <ChartEmpty message={t("responseEmpty")} />;
   }
 
   const colors = [CHART_COLORS.pass, CHART_COLORS.warn, CHART_COLORS.error, "#6B7280"];

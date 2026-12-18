@@ -290,7 +290,6 @@ function ContentPageInner() {
       {/* 页头：统一 PageHeader（meta 条显示当前分析对象与历史数量） */}
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         meta={
           <span>{t("recentTitle")}: {formatNumber(history.length, locale)}</span>
         }
@@ -695,9 +694,6 @@ function ContentPageInner() {
       {!loading && !hasResult && !error && (
         <div className="card-a mt-6 border border-dashed border-line p-10 text-center">
           <div className="font-display text-base font-semibold text-ink-40">{t("emptyTitle")}</div>
-          <p className="mt-2 font-sans text-sm text-ink-40">
-            {t("emptyDesc")}
-          </p>
         </div>
       )}
 

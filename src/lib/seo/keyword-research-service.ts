@@ -21,6 +21,7 @@
 
 import type { ApiUsage, SerpResult } from "./types";
 import type { PlanTier } from "@/lib/auth";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { consumeQuota, getPlanLimit, peekUsage, readCache, writeCache, QuotaExceededError } from "./cache";
 import { expandKeyword, getSerpUsage } from "./serp-service";
 import {
@@ -188,6 +189,9 @@ export async function enrichKeywordMetrics(
   if (cached) {
     // 缓存读取与套餐权限无关、不消耗任何新额度：任何套餐命中缓存都按原值返回。
     // （planIncluded 留空＝本路径未评估套餐额度，避免在缓存热路径上多查一次套餐表）
+    await recordProviderUsage({
+      provider: "dataforseo", module: "keyword-metrics", operation: "keyword_metrics", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return { rows: cached, source: "dataforseo", fromCache: true, warnings, reason: null };
   }
 
@@ -213,33 +217,35 @@ export async function enrichKeywordMetrics(
   }
 
   try {
-    // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）。
-    // 抛出的 DataForSeoNotConfiguredError 由本函数 catch 分支映射为 state="unconfigured"。
-    assertDataForSeoConfigured();
-    // DataForSEO 补全批次按 1 个 dataforseo 单位计费（与 backlink-service 的 fetchBacklinks 同惯例），
-    // 计费只发生在 provider 真实调用前的这一处；MCP/API 层不再重复记账。
-    await consumeQuota(userId, "dataforseo", plan);
-    let result: Awaited<ReturnType<typeof fetchKeywordMetrics>>;
-    try {
-      result = await fetchKeywordMetrics(keywords, { location, language });
-    } catch (e) {
-      // 供应商认证/账户失败＝平台问题，回滚本次预扣（指标仍按缺失降级，不当成成功）
-      await refundOnPlatformCredentialError(e, userId, "dataforseo", plan);
-      throw e;
-    }
-    try {
-      await writeCache(KEYWORD_METRICS_CACHE_NAMESPACE, cacheParams, result.rows);
-    } catch {
-      // 缓存写失败不影响结果
-    }
-    return {
-      rows: result.rows,
-      source: "dataforseo",
-      fromCache: false,
-      warnings: [...warnings, ...result.warnings],
-      planIncluded: true,
-      reason: null,
-    };
+    return await withProviderContext({ userId, module: "keyword-metrics", operation: "keyword_metrics" }, async () => {
+      // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）。
+      // 抛出的 DataForSeoNotConfiguredError 由本函数 catch 分支映射为 state="unconfigured"。
+      assertDataForSeoConfigured();
+      // DataForSEO 补全批次按 1 个 dataforseo 单位计费（与 backlink-service 的 fetchBacklinks 同惯例），
+      // 计费只发生在 provider 真实调用前的这一处；MCP/API 层不再重复记账。
+      await consumeQuota(userId, "dataforseo", plan);
+      let result: Awaited<ReturnType<typeof fetchKeywordMetrics>>;
+      try {
+        result = await fetchKeywordMetrics(keywords, { location, language });
+      } catch (e) {
+        // 供应商认证/账户失败＝平台问题，回滚本次预扣（指标仍按缺失降级，不当成成功）
+        await refundOnPlatformCredentialError(e, userId, "dataforseo", plan);
+        throw e;
+      }
+      try {
+        await writeCache(KEYWORD_METRICS_CACHE_NAMESPACE, cacheParams, result.rows);
+      } catch {
+        // 缓存写失败不影响结果
+      }
+      return {
+        rows: result.rows,
+        source: "dataforseo",
+        fromCache: false,
+        warnings: [...warnings, ...result.warnings],
+        planIncluded: true,
+        reason: null,
+      };
+    });
   } catch (e) {
     // 优雅降级：指标保持 null，不使调用方失败；同时给出机器可读原因，
     // 让 API/UI 能区分「套餐不含」「数据源未配置」「额度用尽」「供应商失败」。
@@ -327,6 +333,9 @@ async function discoverKeywords(
   const cacheParams = discoveryCacheKey(keyword, location, language);
   const cached = await readCache<DiscoveryCachePayload>(KEYWORD_DISCOVERY_CACHE_NAMESPACE, cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "dataforseo", module: "keyword-discovery", operation: "keyword_discovery", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return {
       rows: new Map(cached.rows.map((row) => [row.keyword.toLowerCase(), row])),
       seedRow: cached.seedRow,
@@ -335,30 +344,32 @@ async function discoverKeywords(
     };
   }
   try {
-    // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）
-    assertDataForSeoConfigured();
-    await consumeQuota(userId, "dataforseo", plan);
-    let discovery: Awaited<ReturnType<typeof fetchKeywordDiscovery>>;
-    try {
-      discovery = await fetchKeywordDiscovery(keyword, { location, language });
-    } catch (e) {
-      await refundOnPlatformCredentialError(e, userId, "dataforseo", plan);
-      throw e;
-    }
-    try {
-      await writeCache(KEYWORD_DISCOVERY_CACHE_NAMESPACE, cacheParams, {
-        rows: [...discovery.rows.values()],
+    return await withProviderContext({ userId, module: "keyword-discovery", operation: "keyword_discovery" }, async () => {
+      // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）
+      assertDataForSeoConfigured();
+      await consumeQuota(userId, "dataforseo", plan);
+      let discovery: Awaited<ReturnType<typeof fetchKeywordDiscovery>>;
+      try {
+        discovery = await fetchKeywordDiscovery(keyword, { location, language });
+      } catch (e) {
+        await refundOnPlatformCredentialError(e, userId, "dataforseo", plan);
+        throw e;
+      }
+      try {
+        await writeCache(KEYWORD_DISCOVERY_CACHE_NAMESPACE, cacheParams, {
+          rows: [...discovery.rows.values()],
+          seedRow: discovery.seedRow,
+        } satisfies DiscoveryCachePayload);
+      } catch {
+        // 缓存写失败不影响结果
+      }
+      return {
+        rows: discovery.rows,
         seedRow: discovery.seedRow,
-      } satisfies DiscoveryCachePayload);
-    } catch {
-      // 缓存写失败不影响结果
-    }
-    return {
-      rows: discovery.rows,
-      seedRow: discovery.seedRow,
-      meta: { source: "dataforseo", fromCache: false, state: "ok" },
-      warnings: discovery.warnings,
-    };
+        meta: { source: "dataforseo", fromCache: false, state: "ok" },
+        warnings: discovery.warnings,
+      };
+    });
   } catch (e) {
     // 优雅降级：发现不可用不影响 SerpApi 扩词结果；state 区分「未配置」与「请求失败」
     const unconfigured = e instanceof DataForSeoNotConfiguredError;

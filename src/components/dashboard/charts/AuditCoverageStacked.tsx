@@ -41,7 +41,7 @@ export default function AuditCoverageStacked({ data }: Props) {
   };
 
   if (!data.length || data.every((d) => d.passed === 0 && d.failed === 0)) {
-    return <ChartEmpty message={t("coverageEmpty")} hint={t("coverageEmptyHint")} />;
+    return <ChartEmpty message={t("coverageEmpty")} />;
   }
 
   const chartData = data.map((d) => ({

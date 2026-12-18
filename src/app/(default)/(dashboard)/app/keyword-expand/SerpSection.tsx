@@ -107,7 +107,6 @@ export function SerpSection({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-ink">{t("serpSectionTitle")}</h3>
-          <p className="mt-0.5 font-sans text-xs text-ink-40">{t("serpSectionSub")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge
@@ -122,14 +121,14 @@ export function SerpSection({
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-xs text-ink-40">
         <span>{t("serpAnalyzedCount", { count: formatNumber(rows.length, locale) })}</span>
         {/* 已查看范围与已请求页数：跨页去重后实际展示条数，绝不拿 Google 自报总数冒充已查看 */}
-        <span title={t("serpViewedRangeTitle")}>
+        <span>
           {t("serpViewedRange", {
             count: formatNumber(rows.length, locale),
             pages: formatNumber(pagesRequested, locale),
           })}
         </span>
         {snapshot.totalResults !== null && snapshot.totalResults !== undefined && (
-          <span title={t("serpTotalResultsTitle")}>
+          <span>
             {t("serpTotalResultsNote", { count: formatNumber(snapshot.totalResults, locale) })}
           </span>
         )}

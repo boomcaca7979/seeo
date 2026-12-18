@@ -67,9 +67,6 @@ export default function Onboarding({ displayName, mode = "demo" }: OnboardingPro
         >
           {t("greeting", { name: displayName })}
         </h1>
-        <p className="mt-2 font-sans text-sm text-ink-60">
-          {t("subtitle")}
-        </p>
       </div>
 
       {/* Onboarding 区块 */}
@@ -87,9 +84,6 @@ export default function Onboarding({ displayName, mode = "demo" }: OnboardingPro
                 <span className="h-2 w-2 flex-none rounded-full bg-pos" aria-hidden />
                 {t("auditReadyTitle")}
               </div>
-              <p className="mt-1 font-sans text-xs leading-relaxed text-ink-60">
-                {t("auditReadyDesc", { domain: lastAuditDomain })}
-              </p>
             </div>
             <Link
               href={`/app/audit?domain=${encodeURIComponent(lastAuditDomain)}`}
@@ -108,9 +102,6 @@ export default function Onboarding({ displayName, mode = "demo" }: OnboardingPro
                 <div className="mt-2 font-display text-base font-semibold text-ink">
                   {s.title}
                 </div>
-                <p className="mt-2 font-sans text-sm text-ink-60 leading-relaxed">
-                  {s.desc}
-                </p>
               </div>
             ))}
           </div>
@@ -120,9 +111,6 @@ export default function Onboarding({ displayName, mode = "demo" }: OnboardingPro
             <Link href="/app/audit" className="btn-primary px-8 py-3 text-base">
               {t("cta")}
             </Link>
-            <p className="font-mono text-xs text-ink-40">
-              {t("ctaNote")}
-            </p>
           </div>
         </div>
       </section>

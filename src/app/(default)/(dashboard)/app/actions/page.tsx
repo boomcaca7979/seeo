@@ -27,6 +27,7 @@ import {
 } from "@/components/viz/DistributionBar";
 import { DataTable, THead, Th, TBody, TR, TD } from "@/components/viz/DataTable";
 import { priorityTone, unifiedStatusTone } from "@/components/viz/tokens";
+import FindingActionsPanel from "@/components/actions/FindingActionsPanel";
 
 type LocalizedText = string | { en: string; zh: string };
 type UnifiedStatus = "open" | "in_progress" | "fixed_claimed" | "verified_resolved" | "dismissed";
@@ -160,6 +161,20 @@ export default function ActionCenterPage() {
   const [filter, setFilter] = useState<UnifiedStatus | "all">("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [ruleParam, setRuleParam] = useState<string | null>(null);
+
+  // 从审计页「创建优化行动」跳转时携带 ?rule=，用于预选对应问题
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const rule = new URLSearchParams(window.location.search).get("rule");
+        if (rule) setRuleParam(rule);
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // ---- 项目列表（一次） ----
   const didInit = useRef(false);
@@ -278,7 +293,6 @@ export default function ActionCenterPage() {
       {/* Header */}
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={
           <button
             onClick={() => void load()}
@@ -337,7 +351,6 @@ export default function ActionCenterPage() {
       {!loading && projects !== null && projects.length === 0 && (
         <div className="card-a mt-5 flex flex-col items-center justify-center py-14 text-center">
           <div className="font-display text-sm font-semibold text-ink">{t("empty.title")}</div>
-          <p className="mt-1 max-w-md font-sans text-sm text-ink-40">{t("empty.body")}</p>
           <Link href="/app/audit" className="btn-primary mt-4">
             {t("empty.cta")}
           </Link>
@@ -347,11 +360,20 @@ export default function ActionCenterPage() {
       {!loading && tasks.length === 0 && projects !== null && projects.length > 0 && (
         <div className="card-a mt-5 flex flex-col items-center justify-center py-14 text-center">
           <div className="font-display text-sm font-semibold text-ink">{t("empty.title")}</div>
-          <p className="mt-1 max-w-md font-sans text-sm text-ink-40">{t("empty.body")}</p>
           <Link href="/app/audit" className="btn-primary mt-4">
             {t("empty.cta")}
           </Link>
         </div>
+      )}
+
+      {/* 核心闭环：Finding 列表 + 优化行动（创建 / 状态 / 备注 / 复验验证） */}
+      {selectedProject && (
+        <FindingActionsPanel
+          domain={selectedProject.domain}
+          projectId={String(selectedProject.id)}
+          initialRule={ruleParam}
+          onAuditStarted={() => void load()}
+        />
       )}
 
       {/* 指标卡（口径唯一来自 queue.counts，与队列规则一致；fixed_claimed ≠ verified_resolved） */}
@@ -362,19 +384,16 @@ export default function ActionCenterPage() {
             label={t("mOpen")}
             value={queue.counts.open ?? 0}
             tone="warn"
-            hint={t("mOpenHint")}
           />
           <MetricCard
             hintStyle="plain"
             label={t("mInProgress")}
             value={queue.counts.in_progress ?? 0}
-            hint={t("mInProgressHint")}
           />
           <MetricCard
             hintStyle="plain"
             label={t("mClaimed")}
             value={queue.counts.fixed_claimed ?? 0}
-            hint={t("mClaimedHint")}
             caption={t("mClaimedCaption")}
           />
           <MetricCard
@@ -382,7 +401,6 @@ export default function ActionCenterPage() {
             label={t("mVerified")}
             value={queue.counts.verified_resolved ?? 0}
             tone="pos"
-            hint={t("mVerifiedHint")}
           />
         </div>
       )}
@@ -405,7 +423,6 @@ export default function ActionCenterPage() {
           <div className="mt-3">
             <DistributionLegend segments={statusSegments} />
           </div>
-          <p className="mt-2 font-sans text-xs text-ink-40">{t("distHint")}</p>
         </div>
       )}
 

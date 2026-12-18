@@ -4,6 +4,8 @@
 
 import { SITE_URL } from "@/lib/seo/schema";
 import { isPublicPathEnabled } from "@/lib/seo/public-tools";
+import { isDataForSeoConfigured } from "@/lib/seo/dataforseo";
+import { isEmailProviderConfigured } from "@/lib/email/service";
 
 export const dynamic = "force-static";
 
@@ -20,6 +22,14 @@ export function GET() {
 `
     : "";
 
+  // 未配置数据源的 Provider 不得对外承诺：AI Search 需 DataForSEO，邮件报告需邮件服务配置。
+  const aiSearchSentence = isDataForSeoConfigured()
+    ? "SeeO provides AI Search (GEO) brand visibility via DataForSEO: brand mentions in ChatGPT / Google AI Overview answers, citation pages, and AI Share of Voice versus competitors. SeeO does NOT provide: LLM content generation, GEO scoring, or team collaboration."
+    : "AI Search (GEO) brand visibility is not currently available (its data provider is not configured). SeeO does NOT provide: LLM content generation, GEO scoring, or team collaboration.";
+  const reportingLine = isEmailProviderConfigured()
+    ? "- Reporting: PDF / Excel export, email reports (in-app)"
+    : "- Reporting: PDF / Excel export (in-app); email report delivery is not currently enabled";
+
   const body = `# SeeO
 
 SeeO is an SEO software platform for keyword research, rank tracking, technical SEO audits, competitor analysis, and content optimization.
@@ -28,7 +38,7 @@ SeeO is an SEO software platform for keyword research, rank tracking, technical 
 
 SeeO is a web-based SEO analytics platform. Users add projects (websites), track keyword rankings, run technical SEO audits, analyze competitors, and optimize content. SeeO does not build its own search index; SERP data comes from SerpApi. Technical audits use SeeO's own crawler.
 
-SeeO provides AI Search (GEO) brand visibility via DataForSEO: brand mentions in ChatGPT / Google AI Overview answers, citation pages, and AI Share of Voice versus competitors. SeeO does NOT provide: LLM content generation, GEO scoring, or team collaboration.
+${aiSearchSentence}
 
 ## Core Capabilities
 
@@ -39,7 +49,7 @@ SeeO provides AI Search (GEO) brand visibility via DataForSEO: brand mentions in
 ${backlinkCapability}- Keyword Research: keyword overview and expansion (in-app); market metrics (volume, difficulty, intent) shown where provider data is available
 - Competitor Analysis: ranking comparison and share of voice (in-app)
 - Content Optimization: content checks against SERP Top 10 (in-app)
-- Reporting: PDF / Excel export, email reports (in-app)
+${reportingLine}
 - Automation: scheduled daily refresh and alerts (in-app)
 
 ## Pricing

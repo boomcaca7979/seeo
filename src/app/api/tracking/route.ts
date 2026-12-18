@@ -3,6 +3,7 @@
 // P1 改造：TRACKING_LIMIT 硬编码改为 getPlanLimits() 动态获取
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
   listTrackedKeywords,
   addTrackedKeyword,
@@ -36,7 +37,15 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   // ?domain= 时按单个项目取数（listTrackedKeywords 在 SQL 层按 (user_id, domain) 过滤）；
   // 不传或空串仍是账号级全量，老调用方行为不变。
@@ -90,7 +99,15 @@ export async function POST(req: Request) {
   }
 
   // 上限检查（P1：从套餐限制动态获取，P3：统一为 PlanLimitError）
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   const trackingLimit = auth.limits.max_tracked_keywords;
   const count = await countTrackedKeywords(userId);
@@ -131,7 +148,15 @@ export async function DELETE(req: Request) {
       { status: 400 }
     );
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   const trackingLimit = auth.limits.max_tracked_keywords;
   const ok = await removeTrackedKeyword(userId, id);

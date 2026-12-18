@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from "recharts";
 import type { DashboardSnapshot, StructuredDataStatus, PageHealth, LocalizedText } from "@/lib/seo/audit-dashboard";
-import { SectionCard, SegmentedBar, LegendRow, EmptyBlock, Hint, HealthBadge, fmtNum, type Segment } from "./ui";
+import { SectionCard, SegmentedBar, LegendRow, EmptyBlock, HealthBadge, fmtNum, type Segment } from "./ui";
 import MetricCard from "@/components/viz/MetricCard";
 import { DataTable, THead, Th, TBody, TR, TD } from "@/components/viz/DataTable";
 import { CHART_TOOLTIP_STYLE, CHART_TOOLTIP_ITEM_STYLE, CHART_TICK_STYLE, COMMON_GRID_PROPS, COMMON_YAXIS_PROPS } from "@/components/dashboard/chart-theme";
@@ -152,21 +152,18 @@ export function LinkingSection({
           label={t("lkPages")}
           value={fmtNum(derived.pages)}
           caption={t("lkPagesCaption", { requests: fmtNum(snapshot.pagesCrawled) })}
-          hint={t("lkPagesHint")}
           hintStyle="plain"
         />
         <MetricCard
           label={t("lkTotalLinks")}
           value={fmtNum(derived.outSum)}
           caption={t("lkTotalLinksCaption", { avg: snapshot.linking.avgInternalLinks })}
-          hint={t("lkTotalLinksHint")}
           hintStyle="plain"
         />
         <MetricCard
           label={t("lkPagesWithLinks")}
           value={fmtNum(derived.withOut)}
           caption={t("lkPagesWithLinksCaption", { total: fmtNum(derived.pages), none: fmtNum(derived.noOut) })}
-          hint={t("lkPagesWithLinksHint")}
           hintStyle="plain"
           tone={derived.withOut === derived.pages ? "pos" : undefined}
         />
@@ -174,7 +171,6 @@ export function LinkingSection({
           label={t("lkAbnormal")}
           value={fmtNum(derived.toRedirects + derived.broken)}
           caption={t("lkAbnormalCaption", { redirects: fmtNum(derived.toRedirects), broken: fmtNum(derived.broken) })}
-          hint={t("lkAbnormalHint")}
           hintStyle="plain"
           tone={derived.toRedirects + derived.broken > 0 ? "warn" : undefined}
         />
@@ -185,10 +181,9 @@ export function LinkingSection({
         <SectionCard
           className="lg:col-span-7"
           title={t("lkInLinksDist")}
-          subtitle={t("lkInLinksDistSub", { pages: fmtNum(derived.pages) })}
         >
           {bucketsTotal === 0 ? (
-            <EmptyBlock title={t("notEnoughData")} hint={t("lkScopeNote")} />
+            <EmptyBlock title={t("notEnoughData")} />
           ) : (
             <>
               <div className="space-y-2">
@@ -221,7 +216,6 @@ export function LinkingSection({
         <SectionCard
           className="lg:col-span-5"
           title={t("depthDist")}
-          subtitle={t("depthDistSub")}
         >
           <SegmentedBar segments={depthSegments} height={12} />
           <div className="mt-3 grid grid-cols-5 gap-1.5">
@@ -241,7 +235,7 @@ export function LinkingSection({
       </div>
 
       {/* ===== 页面级内链数据表 ===== */}
-      <SectionCard title={t("lkTableTitle")} subtitle={t("lkTableSub")} bodyClassName="mt-0">
+      <SectionCard title={t("lkTableTitle")} bodyClassName="mt-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="font-sans text-xs text-ink-40">{t("lkFilterLabel")}</span>
           {filters.map((f) => (
@@ -261,9 +255,9 @@ export function LinkingSection({
         </div>
 
         {derived.pages === 0 ? (
-          <EmptyBlock title={t("notEnoughData")} hint={t("lkScopeNote")} />
+          <EmptyBlock title={t("notEnoughData")} />
         ) : filteredRows.length === 0 ? (
-          <EmptyBlock title={t("lkNoMatch")} hint={t("clearFiltersHint")} />
+          <EmptyBlock title={t("lkNoMatch")} />
         ) : (
           <DataTable minWidthRem={0} ariaLabel={t("lkTableTitle")}>
             <THead>
@@ -471,7 +465,6 @@ export function StructuredDataSection({
           label={t("sdPages")}
           value={fmtNum(derived.withSD)}
           caption={t("sdPagesCaption", { total: fmtNum(derived.total) })}
-          hint={t("sdPagesHint")}
           hintStyle="plain"
           tone={derived.withSD > 0 ? "pos" : undefined}
         />
@@ -479,14 +472,12 @@ export function StructuredDataSection({
           label={t("sdTypesCount")}
           value={fmtNum(derived.typeCount)}
           caption={topType ? t("sdTypesCaption", { type: topType[0], n: fmtNum(topType[1]) }) : t("noSchemaTypes")}
-          hint={t("sdTypesHint")}
           hintStyle="plain"
         />
         <MetricCard
           label={t("sdValid")}
           value={fmtNum(derived.valid)}
           caption={t("sdValidCaption", { potential: fmtNum(derived.potential) })}
-          hint={t("sdValidHint")}
           hintStyle="plain"
           tone={derived.valid > 0 ? "pos" : undefined}
         />
@@ -494,7 +485,6 @@ export function StructuredDataSection({
           label={t("sdAbnormal")}
           value={fmtNum(derived.invalid)}
           caption={t("sdAbnormalCaption")}
-          hint={t("sdAbnormalHint")}
           hintStyle="plain"
           tone={derived.invalid > 0 ? "neg" : undefined}
         />
@@ -508,7 +498,7 @@ export function StructuredDataSection({
           subtitle={t("sdStatusDistSub", { total: fmtNum(statusTotal) })}
         >
           {statusTotal === 0 ? (
-            <EmptyBlock title={t("notEnoughData")} hint={t("sdScopeNote")} />
+            <EmptyBlock title={t("notEnoughData")} />
           ) : (
             <>
               <div className="space-y-2">
@@ -546,7 +536,6 @@ export function StructuredDataSection({
         <SectionCard
           className="lg:col-span-7"
           title={t("schemaTypesTitle")}
-          subtitle={t("schemaTypesSub")}
         >
           {derived.typeEntries.length === 0 ? (
             <EmptyBlock title={t("noSchemaTypes")} />
@@ -576,7 +565,7 @@ export function StructuredDataSection({
       </div>
 
       {/* ===== ④ 页面级结果表 + 异常定位 ===== */}
-      <SectionCard title={t("sdTableTitle")} subtitle={t("sdTableSub")} bodyClassName="mt-0">
+      <SectionCard title={t("sdTableTitle")} bodyClassName="mt-0">
         {/* 规则检出 chips：真实 finding 计数 → 问题详情深链 */}
         {derived.findings.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -632,9 +621,9 @@ export function StructuredDataSection({
         </div>
 
         {derived.total === 0 ? (
-          <EmptyBlock title={t("notEnoughData")} hint={t("sdScopeNote")} />
+          <EmptyBlock title={t("notEnoughData")} />
         ) : filteredRows.length === 0 ? (
-          <EmptyBlock title={t("lkNoMatch")} hint={t("clearFiltersHint")} />
+          <EmptyBlock title={t("lkNoMatch")} />
         ) : (
           <DataTable minWidthRem={0} ariaLabel={t("sdTableTitle")}>
             <THead>
@@ -721,10 +710,8 @@ export function AiSearchSection({ snapshot }: { snapshot: DashboardSnapshot }) {
         title={
           <span className="flex items-center gap-1.5">
             {t("aiCrawlerAccess")}
-            <Hint text={t("hintAiCrawler")} />
           </span>
         }
-        subtitle={t("aiSearchSub")}
       >
         <div className="space-y-2">
           {crawlers.length === 0 ? (
@@ -742,7 +729,6 @@ export function AiSearchSection({ snapshot }: { snapshot: DashboardSnapshot }) {
       <div className="grid grid-cols-1 gap-4 lg:col-span-7">
         <SectionCard
           title={t("llmsTxt")}
-          subtitle={t("llmsTxtSub")}
         >
           <div className="flex items-center justify-between">
             <div>
@@ -758,7 +744,6 @@ export function AiSearchSection({ snapshot }: { snapshot: DashboardSnapshot }) {
         </SectionCard>
         <SectionCard
           title={t("semanticHtml")}
-          subtitle={t("semanticHtmlSub")}
         >
           <div className="flex items-center justify-between">
             <div className="font-mono text-lg font-semibold text-ink">{fmtNum(snapshot.aiSearch.semanticHtmlAffected)}</div>
@@ -786,11 +771,10 @@ export function ContentSection({ snapshot, onNavigate }: { snapshot: DashboardSn
       <SectionCard
         className="lg:col-span-5"
         title={t("contentTitle")}
-        subtitle={t("contentSub")}
       >
         <div className="grid grid-cols-2 gap-3">
           <Stat label={t("avgWordCount")} value={fmtNum(snapshot.content.avgWordCount)} />
-          <Stat label={t("avgTextHtmlRatio")} value={`${Math.round(snapshot.content.avgTextHtmlRatio * 1000) / 10}%`} hint={t("hintTextHtml")} />
+          <Stat label={t("avgTextHtmlRatio")} value={`${Math.round(snapshot.content.avgTextHtmlRatio * 1000) / 10}%`} />
           <Stat label={t("lowContentPages")} value={fmtNum(snapshot.content.lowContent)} onClick={() => onNavigate({ view: "issues", category: "content" })} />
           <Stat label={t("veryLowContentPages")} value={fmtNum(snapshot.content.veryLowContent)} onClick={() => onNavigate({ view: "issues", category: "content" })} />
         </div>
@@ -798,7 +782,6 @@ export function ContentSection({ snapshot, onNavigate }: { snapshot: DashboardSn
       <SectionCard
         className="lg:col-span-7"
         title={t("contentByType")}
-        subtitle={t("contentByTypeSub")}
       >
         {typeSegments.length === 0 ? (
           <EmptyBlock title={t("noData")} />
@@ -870,7 +853,7 @@ export function CrawlerStatsSection({ snapshot }: { snapshot: DashboardSnapshot 
   const t = useTranslations("dashboard.audit");
   const c = snapshot.crawler;
   return (
-    <SectionCard title={t("crawlerStatsTitle")} subtitle={t("crawlerStatsSub")}>
+    <SectionCard title={t("crawlerStatsTitle")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t("pagesCrawled")} value={fmtNum(c.pagesCrawled)} />
         <Stat label={t("htmlPages")} value={fmtNum(c.htmlPages)} />
@@ -885,7 +868,7 @@ export function CrawlerStatsSection({ snapshot }: { snapshot: DashboardSnapshot 
   );
 }
 
-function Stat({ label, value, hint, onClick }: { label: string; value: string; hint?: string; onClick?: () => void }) {
+function Stat({ label, value, onClick }: { label: string; value: string; onClick?: () => void }) {
   const Comp = onClick ? "button" : "div";
   return (
     <Comp
@@ -894,7 +877,6 @@ function Stat({ label, value, hint, onClick }: { label: string; value: string; h
     >
       <div className="flex items-center font-mono text-xs uppercase tracking-wide text-ink-40">
         {label}
-        {hint ? <Hint text={hint} /> : null}
       </div>
       <div className="mt-0.5 font-mono text-xl font-semibold text-ink">{value}</div>
     </Comp>

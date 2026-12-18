@@ -124,14 +124,12 @@ export default function HistorySection({
           label={t("hiCount")}
           value={fmtNum(history.length)}
           caption={latest ? t("hiCountCaption", { date: latest.day }) : t("hiNoData")}
-          hint={t("hiCountHint")}
           hintStyle="plain"
         />
         <MetricCard
           label={t("hiLatestScore")}
           value={latest?.score !== null && latest?.score !== undefined ? fmtNum(latest.score) : "—"}
           caption={latest?.engineVersion ? `engine ${latest.engineVersion}${latest.ruleSetVersion ? ` · rules ${latest.ruleSetVersion}` : ""}` : t("hiScoreUnknown")}
-          hint={t("hiLatestScoreHint")}
           hintStyle="plain"
         />
         <MetricCard
@@ -142,7 +140,6 @@ export default function HistorySection({
               : "—"
           }
           caption={previous ? t("hiCompareCaption", { date: formatDate(previous.checkedAt, locale, false) }) : t("hiCompareNone")}
-          hint={t("hiCompareHint")}
           hintStyle="plain"
           tone={previous && comparison ? (comparison.scoreChange > 0 ? "pos" : comparison.scoreChange < 0 ? "neg" : undefined) : undefined}
         />
@@ -150,7 +147,6 @@ export default function HistorySection({
           label={t("hiLatestFindings")}
           value={latest ? fmtNum(latest.findings) : "—"}
           caption={latest ? t("hiFindingsCaption", { e: latest.errors, w: latest.warnings, n: latest.notices }) : t("hiNoData")}
-          hint={t("hiLatestFindingsHint")}
           hintStyle="plain"
           tone={latest && latest.findings > 0 ? "warn" : undefined}
         />
@@ -187,7 +183,7 @@ export default function HistorySection({
           </div>
         )}
         {chartData.length < 2 ? (
-          <EmptyBlock title={t("firstAuditBadge")} hint={t("firstAuditHint")} />
+          <EmptyBlock title={t("firstAuditBadge")} />
         ) : (
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -219,9 +215,9 @@ export default function HistorySection({
       </SectionCard>
 
       {/* ===== ③ 前后变化（finding 级对比；不可比较时如实说明） ===== */}
-      <SectionCard title={t("hiChangeTitle")} subtitle={t("hiChangeSub")}>
+      <SectionCard title={t("hiChangeTitle")}>
         {!changeStats ? (
-          <EmptyBlock title={t("hiChangeUnavailable")} hint={t("hiChangeUnavailableHint")} />
+          <EmptyBlock title={t("hiChangeUnavailable")} />
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
@@ -255,7 +251,7 @@ export default function HistorySection({
       </SectionCard>
 
       {/* ===== ④ 审计记录表（点击行进入对应审计） ===== */}
-      <SectionCard title={t("auditHistoryTable")} subtitle={t("auditHistoryTableSub")} bodyClassName="mt-0">
+      <SectionCard title={t("auditHistoryTable")} bodyClassName="mt-0">
         {rows.length === 0 ? (
           <EmptyBlock title={t("noData")} />
         ) : (

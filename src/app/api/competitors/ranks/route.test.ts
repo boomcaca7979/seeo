@@ -12,6 +12,13 @@ vi.mock("@/lib/auth", () => ({
     allowed: true,
     skip: false,
     user: { id: "user-1" },
+    identity: {
+      authUserId: "user-1",
+      legacyUserId: null,
+      tursoUserId: "user-1",
+      mappingStatus: "unmapped",
+      tursoAvailable: true,
+    },
     plan: "free" as const,
     subscriptionStatus: null,
     error: undefined,

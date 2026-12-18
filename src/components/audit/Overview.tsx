@@ -287,7 +287,6 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
                   ? t("scoreDown", { n: Math.abs(scoreDelta) })
                   : t("scoreFlat")
           }
-          hint={t("hintHealthScore")}
           status={{
             label:
               snapshot.grade === "excellent"
@@ -309,7 +308,6 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
           label={t("pagesCrawled")}
           value={fmtNum(snapshot.pagesCrawled)}
           caption={t("ovParseablePages", { n: fmtNum(snapshot.indexablePages) })}
-          hint={t("hintPageHealth")}
           onClick={() => onNavigate({ view: "pages" })}
         />
         <MetricCard
@@ -320,13 +318,11 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
             failed: fmtNum(snapshot.coverage.failed),
             total: fmtNum(snapshot.coverage.total),
           })}
-          hint={t("ovChecksExecutedHint")}
         />
         <MetricCard
           label={t("findingsTitle")}
           value={fmtNum(snapshot.findings.length)}
           caption={`${t("affectedPagesLabel")}: ${fmtNum(totalAffectedPages)} · ${t("affectedRulesLabel")}: ${fmtNum(snapshot.coverage.failed)}`}
-          hint={t("hintFindings")}
           onClick={() => onNavigate({ view: "issues" })}
         />
       </div>
@@ -359,7 +355,6 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
         <ChartFrame
           className="lg:col-span-7"
           title={t("healthTrendTitle")}
-          subtitle={t("ovTrendSub")}
           right={
             <button onClick={() => setShowScoreBreakdown((v) => !v)} className="font-mono text-xs text-brand hover:underline">
               {showScoreBreakdown ? "▾" : "▸"} {t("viewScoreBreakdown")}
@@ -367,7 +362,6 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
           }
           isEmpty={!hasTrend}
           emptyTitle={t("noData")}
-          emptyHint={trendData.length === 1 ? t("firstAuditHint") : t("ovTrendNeedTwo")}
           legend={[
             { label: t("healthScoreLabel"), tone: "accent" },
             { label: t("ovTrendSeriesIssues"), tone: "warn" },
@@ -419,7 +413,7 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
           <p className="mt-0.5 font-sans text-xs text-ink-40">{t("prevAuditSub")}</p>
           {!comparison || !comparison.previous ? (
             <div className="mt-4">
-              <EmptyBlock title={t("firstAuditBadge")} hint={t("firstAuditHint")} />
+              <EmptyBlock title={t("firstAuditBadge")} />
             </div>
           ) : (
             <div className="mt-4 space-y-3">
@@ -463,11 +457,9 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
         {/* 问题优先级分布 */}
         <ChartFrame
           title={t("ovPriorityDistTitle")}
-          subtitle={t("ovPriorityDistSub")}
           legend={priorityData.map((p) => ({ label: p.level, tone: p.level === "P0" ? "neg" : p.level === "P1" ? "warn" : "info", value: p.value }))}
           isEmpty={rankedRules.length === 0}
           emptyTitle={t("ovNoOpenIssues")}
-          emptyHint={t("ovNoOpenIssuesHint")}
           chartHeight={rankedRules.length === 0 ? undefined : 200}
           chart={
           <ResponsiveContainer width="100%" height="100%">
@@ -510,11 +502,9 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
         {/* 处理与验证状态分布 */}
         <ChartFrame
           title={t("ovStatusDistTitle")}
-          subtitle={t("ovStatusDistSub")}
           legend={statusData.map((s) => ({ label: s.label, tone: s.tone, value: s.value }))}
           isEmpty={resState !== "ready"}
           emptyTitle={resState === "loading" ? t("crawling") : t("issuesResLoadFailed")}
-          emptyHint={resState === "loading" ? undefined : t("ovStatusEmptyHint")}
           chartHeight={resState === "ready" ? 200 : undefined}
           chart={
           <ResponsiveContainer width="100%" height="100%">
@@ -579,7 +569,7 @@ export default function AuditOverview({ snapshot, history, comparison, domain, o
 
         <div className="mt-4">
           {rankedRules.length === 0 ? (
-            <EmptyBlock title={t("ovNoOpenIssues")} hint={t("ovNoOpenIssuesHint")} />
+            <EmptyBlock title={t("ovNoOpenIssues")} />
           ) : (
             <>
               {/* 桌面端：紧凑表格 */}

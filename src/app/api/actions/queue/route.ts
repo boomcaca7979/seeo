@@ -7,6 +7,7 @@
 // **绝不**用占位数字填充队列。
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 import { buildWorkQueue } from "@/lib/seo/work-queue";
@@ -20,7 +21,15 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const { searchParams } = new URL(req.url);
 
   const domainRaw = searchParams.get("domain") ?? "";

@@ -725,7 +725,6 @@ export default function CompetitorsPage() {
       {/* 页头：统一 PageHeader（标题 + 副标题 + 元信息条） */}
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         meta={
           projectId !== null && projectDomain ? (
             <span>{projectDomain}</span>
@@ -909,9 +908,6 @@ export default function CompetitorsPage() {
             <h2 className="font-display text-lg font-semibold text-ink">
               {t("compareSectionTitle")}
             </h2>
-            <p className="mt-1.5 max-w-3xl font-sans text-xs leading-relaxed text-ink-60">
-              {t("compareIntro")}
-            </p>
 
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2">
@@ -961,7 +957,8 @@ export default function CompetitorsPage() {
               </div>
             )}
 
-            {/* SERP 交叉对比表格 */}
+            {/* SERP 交叉对比表格：仅在加载中 / 有排名行 / 需要空态引导时渲染，避免说明文案删除后留下空框 */}
+            {(ranksLoading || (ranks && ranks.results.length > 0) || competitors.length === 0 || keywords.length === 0) && (
             <div className="mt-4 overflow-hidden rounded-lg border border-line-soft">
               {ranksLoading ? (
                 <div className="space-y-2 p-3">
@@ -1046,30 +1043,23 @@ export default function CompetitorsPage() {
                     })}
                   </TBody>
                 </DataTable>
-              ) : (
+              ) : competitors.length === 0 ? (
                 <div className="px-4 py-10 text-center">
-                  {competitors.length === 0 ? (
-                    <div className="font-mono text-xs text-ink-40">{t("emptyAddFirst")}</div>
-                  ) : keywords.length === 0 ? (
-                    // 无追踪关键词：明显 CTA 按钮引导去位置追踪，保留项目上下文
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="font-mono text-xs text-ink-40">{t("emptyNoKeywords")}</div>
-                      <Link href={`/app/position-tracking?domain=${encodeURIComponent(projectDomain)}`} className="btn-primary">
-                        {t("addKeywordsCta")}
-                      </Link>
-                      <span className="font-mono text-xs text-ink-40">
-                        → {t("nextStepNoKeywordLink")}
-                      </span>
-                    </div>
-                  ) : ranks?.needsRefresh ? (
-                    // 只读 GET 返回"无缓存"：明确说明还没查过，不冒充加载失败也不谎报额度消耗
-                    <div className="font-mono text-xs text-ink-40">{t("noCacheHint")}</div>
-                  ) : (
-                    <div className="font-mono text-xs text-ink-40">{t("emptyRefreshHint")}</div>
-                  )}
+                  <div className="font-mono text-xs text-ink-40">{t("emptyAddFirst")}</div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+                  <div className="font-mono text-xs text-ink-40">{t("emptyNoKeywords")}</div>
+                  <Link href={`/app/position-tracking?domain=${encodeURIComponent(projectDomain)}`} className="btn-primary">
+                    {t("addKeywordsCta")}
+                  </Link>
+                  <span className="font-mono text-xs text-ink-40">
+                    → {t("nextStepNoKeywordLink")}
+                  </span>
                 </div>
               )}
             </div>
+            )}
 
             {/* 表格底部统计：仅在真有排名行时展示数据状态（无缓存时不得谎称"实时数据"） */}
             {ranks && ranks.results.length > 0 && (
@@ -1123,7 +1113,6 @@ export default function CompetitorsPage() {
                     const my = sov.sov.find((s) => s.domain === sov.projectDomain);
                     return (my?.top10Count ?? 0) > 0 ? "pos" : undefined;
                   })()}
-                  hint={t("top10Hint")}
                 />
                 {/* 平均排名（无排名时诚实降级，不用 0 冒充） */}
                 <MetricCard
@@ -1134,7 +1123,6 @@ export default function CompetitorsPage() {
                     return my?.avgRank !== null && my?.avgRank !== undefined ? `#${my.avgRank}` : null;
                   })()}
                   unavailableLabel="—"
-                  hint={t("avgRankHint")}
                 />
                 {/* 竞品数量 */}
                 <MetricCard
@@ -1158,7 +1146,6 @@ export default function CompetitorsPage() {
             <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
               <ChartCard
                 title={t("sovChartTitle")}
-                subtitle={t("sovChartSubtitle")}
                 height={Math.max(220, sovBarData.length * 32 + 80)}
                 className="lg:col-span-6"
               >
@@ -1166,7 +1153,7 @@ export default function CompetitorsPage() {
               </ChartCard>
               <ChartCard
                 title={t("rankChartTitle")}
-                subtitle={ranks ? t("rankChartSubtitle", { keyword: ranks.keyword }) : t("rankChartSubtitleEmpty")}
+                subtitle={ranks ? t("rankChartSubtitle", { keyword: ranks.keyword }) : undefined}
                 height={Math.max(220, rankBarData.length * 40 + 80)}
                 className="lg:col-span-6"
               >
@@ -1247,9 +1234,6 @@ export default function CompetitorsPage() {
                   <h2 className="font-display text-lg font-semibold text-ink">
                     {t("sovTrendTitle")}
                   </h2>
-                  <p className="mt-0.5 font-mono text-xs text-ink-40">
-                    {t("sovTrendSubtitle")}
-                  </p>
                 </div>
               </div>
               <div className="mt-4 h-64">
@@ -1302,9 +1286,6 @@ export default function CompetitorsPage() {
             <h2 className="font-display text-lg font-semibold text-ink">
               {t("gapTitle")}
             </h2>
-            <p className="mt-1.5 max-w-3xl font-sans text-xs leading-relaxed text-ink-60">
-              {t("gapSubtitle")}
-            </p>
 
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2">
@@ -1360,12 +1341,6 @@ export default function CompetitorsPage() {
                     projectOnly: formatNumber(gapData.summary.projectOnly, locale),
                   })}
                 </div>
-                <p className="mt-2 rounded-lg border border-line-soft bg-line-soft/40 px-3 py-2 font-sans text-xs text-ink-60">
-                  {t("gapScopeNote")}
-                </p>
-                <p className="mt-2 font-mono text-xs text-ink-40">
-                  {t("gapRefreshNote")}
-                </p>
                 {gapData.warnings.length > 0 && (
                   <p className="mt-2 font-mono text-xs text-warn">
                     {t("gapWarnings", { count: formatNumber(gapData.warnings.length, locale) })}：{gapData.warnings[0]}
@@ -1395,7 +1370,6 @@ export default function CompetitorsPage() {
                       id="gap-sort-select"
                       value={gapSortMode}
                       onChange={(e) => setGapSortMode(e.target.value as GapSortMode)}
-                      title={t("gapSortHint")}
                       className="min-w-0 max-w-full rounded-md border border-line bg-card px-3 py-2 font-mono text-sm text-ink focus:border-ink-25 focus:outline-none"
                     >
                       <option value="opportunity">{t("gapSortOpportunity")}</option>
@@ -1425,7 +1399,7 @@ export default function CompetitorsPage() {
                         <Th align="right" width="6rem">{t("gapColProjectRank")}</Th>
                         <Th align="right" width="6rem">{t("gapColCompetitorRank")}</Th>
                         <Th align="right" width="6rem">
-                          <span title={t("gapSortHint")}>{t("gapColGap")}</span>
+                          <span>{t("gapColGap")}</span>
                         </Th>
                         <Th align="right" width="6rem">{t("gapColVolume")}</Th>
                         <Th align="right" width="6rem">{t("gapColKd")}</Th>
@@ -1493,7 +1467,6 @@ export default function CompetitorsPage() {
                               ) : (
                                 <span
                                   className={`font-mono text-sm font-semibold ${r.rankGap > 0 ? "text-neg" : r.rankGap < 0 ? "text-pos" : "text-ink-60"}`}
-                                  title={t("gapSortHint")}
                                 >
                                   {r.rankGap > 0 ? `+${r.rankGap}` : r.rankGap}
                                 </span>

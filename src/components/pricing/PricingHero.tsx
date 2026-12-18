@@ -16,9 +16,6 @@ export default function PricingHero() {
       <h1 className="text-4xl font-semibold leading-[43px] text-ink">
         {t("title")}
       </h1>
-      <p className="mt-4 font-sans text-sm leading-5 text-ink-60">
-        {t("subtitle")}
-      </p>
     </header>
   );
 }

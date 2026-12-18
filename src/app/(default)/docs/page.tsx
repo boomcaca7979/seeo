@@ -63,8 +63,7 @@ export default async function DocsPage() {
 
       <div className="doc-shell px-6 py-16">
         <span className="font-mono text-xs text-brand">{t("eyebrow")}</span>
-        <h1 className="mt-3 font-mono text-3xl font-semibold text-ink mb-2">{t("title")}</h1>
-        <p className="font-sans text-sm text-ink-60 mb-12">{t("subtitle")}</p>
+        <h1 className="mt-3 mb-12 font-mono text-3xl font-semibold text-ink">{t("title")}</h1>
 
         {/* 产品介绍 */}
         <section className="mb-16">

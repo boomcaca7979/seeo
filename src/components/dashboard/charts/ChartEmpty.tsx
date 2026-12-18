@@ -4,11 +4,10 @@ import { useTranslations } from "next-intl";
 
 interface ChartEmptyProps {
   message?: string;
-  hint?: string;
 }
 
 /** 图表空态：无数据时统一显示 */
-export default function ChartEmpty({ message, hint }: ChartEmptyProps) {
+export default function ChartEmpty({ message }: ChartEmptyProps) {
   const t = useTranslations("dashboard.shared.charts");
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
@@ -18,7 +17,6 @@ export default function ChartEmpty({ message, hint }: ChartEmptyProps) {
         </svg>
       </div>
       <div className="mt-2 text-xs font-medium text-ink-60">{message ?? t("noData")}</div>
-      {hint && <div className="mt-0.5 text-xs text-ink-40">{hint}</div>}
     </div>
   );
 }

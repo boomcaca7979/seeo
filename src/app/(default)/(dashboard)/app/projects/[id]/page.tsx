@@ -235,8 +235,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
             value={queueFailed || !hasAudit ? null : healthScore}
             unit={hasAudit && healthScore !== null ? "/ 100" : undefined}
             tone={scoreTone(hasAudit ? healthScore : null)}
-            hint={t("metricHealthHint")}
-            hintStyle="plain"
             caption={
               !queueFailed && hasAudit && lastAuditAt
                 ? `${t("lastAuditAt")} ${formatRelativeTime(toIso(lastAuditAt), locale, relT)}` +
@@ -255,8 +253,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
           <MetricCard
             label={t("metricOpenTasks")}
             value={queueFailed ? null : !hasAudit && tasks.length === 0 ? null : tasks.length}
-            hint={t("metricOpenTasksHint")}
-            hintStyle="plain"
             caption={
               queueFailed
                 ? undefined
@@ -272,8 +268,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
           <MetricCard
             label={t("metricKeywords")}
             value={metricsFailed ? null : trackedKeywords}
-            hint={t("metricKeywordsHint")}
-            hintStyle="plain"
             caption={
               trackedKeywords === null
                 ? undefined
@@ -290,8 +284,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
           <MetricCard
             label={t("metricCompetitors")}
             value={competitorCount}
-            hint={t("metricCompetitorsHint")}
-            hintStyle="plain"
             caption={
               competitorCount === null
                 ? undefined
@@ -310,7 +302,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-lg font-semibold text-ink">{t("todoTitle")}</h2>
-            <p className="mt-0.5 font-sans text-xs text-ink-40">{t("todoSubtitle")}</p>
           </div>
           <Link href="/app/actions" className="btn-secondary px-3 py-1.5 text-xs">
             {ta("panel.cta")}
@@ -328,7 +319,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
         ) : !hasAudit && tasks.length === 0 ? (
           <div className="mt-4 rounded-md border border-dashed border-line px-4 py-6 text-center">
             <div className="font-sans text-sm font-medium text-ink-60">{t("todoNoAuditTitle")}</div>
-            <p className="mt-1 max-w-md font-sans text-xs text-ink-40">{t("todoNoAuditHint")}</p>
             <Link href={`/app/audit?${domainQs}`} className="btn-primary mt-4 px-3 py-1.5 text-xs">
               {t("runAuditCta")}
             </Link>
@@ -336,7 +326,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
         ) : tasks.length === 0 ? (
           <div className="mt-4 rounded-md border border-dashed border-line px-4 py-6 text-center">
             <div className="font-sans text-sm font-medium text-ink-60">{t("todoEmptyTitle")}</div>
-            <p className="mt-1 font-sans text-xs text-ink-40">{t("todoEmptyHint")}</p>
           </div>
         ) : (
           <>
@@ -435,7 +424,6 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
       {queue && hasAudit && queue.coverage.gaps.length > 0 ? (
         <section className="mt-6">
           <h2 className="font-display text-lg font-semibold text-ink">{t("gapsTitle")}</h2>
-          <p className="mt-1 font-sans text-xs text-ink-40">{t("gapsSubtitle")}</p>
           <ul className="mt-4 space-y-2">
             {queue.coverage.gaps.map((g) => {
               const href = GAP_HREF[g]?.(domainQs) ?? null;
@@ -465,49 +453,42 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
       {/* ===== 快捷操作：每个入口都带上当前项目上下文 ===== */}
       <section className="mt-10">
         <h2 className="font-display text-lg font-semibold text-ink">{t("quickLinksTitle")}</h2>
-        <p className="mt-1 font-sans text-xs text-ink-40">{t("quickLinksSubtitle", { domain })}</p>
         <ProjectActionLinks
           projectId={project.id}
           links={[
             {
               key: "audit",
               title: t("quickLinkAuditTitle"),
-              desc: t("quickLinkAuditDesc"),
               tag: t("tagDiagnose"),
               href: `/app/audit?${domainQs}`,
             },
             {
               key: "position",
               title: t("quickLinkPositionTitle"),
-              desc: t("quickLinkPositionDesc"),
               tag: t("tagTrack"),
               href: `/app/position-tracking?${domainQs}`,
             },
             {
               key: "competitors",
               title: t("quickLinkCompetitorsTitle"),
-              desc: t("quickLinkCompetitorsDesc"),
               tag: t("tagInsight"),
               href: "/app/competitors",
             },
             {
               key: "content",
               title: t("quickLinkContentTitle"),
-              desc: t("quickLinkContentDesc"),
               tag: t("tagOptimize"),
               href: `/app/content?${domainQs}`,
             },
             {
               key: "backlinks",
               title: t("quickLinkBacklinksTitle"),
-              desc: t("quickLinkBacklinksDesc"),
               tag: t("tagInsight"),
               href: `/app/backlinks?${domainQs}`,
             },
             {
               key: "opportunities",
               title: t("quickLinkOpportunitiesTitle"),
-              desc: t("quickLinkOpportunitiesDesc"),
               tag: t("tagExecute"),
               href: "/app/opportunities",
             },

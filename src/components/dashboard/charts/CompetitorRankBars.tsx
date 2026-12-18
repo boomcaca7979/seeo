@@ -43,7 +43,7 @@ export default function CompetitorRankBars({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length) {
-    return <ChartEmpty message={t("competitorEmpty")} hint={t("competitorEmptyHint")} />;
+    return <ChartEmpty message={t("competitorEmpty")} />;
   }
 
   // 取全部 domain（最多 5 个）
@@ -56,7 +56,7 @@ export default function CompetitorRankBars({ data }: Props) {
   const domains = allDomains.slice(0, 5);
 
   if (domains.length === 0) {
-    return <ChartEmpty message={t("competitorEmpty")} hint={t("competitorEmptyHintAlt")} />;
+    return <ChartEmpty message={t("competitorEmpty")} />;
   }
 
   // 反转 rank：用 101-rank 让数值越高=排名越靠前（柱越高=越好）

@@ -5,6 +5,7 @@
 // 全部入口都是用户主动触发（UI 层保证）；本服务不做任何自动/批量调用，不递归扩词。
 
 import type { PlanTier } from "@/lib/auth";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { consumeQuota, peekUsage, readCache, writeCache } from "./cache";
 import { assertSerpApiConfigured } from "./serpapi";
 import { refundOnPlatformCredentialError } from "./credential-guard";
@@ -64,23 +65,28 @@ async function loadTrends(
   const cacheParams = trendsCacheParams(params);
   const cached = await readCache<TrendsResult>(namespace, cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "serpapi", module: "trends", operation: "trends", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return { ...cached, fromCache: true };
   }
-  // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）
-  assertSerpApiConfigured();
-  await consumeQuota(userId, "serpapi", plan);
-  let result: TrendsResult;
-  try {
-    result = await fetchGoogleTrends(params.keyword, params.location, params.dataType, {
-      date: params.date,
-      language: params.language,
-    });
-  } catch (e) {
-    await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
-    throw e;
-  }
-  try { await writeCache(namespace, cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
-  return { ...result, fromCache: false };
+  return withProviderContext({ userId, module: "trends", operation: "trends" }, async () => {
+    // 配置预检：凭据缺失属平台配置错误 —— 在扣减额度之前失败（不扣费、不请求）
+    assertSerpApiConfigured();
+    await consumeQuota(userId, "serpapi", plan);
+    let result: TrendsResult;
+    try {
+      result = await fetchGoogleTrends(params.keyword, params.location, params.dataType, {
+        date: params.date,
+        language: params.language,
+      });
+    } catch (e) {
+      await refundOnPlatformCredentialError(e, userId, "serpapi", plan);
+      throw e;
+    }
+    try { await writeCache(namespace, cacheParams, result); } catch { /* cache failure does not fail a provider result */ }
+    return { ...result, fromCache: false };
+  });
 }
 
 export async function fetchTrendsData(

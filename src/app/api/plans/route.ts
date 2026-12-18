@@ -5,6 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { getAllPlanInfo } from "@/lib/billing";
+import { isPaymentCheckoutEnabled } from "@/lib/creem/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const plans = await getAllPlanInfo();
-    return NextResponse.json({ data: plans });
+    // checkoutEnabled：收费总闸（默认关闭，fail-closed）的真实状态；前端仅据此决定 CTA 展示，
+    // 服务端 create 路由仍会独立校验，前端无法绕过。
+    return NextResponse.json({ data: plans, checkoutEnabled: isPaymentCheckoutEnabled() });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "获取套餐信息失败", code: "UPSTREAM_ERROR" },

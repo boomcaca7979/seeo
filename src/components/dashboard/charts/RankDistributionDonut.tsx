@@ -42,7 +42,7 @@ export default function RankDistributionDonut({
   const values = { top3, top10, top100, unranked };
   const total = top3 + top10 + top100 + unranked;
   if (total === 0) {
-    return <ChartEmpty message={t("distributionEmpty")} hint={t("distributionEmptyHint")} />;
+    return <ChartEmpty message={t("distributionEmpty")} />;
   }
 
   const data = SEGMENTS.map((s) => ({

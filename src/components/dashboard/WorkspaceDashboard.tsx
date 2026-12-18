@@ -67,18 +67,7 @@ const GAP_ACTION: Record<string, string> = {
   backlink_source_unavailable: "/admin/data-sources",
 };
 
-/**
- * scopeAll：数据范围是「全部项目汇总」（默认）还是「当前项目」。
- * 只影响少数提到"全部项目"的说明文案，不改变任何数据渲染逻辑——
- * 数据本身由调用方（ScopedOverview / page.tsx）按范围取好。
- */
-export default function WorkspaceDashboard({
-  data,
-  scopeAll = true,
-}: {
-  data: WorkspaceOverviewData;
-  scopeAll?: boolean;
-}) {
+export default function WorkspaceDashboard({ data }: { data: WorkspaceOverviewData }) {
   const tw = useTranslations("dashboard.workspace");
   const tv = useTranslations("dashboard.viz");
   const ta = useTranslations("dashboard.actions");
@@ -140,11 +129,8 @@ export default function WorkspaceDashboard({
                   : "neg"
           }
           caption={
-            hasAudit
-              ? `${audit!.domain} · ${formatDay(audit!.finishedAt, locale)}`
-              : tw("metrics.noAuditReason")
+            hasAudit ? `${audit!.domain} · ${formatDay(audit!.finishedAt, locale)}` : undefined
           }
-          hint={scopeAll ? tw("metrics.healthScoreHint") : tw("metrics.healthScoreHintProject")}
           unavailableLabel={tw("metrics.noAudit")}
           status={
             hasAudit && audit!.pagesCrawled !== null
@@ -158,8 +144,6 @@ export default function WorkspaceDashboard({
         <MetricCard
           label={tw("metrics.pagesCrawled")}
           value={hasAudit ? (audit!.pagesCrawled ?? null) : null}
-          caption={hasAudit ? tw("metrics.pagesCrawledHint") : tw("metrics.noAuditReason")}
-          hint={tw("metrics.pagesCrawledHint")}
           unavailableLabel={tw("metrics.noAudit")}
         />
         <MetricCard
@@ -169,17 +153,15 @@ export default function WorkspaceDashboard({
           caption={
             hasAudit
               ? tw("metrics.openBreakdown", { wip: data.auditCounts.in_progress, fixed: data.auditCounts.fixed_claimed })
-              : tw("metrics.noAuditReason")
+              : undefined
           }
-          hint={tw("metrics.openIssuesHint")}
           unavailableLabel={tw("metrics.noAudit")}
         />
         <MetricCard
           label={tw("metrics.verifiedResolved")}
           value={hasAudit ? verified : null}
           tone={verified > 0 ? "pos" : undefined}
-          caption={hasAudit ? tw("metrics.verifiedBreakdown", { pending: data.verification.pending }) : tw("metrics.noAuditReason")}
-          hint={tw("metrics.verifiedResolvedHint")}
+          caption={hasAudit ? tw("metrics.verifiedBreakdown", { pending: data.verification.pending }) : undefined}
           unavailableLabel={tw("metrics.noAudit")}
         />
       </div>
@@ -190,10 +172,8 @@ export default function WorkspaceDashboard({
         <ChartFrame
           className="lg:col-span-7"
           title={tw("trend.title")}
-          subtitle={data.trend ? tw("trend.subtitle", { domain: data.trend.domain }) : undefined}
           isEmpty={!data.trend}
           emptyTitle={tw("trend.emptyTitle")}
-          emptyHint={tw("trend.emptyHint")}
           emptyAction={runAudit}
           legend={[
             { label: tw("trend.seriesScore"), tone: "accent" },
@@ -242,7 +222,6 @@ export default function WorkspaceDashboard({
         <ChartFrame
           className="lg:col-span-5"
           title={tw("priority.title")}
-          subtitle={tw("priority.subtitle")}
           legend={priorityData.map((p) => ({
             label: p.level,
             tone: p.level === "P0" ? "neg" : p.level === "P1" ? "warn" : "info",
@@ -250,7 +229,6 @@ export default function WorkspaceDashboard({
           }))}
           isEmpty={priorityTotal === 0}
           emptyTitle={tw("priority.emptyTitle")}
-          emptyHint={tw("priority.emptyHint")}
           height={priorityTotal === 0 ? undefined : 220}
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -280,7 +258,6 @@ export default function WorkspaceDashboard({
         <ChartFrame
           className="lg:col-span-5"
           title={tw("verification.title")}
-          subtitle={tw("verification.subtitle")}
           legend={verificationData.map((v) => ({
             label: v.label,
             tone: v.key === "pass" ? "pos" : v.key === "fail" ? "neg" : v.key === "inconclusive" ? "neutral" : "warn",
@@ -288,7 +265,6 @@ export default function WorkspaceDashboard({
           }))}
           isEmpty={verificationTotal === 0}
           emptyTitle={tw("verification.emptyTitle")}
-          emptyHint={tw("verification.emptyHint")}
           chartHeight={verificationTotal === 0 ? undefined : 200}
           chart={
           <ResponsiveContainer width="100%" height="100%">
@@ -320,17 +296,11 @@ export default function WorkspaceDashboard({
           </ResponsiveContainer>
           }
         >
-          <p className="mt-3 border-t border-line-soft pt-3 font-sans text-xs text-ink-40">
-            {tw("verification.note")}
-          </p>
         </ChartFrame>
 
         {/* 数据缺口：如实解释缺什么、点哪里补 */}
         <section className="card-a p-5 lg:col-span-7">
           <h3 className="font-display text-lg font-semibold text-ink">{tw("gaps.title")}</h3>
-          <p className="mt-0.5 font-sans text-xs text-ink-40">
-            {scopeAll ? tw("gaps.subtitle") : tw("gaps.subtitleProject")}
-          </p>
           {data.gaps.length === 0 ? (
             <p className="mt-4 font-sans text-sm text-pos">{tw("gaps.none")}</p>
           ) : (
@@ -358,7 +328,6 @@ export default function WorkspaceDashboard({
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display text-lg font-semibold text-ink">{tw("todo.title")}</h3>
-            <p className="mt-0.5 font-sans text-xs text-ink-40">{tw("todo.subtitle")}</p>
           </div>
           <Link href="/app/actions" className="btn-secondary px-3 py-1.5 text-xs">
             {ta("panel.cta")}
@@ -369,7 +338,6 @@ export default function WorkspaceDashboard({
           {!hasAudit && data.tasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line px-4 py-8 text-center">
               <div className="font-sans text-sm font-medium text-ink-60">{tw("todo.noAuditTitle")}</div>
-              <p className="mt-1 max-w-md font-sans text-xs text-ink-40">{tw("todo.noAuditHint")}</p>
               <div className="mt-3">
                 <Link href="/app/audit" className="btn-primary px-3 py-1.5 text-xs">
                   {tw("todo.emptyAction")}
@@ -379,7 +347,6 @@ export default function WorkspaceDashboard({
           ) : data.tasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line px-4 py-8 text-center">
               <div className="font-sans text-sm font-medium text-ink-60">{tw("todo.emptyTitle")}</div>
-              <p className="mt-1 max-w-md font-sans text-xs text-ink-40">{tw("todo.emptyHint")}</p>
             </div>
           ) : (
             <>

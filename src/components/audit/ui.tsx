@@ -279,12 +279,12 @@ export function SectionCard({
 }) {
   return (
     <section className={`card-a p-5 ${className}`}>
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-base font-semibold text-ink">{title}</h3>
           {subtitle ? <p className="mt-0.5 font-sans text-xs text-ink-40">{subtitle}</p> : null}
         </div>
-        {right ? <div className="flex-shrink-0">{right}</div> : null}
+        {right ? <div className="max-w-full min-w-0 flex-shrink-0">{right}</div> : null}
       </header>
       <div className={`mt-4 ${bodyClassName}`}>{children}</div>
     </section>

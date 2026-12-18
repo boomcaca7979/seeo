@@ -148,10 +148,9 @@ describe("数据库扩词与发现工作流（防回归）", () => {
 });
 
 describe("GSC 搜索机会区块（独立数据域，防回归）", () => {
-  it("GSC 区块独立渲染，与通用关键词发现明确分离；未选项目时如实提示", () => {
+  it("GSC 区块独立渲染，与通用关键词发现明确分离；未选项目时如实提示（标题下无说明副标题）", () => {
     expect(SOURCE).toContain('t("gscTitle")');
-    expect(SOURCE).toContain('t("gscSubtitle")');
-    expect(SOURCE).toContain('t("gscSourceNote")');
+    expect(SOURCE).not.toContain('t("gscSubtitle")');
     expect(SOURCE).toContain('aria-label={t("gscTitle")}');
     expect(SOURCE).toContain('t("gscNoProject")');
   });
@@ -159,9 +158,7 @@ describe("GSC 搜索机会区块（独立数据域，防回归）", () => {
   it("五种连接/数据状态分别渲染（需登录/未连接/错误/空数据/正常）", () => {
     for (const key of [
       "gscStateNeedsLogin", "gscStateNotConnected", "gscStateError", "gscStateEmpty",
-      "gscStateNeedsLoginHint", "gscStateNotConnectedHint", "gscStateEmptyHint",
     ]) {
-      // 裸键名断言：部分键带插值参数（如 gscStateEmptyHint），不是无参 t("key") 调用
       expect(SOURCE).toContain(key);
     }
     expect(SOURCE).toContain('phase === "needs-login"');
@@ -332,10 +329,10 @@ describe("Google Trends 请求策略（P4-C，任务硬约束：绝无自动调�
     expect(TRENDS_PANEL_SOURCE).toContain('phase: "error"');
   });
 
-  it("口径硬约束：Trends 值标注为相对指数，绝不换算成搜索量", () => {
-    expect(TRENDS_PANEL_SOURCE).toContain("trendsScaleNote");
-    expect(TRENDS_PANEL_SOURCE).toContain("trendsQueriesNote");
-    expect(TRENDS_PANEL_SOURCE).toContain("trendsTopicsNote");
+  it("口径硬约束：Trends 值标注为相对指数，绝不换算成搜索量（不渲染解释性段落）", () => {
+    expect(TRENDS_PANEL_SOURCE).not.toContain("trendsScaleNote");
+    expect(TRENDS_PANEL_SOURCE).not.toContain("trendsQueriesNote");
+    expect(TRENDS_PANEL_SOURCE).toContain('t("trendsCostNote"');
     expect(TRENDS_PANEL_SOURCE).toContain('data.geo ? `geo=${data.geo}` : t("trendsGeoGlobal")');
   });
 });
@@ -367,9 +364,10 @@ describe("SERP 分析区请求策略（P4-D，加载更多只由用户触发）"
     expect(SERP_SECTION_SOURCE).toContain("filter((r) => !existingLinks.has(r.link))");
   });
 
-  it("口径三分：实际分析条数 / Google 自报估计总数（title 说明）/ 广告真实计数", () => {
+  it("口径三分：实际分析条数 / Google 自报估计总数（标注为估计值）/ 广告真实计数", () => {
     expect(SERP_SECTION_SOURCE).toContain('t("serpAnalyzedCount"');
-    expect(SERP_SECTION_SOURCE).toContain('title={t("serpTotalResultsTitle")}');
+    expect(SERP_SECTION_SOURCE).toContain('t("serpTotalResultsNote"');
+    expect(SERP_SECTION_SOURCE).not.toContain("serpTotalResultsTitle");
     expect(SERP_SECTION_SOURCE).toContain('t("serpAdsCount"');
     expect(SERP_SECTION_SOURCE).toContain('t("serpAdsZero")');
   });
@@ -405,15 +403,18 @@ describe("种子词概览与 SeeO SERP Competition Signal（P4-B）", () => {
     expect(zh.dashboard.keywords.expand.signalBasis).toContain("第一页");
   });
 
-  it("意图卡为文本规则估算（hintStyle=plain），totalResults 标注为 Google 自报估计", () => {
+  it("意图卡为文本规则估算（不可用时给出原因），说明性 hint 已移除", () => {
     expect(SOURCE).toContain('t("seedIntentLabel")');
-    expect(SOURCE).toContain('hint={t("intentNote")}');
-    expect(SOURCE).toContain('t("cardTotalResultsHint")');
+    expect(SOURCE).toContain('unavailableReason={t("intentUnknownReason")}');
+    expect(SOURCE).not.toContain('hint={t("intentNote")}');
+    expect(SOURCE).not.toContain("cardTotalResultsHint");
   });
 
-  it("广告状态：0 显示「无广告」而非未捕获；缺失时 unavailable 说明", () => {
-    expect(SOURCE).toContain('snapshot.adsCount === 0 ? t("cardAdsZeroHint") : t("cardAdsHint")');
+  it("广告状态：显示真实计数；缺失时 unavailable 说明，不用说明性 hint 冒充数据", () => {
+    expect(SOURCE).toContain("snapshot.adsCount !== null ? formatNumber(snapshot.adsCount, locale) : null");
     expect(SOURCE).toContain('unavailableReason={t("cardAdsUnavailable")}');
+    expect(SOURCE).not.toContain("cardAdsZeroHint");
+    expect(SOURCE).not.toContain('hint={t("cardAdsHint")}');
   });
 });
 
@@ -443,9 +444,8 @@ describe("P4 工作台分区与竞争机会入口（A-E 布局）", () => {
     expect(SOURCE).toContain("snapshot.organic.map((row) => ({ title: row.title, snippet: row.snippet }))");
     expect(SOURCE).toContain('mergeOrigin(key, "serp_content")');
     expect(SOURCE).toContain('origins: ["serp_content"]');
-    // 口径说明独立成行，仅在确有提取词时展示
-    expect(SOURCE).toContain('t("serpContentNote", { count: serpExtracted.length })');
-    expect(SOURCE).toContain("serpExtracted.length > 0");
+    // 口径说明段落已按全站清理移除；提取词仍仅在确有内容时并入
+    expect(SOURCE).not.toContain("serpContentNote");
   });
 
   it("E 区竞争与机会入口复用既有页面：竞品差距 / 机会 / 排名追踪", () => {

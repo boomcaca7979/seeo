@@ -70,7 +70,7 @@ function readStoredId(): string | null {
   }
 }
 
-export function ActiveProjectProvider({ children }: { children: ReactNode }) {
+export function ActiveProjectProvider({ children, guest = false }: { children: ReactNode; guest?: boolean }) {
   const [projects, setProjects] = useState<ProjectListEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -80,6 +80,16 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const initializedRef = useRef(false);
 
   const reload = useCallback(async (options?: { force?: boolean }) => {
+    // 访客审计模式没有账号项目列表：不请求 /api/projects（避免 401 被误读为加载失败），
+    // 空列表 + failed=false 是访客的正常状态；登录后的项目选择链路不受影响。
+    if (guest) {
+      setProjects([]);
+      setFailed(false);
+      setActiveId(null);
+      initializedRef.current = true;
+      setLoading(false);
+      return;
+    }
     if (!initializedRef.current) setLoading(true);
     try {
       const result = await loadProjectList({ force: options?.force });
@@ -120,7 +130,7 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       initializedRef.current = true;
       setLoading(false);
     }
-  }, []);
+  }, [guest]);
 
   // 首次挂载取一次；之后由事件驱动（切项目不重取列表，列表变化才重取）
   // 延迟一拍再取：effect 同步体内 setState 会触发级联渲染（仓库 lint 规则禁止）

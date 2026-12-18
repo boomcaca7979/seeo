@@ -3,6 +3,7 @@
 // POST：创建分组
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { listKeywordGroups, countKeywordGroups, createKeywordGroup } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { PlanLimitError, billingErrorToResponse } from "@/lib/guards";
@@ -15,7 +16,15 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const groups = await listKeywordGroups(userId);
   return NextResponse.json({ data: groups });
 }
@@ -41,7 +50,15 @@ export async function POST(req: Request) {
   }
 
   const description = body.description?.trim() || undefined;
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
 
   // P3.5：套餐关键词分组数量限额校验（max_keyword_groups，user-scoped）
   const maxGroups = auth.limits.max_keyword_groups;

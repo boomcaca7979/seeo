@@ -16,9 +16,6 @@ export default function FinalCTA() {
         <h2 className="font-display text-4xl font-semibold leading-[43px] tracking-tight text-ink">
           {t("ctaTitle")}
         </h2>
-        <p className="mt-3 max-w-xl font-sans text-sm leading-[20px] text-ink-60">
-          {t("ctaSubtitle")}
-        </p>
         <div className="mt-6 flex items-center gap-4">
           {/* /signup 为单语言认证页（无 /zh 路由），必须用 next/link：
               locale-aware Link 会输出 /zh/signup → 404（SEO 审计 S-01） */}
@@ -29,7 +26,6 @@ export default function FinalCTA() {
             {t("ctaExploreFeatures")}
           </LocaleLink>
         </div>
-        <p className="mt-4 font-sans text-sm/relaxed text-ink-40">{t("ctaRiskReversal")}</p>
       </div>
     </section>
   );

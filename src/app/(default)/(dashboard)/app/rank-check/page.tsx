@@ -119,9 +119,6 @@ export default function RankCheckPage() {
   return (
     <div className="mx-auto max-w-5xl p-6 lg:p-8">
       <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("title")}</h1>
-      <p className="mt-1 text-sm text-ink-60">
-        {t("subtitle")}
-      </p>
 
       {/* 查询表单 */}
       <form onSubmit={handleCheck} className="card-a mt-6 p-5">

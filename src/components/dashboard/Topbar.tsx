@@ -90,8 +90,12 @@ export default function Topbar({ displayName, email, isGuest, onMobileMenuClick,
   // 下拉打开时强制刷新一次列表：创建/删除项目后额度校验与选项保持新鲜。
   const refreshProjects = () => void reloadProjects({ force: true });
 
-  // 拉取预警
+  // 拉取预警（H-10：/api/alerts 是注册用户专属接口——访客会话发起请求必然 401，
+  // 既产生契约违规的非预期 401，也让访客控制台 console 充满资源错误。
+  // 访客（Guest Audit 模式）没有账号级预警，跳过请求并隐藏铃铛；
+  // 登录用户行为不变，API 鉴权不放宽。）
   useEffect(() => {
+    if (isGuest) return;
     let cancelled = false;
     (async () => {
       try {
@@ -105,7 +109,7 @@ export default function Topbar({ displayName, email, isGuest, onMobileMenuClick,
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [isGuest]);
 
   // 点击外部关闭下拉
   useEffect(() => {
@@ -305,7 +309,8 @@ export default function Topbar({ displayName, email, isGuest, onMobileMenuClick,
 
       {/* 右侧 */}
       <div className="flex items-center gap-2">
-        {/* 铃铛 + 下拉 */}
+        {/* 铃铛 + 下拉（H-10：访客没有账号级预警，隐藏铃铛，避免「永远空的通知中心」） */}
+        {!isGuest && (
         <div className="relative" ref={bellRef}>
           <button
             onClick={() => setBellOpen((o) => !o)}
@@ -388,6 +393,7 @@ export default function Topbar({ displayName, email, isGuest, onMobileMenuClick,
             </div>
           )}
         </div>
+        )}
 
         {/* 头像 + 用户菜单 */}
         <div className="relative" ref={userMenuRef}>

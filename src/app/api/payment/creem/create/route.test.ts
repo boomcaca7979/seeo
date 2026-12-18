@@ -157,6 +157,8 @@ beforeEach(() => {
   creemCheckoutState.error = null;
   process.env.CREEM_API_KEY = "test-api-key";
   process.env.CREEM_API_MODE = "test";
+  // 收费总闸：本组测试验证「闸门开启时」的既有购买规则（关闭态见下方独立用例）
+  process.env.PAYMENTS_ENABLED = "true";
 });
 
 describe("POST /api/payment/creem/create", () => {
@@ -290,5 +292,39 @@ describe("POST /api/payment/creem/create", () => {
     const res = await POST(makeRequest({ plan: "lite" }));
     expect(res.status).toBe(500);
     expect(mockCreateCheckout).not.toHaveBeenCalled();
+  });
+
+  describe("收费总闸（PAYMENTS_ENABLED，代码级默认关闭 fail-closed）", () => {
+    it("未设置 PAYMENTS_ENABLED：即使 CREEM 凭据齐全也拒绝，不建订单、不调 Creem", async () => {
+      delete process.env.PAYMENTS_ENABLED;
+      const res = await POST(makeRequest({ plan: "lite" }));
+      expect(res.status).toBe(503);
+      const json = await res.json();
+      expect(json.code).toBe("PAYMENTS_DISABLED");
+      expect(mockCreatePending).not.toHaveBeenCalled();
+      expect(mockCreateCheckout).not.toHaveBeenCalled();
+    });
+
+    it("PAYMENTS_ENABLED 非严格 true（1/yes/True 大小写边界：仅小写 true 放行）拒绝", async () => {
+      for (const value of ["", "1", "yes", "TRUE", "false", "on"]) {
+        process.env.PAYMENTS_ENABLED = value;
+        const res = await POST(makeRequest({ plan: "pro" }));
+        expect(res.status, `value=${value}`).toBe(503);
+        expect((await res.json()).code).toBe("PAYMENTS_DISABLED");
+      }
+      expect(mockCreatePending).not.toHaveBeenCalled();
+      expect(mockCreateCheckout).not.toHaveBeenCalled();
+    });
+
+    it("闸门关闭先于登录/参数校验：匿名或非法 plan 也不会触达下单逻辑", async () => {
+      delete process.env.PAYMENTS_ENABLED;
+      authState.allowed = false;
+      authState.user = null;
+      const res = await POST(makeRequest({ plan: "evil" }));
+      // 未登录仍先返回 401（认证失败不泄露支付状态），且不建单
+      expect(res.status).toBe(401);
+      expect(mockCreatePending).not.toHaveBeenCalled();
+      expect(mockCreateCheckout).not.toHaveBeenCalled();
+    });
   });
 });

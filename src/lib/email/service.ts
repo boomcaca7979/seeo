@@ -16,6 +16,7 @@ import { getAdapter } from "@/lib/db/migrations";
 import { isEmailConfigured, sendRawEmail } from "./resend";
 import { getEmailFrom } from "./config";
 import { isMarketingSendHeld } from "./consent";
+import { recordProviderUsage } from "@/lib/observability/provider-usage";
 import { getMarketingConsent } from "./preferences";
 import {
   LIFECYCLE_TEMPLATES,
@@ -117,6 +118,8 @@ async function finishLog(
 /** 真正投递到 provider（未配置 → dry-run 记录，绝不抛错到业务） */
 async function deliver(
   input: {
+    userId: string;
+    templateKey: string;
     to: string;
     subject: string;
     html: string;
@@ -124,9 +127,20 @@ async function deliver(
     idempotencyKey?: string;
   }
 ): Promise<{ status: EmailSendStatus; messageId?: string; reason?: string }> {
+  const usageBase = {
+    provider: "resend" as const,
+    module: "email",
+    operation: `send:${String(input.templateKey).slice(0, 60)}`,
+    userId: input.userId,
+    requestId: input.idempotencyKey ?? null,
+    httpRequests: 1,
+    externalTasks: 1,
+  };
   if (!isEmailConfigured()) {
+    await recordProviderUsage({ ...usageBase, httpRequests: 0, externalTasks: 0, outcome: "unconfigured" });
     return { status: "skipped_no_provider", reason: "email provider not configured" };
   }
+  const t0 = Date.now();
   const result = await sendRawEmail({
     from: input.from ?? getEmailFrom(),
     to: input.to,
@@ -135,8 +149,10 @@ async function deliver(
     idempotencyKey: input.idempotencyKey,
   });
   if (result.success) {
+    await recordProviderUsage({ ...usageBase, outcome: "success", durationMs: Date.now() - t0 });
     return { status: "sent", messageId: result.messageId };
   }
+  await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
   return { status: "failed", reason: result.error };
 }
 
@@ -156,6 +172,10 @@ export async function sendTemplateEmail(input: TemplateEmailInput): Promise<Temp
   //    在抢占幂等名额**之前**返回，避免污染 email_log 的同 (user, automation) 唯一键 ——
   //    总闸放开后，同一封营销邮件仍应能正常发出。
   if (template.category === "marketing" && isMarketingSendHeld()) {
+    await recordProviderUsage({
+      provider: "resend", module: "email", operation: `template:${input.templateKey}`.slice(0, 60),
+      userId: input.userId, outcome: "skipped_marketing_hold", httpRequests: 0,
+    });
     return {
       status: "skipped_marketing_hold",
       claimed: false,
@@ -171,6 +191,10 @@ export async function sendTemplateEmail(input: TemplateEmailInput): Promise<Temp
     return { status: "failed", claimed: false, reason: (err as Error).message };
   }
   if (logId === null) {
+    await recordProviderUsage({
+      provider: "resend", module: "email", operation: `template:${input.templateKey}`.slice(0, 60),
+      userId: input.userId, outcome: "skipped_duplicate", httpRequests: 0,
+    });
     return { status: "skipped_already_sent", claimed: false, reason: "already_sent" };
   }
 
@@ -206,7 +230,7 @@ export async function sendTemplateEmail(input: TemplateEmailInput): Promise<Temp
     }
 
     // 4. 发送
-    const out = await deliver({ to: input.email, subject, html });
+    const out = await deliver({ userId: input.userId, templateKey: input.templateKey, to: input.email, subject, html });
     await finishLog(logId, out.status, {
       providerMessageId: out.messageId ?? null,
       failureReason: out.reason ?? null,
@@ -244,6 +268,10 @@ export async function sendTransactionalEmail(
     return { status: "failed", claimed: false, reason: (err as Error).message };
   }
   if (logId === null) {
+    await recordProviderUsage({
+      provider: "resend", module: "email", operation: `transactional:${input.templateKey}`.slice(0, 60),
+      userId: input.userId, outcome: "skipped_duplicate", httpRequests: 0,
+    });
     // 显式 automationKey 撞键时才发生；不视为失败，但不再重复发送
     return { status: "skipped_already_sent", claimed: false, reason: "already_sent" };
   }
@@ -251,6 +279,8 @@ export async function sendTransactionalEmail(
   try {
     // 注意：此处刻意不读取 email_preferences —— 事务邮件独立于营销退订
     const out = await deliver({
+      userId: input.userId,
+      templateKey: input.templateKey,
       to: input.email,
       subject: input.subject,
       html: input.html,

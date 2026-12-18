@@ -105,7 +105,6 @@ export default function FeatureComparison({ plans, planNames }: FeatureCompariso
         <h2 id="compare-plans-title" className="font-display text-[1.75rem] font-semibold leading-8 text-ink">
           {t("compareTitle")}
         </h2>
-        <p className="mt-1 font-sans text-sm text-ink-60">{t("compareSubtitle")}</p>
 
         {/* 桌面端：折叠式对比表 */}
         <div className="mt-8 hidden lg:block">

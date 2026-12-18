@@ -3,6 +3,7 @@
 // （Allowed / Disallowed / Not specified）、llms.txt 结构校验、sitemap 抓取与状态抽检。
 
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { _setFetchImplForTests } from "@/lib/crawl/net-guard";
 import {
   parseRobotsGroups,
   fetchRobotsReport,
@@ -22,20 +23,21 @@ function textResponse(text: string, status = 200): Response {
 
 /** 按 URL 路由的 fetch stub */
 function stubFetch(routes: Record<string, () => Response | Promise<Response>>) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      for (const [key, handler] of Object.entries(routes)) {
-        if (url.includes(key)) return handler();
-      }
-      return new Response("<html></html>", { status: 200 });
-    })
-  );
+  const stubbed = vi.fn(async (input: string | URL | Request, _init?: unknown) => {
+    const url = String(input);
+    for (const [key, handler] of Object.entries(routes)) {
+      if (url.includes(key)) return handler();
+    }
+    return new Response("<html></html>", { status: 200 });
+  });
+  vi.stubGlobal("fetch", stubbed);
+  // guardedFetch 使用的 undici.fetch 无法被全局 stub 覆盖，接缝指向同一个 stub
+  _setFetchImplForTests((url, init) => stubbed(url, init) as unknown as Promise<Response>);
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  _setFetchImplForTests(null);
 });
 
 describe("parseRobotsGroups", () => {

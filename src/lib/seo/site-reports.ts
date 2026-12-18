@@ -1,8 +1,10 @@
 // ===== 站点级报告：robots.txt / sitemap / llms.txt（Audit Engine V2） =====
 // 每个资源在一次审计中只请求一次（robots 一次、sitemap 一次、llms.txt 一次），
 // 供全部站点级规则复用，避免 N× 请求。
+import { currentProviderContext, recordProviderUsage } from "@/lib/observability/provider-usage";
 
 import { fetchUrlStatus } from "@/lib/crawl";
+import { guardedFetch } from "@/lib/crawl/net-guard";
 import {
   buildFallbackCandidates,
   classifySitemap,
@@ -93,6 +95,22 @@ export function parseRobotsGroups(
 // 历史事故：曾只探 /sitemap.xml 并把它当成「站点没有 sitemap」的唯一依据。
 
 /** 读取并解析 robots.txt（一次请求） */
+
+async function recordSiteReportFetch(operation: string, outcome: "success" | "failure", t0: number): Promise<void> {
+  const ctx = currentProviderContext();
+  await recordProviderUsage({
+    provider: "self-crawl",
+    module: ctx?.module ?? "site-reports",
+    operation,
+    userId: ctx?.userId ?? null,
+    requestId: ctx?.requestId ?? null,
+    outcome,
+    httpRequests: 1,
+    externalTasks: 1,
+    durationMs: Date.now() - t0,
+  });
+}
+
 export async function fetchRobotsReport(origin: string): Promise<RobotsReport> {
   const robotsUrl = `${origin}/robots.txt`;
   let httpStatus: number | null = null;
@@ -100,11 +118,19 @@ export async function fetchRobotsReport(origin: string): Promise<RobotsReport> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ROBOTS_TIMEOUT_MS);
+    const rT0 = Date.now();
     try {
-      const res = await fetch(robotsUrl, {
-        signal: controller.signal,
-        cache: "no-store",
-      });
+      let res: Response;
+      try {
+        res = await guardedFetch(robotsUrl, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+      } catch (rErr) {
+        await recordSiteReportFetch("robots", "failure", rT0);
+        throw rErr;
+      }
+      await recordSiteReportFetch("robots", res.status >= 500 ? "failure" : "success", rT0);
       httpStatus = res.status;
       if (res.ok) text = await res.text();
     } finally {
@@ -215,13 +241,21 @@ async function fetchText(url: string, timeoutMs: number): Promise<{ status: numb
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const t0 = Date.now();
     try {
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; SeeO-SEO-Bot/1.0; +https://www.seeo.asia/bot)" },
-        cache: "no-store",
-        redirect: "follow",
-      });
+      let res: Response;
+      try {
+        res = await guardedFetch(url, {
+          signal: controller.signal,
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; SeeO-SEO-Bot/1.0; +https://www.seeo.asia/bot)" },
+          cache: "no-store",
+          redirect: "follow",
+        });
+      } catch (e) {
+        await recordSiteReportFetch("sitemap", "failure", t0);
+        throw e;
+      }
+      await recordSiteReportFetch("sitemap", res.status >= 500 ? "failure" : "success", t0);
       if (!res.ok) return { status: res.status, text: "" };
       return { status: res.status, text: await res.text() };
     } finally {
@@ -440,13 +474,21 @@ export async function fetchLlmsTxtReport(origin: string): Promise<LlmsTxtReport>
     const timer = setTimeout(() => controller.abort(), LLMS_TIMEOUT_MS);
     let status: number;
     let text: string;
+    const lT0 = Date.now();
     try {
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; SeeO-SEO-Bot/1.0; +https://www.seeo.asia/bot)" },
-        cache: "no-store",
-        redirect: "follow",
-      });
+      let res: Response;
+      try {
+        res = await guardedFetch(url, {
+          signal: controller.signal,
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; SeeO-SEO-Bot/1.0; +https://www.seeo.asia/bot)" },
+          cache: "no-store",
+          redirect: "follow",
+        });
+      } catch (e) {
+        await recordSiteReportFetch("llms_txt", "failure", lT0);
+        throw e;
+      }
+      await recordSiteReportFetch("llms_txt", res.status >= 500 ? "failure" : "success", lT0);
       status = res.status;
       text = res.ok ? await res.text() : "";
     } finally {

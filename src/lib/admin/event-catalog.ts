@@ -34,6 +34,14 @@ export const TIMELINE_EVENT_LABELS: Record<
   activation_completed: { label: "首次使用产品", kind: "analytics" },
   returning_user: { label: "回访", kind: "analytics" },
   logout: { label: "退出登录", kind: "analytics" },
+  // ---- 核心产品闭环 / 配额使用 ----
+  finding_created: { label: "产生 SEO 问题（Finding）", kind: "analytics" },
+  action_created: { label: "创建修复行动", kind: "analytics" },
+  action_completed: { label: "标记行动完成（待验证）", kind: "analytics" },
+  verification_succeeded: { label: "再审计验证通过", kind: "analytics" },
+  reaudit_started: { label: "发起再次审计（复验）", kind: "analytics" },
+  reaudit_completed: { label: "再次审计完成", kind: "analytics" },
+  quota_used: { label: "消耗配额", kind: "analytics" },
   // ---- 订单（Supabase orders，权威）----
   order_created: { label: "创建订单", kind: "order" },
   order_failed: { label: "订单失败", kind: "order" },

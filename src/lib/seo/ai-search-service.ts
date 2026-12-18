@@ -38,6 +38,7 @@ import {
   type AiTopPageItem,
 } from "./dataforseo";
 import { consumeQuota, readCache, writeCache } from "./cache";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { isPlatformCredentialError, refundOnPlatformCredentialError } from "./credential-guard";
 import { createAiSearchRun, listAiSearchRuns } from "@/lib/db/ai-search";
 import { extractRegistrableDomain } from "./serpapi";
@@ -255,6 +256,12 @@ function competitorGroups(target: AiSearchTarget, competitors: string[]): AiSear
 }
 
 export async function aiBrandLookup(params: AiBrandLookupParams): Promise<AiBrandLookupResult> {
+  return withProviderContext({ userId: params.userId, module: "ai-search", operation: "brand_lookup" }, () =>
+    aiBrandLookupInner(params)
+  );
+}
+
+async function aiBrandLookupInner(params: AiBrandLookupParams): Promise<AiBrandLookupResult> {
   const target = detectAiTarget(params.target);
   if (!target.value) {
     throw new AiSearchInputError("target 不能为空");
@@ -276,6 +283,9 @@ export async function aiBrandLookup(params: AiBrandLookupParams): Promise<AiBran
   };
   const cached = await readCache<AiBrandLookupResult>(BRAND_LOOKUP_CACHE_NAMESPACE, cacheParams);
   if (cached) {
+    await recordProviderUsage({
+      provider: "dataforseo", module: "ai-search", operation: "brand_lookup", userId: params.userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
     return { ...cached, target, fromCache: true, runId: cached.runId };
   }
 
@@ -528,6 +538,12 @@ export interface AiPromptExploreResult {
 }
 
 export async function aiPromptExplore(params: AiPromptExploreParams): Promise<AiPromptExploreResult> {
+  return withProviderContext({ userId: params.userId, module: "ai-search", operation: "prompt_explore" }, () =>
+    aiPromptExploreInner(params)
+  );
+}
+
+async function aiPromptExploreInner(params: AiPromptExploreParams): Promise<AiPromptExploreResult> {
   const prompt = params.prompt.trim().replace(/\s+/g, " ");
   if (!prompt) throw new AiSearchInputError("prompt 不能为空");
   if (prompt.length > MAX_PROMPT_LENGTH) {
@@ -552,6 +568,9 @@ export async function aiPromptExplore(params: AiPromptExploreParams): Promise<Ai
     };
     const cached = await readCache<AiPromptModelResult>(PROMPT_CACHE_NAMESPACE, cacheParams);
     if (cached) {
+      await recordProviderUsage({
+        provider: "dataforseo", module: "ai-search", operation: "prompt_explore", userId: params.userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+      });
       results.push({ ...cached, fromCache: true });
       continue;
     }

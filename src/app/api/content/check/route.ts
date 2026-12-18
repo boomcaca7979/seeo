@@ -2,6 +2,7 @@
 // 真实抓取页面 + 解析 + 内容分析，不消耗 SerpApi 额度
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { fetchPage, parsePage, detectIssues, keywordAnalysis, normalizeUrl, validateUrlSafety, assertSupportedUserScheme, CrawlError } from "@/lib/crawl";
 import {
   addContentCheck,
@@ -14,6 +15,7 @@ import { analyzeContent, type ContentAnalysisResult } from "@/lib/seo/content-an
 import { compareContentChecks, type ContentHistoryComparison } from "@/lib/seo/content-history";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { requireQuota, QuotaExceededError, billingErrorToResponse } from "@/lib/guards";
+import { withProviderContext } from "@/lib/observability/provider-usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,7 +132,15 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -169,7 +179,9 @@ export async function POST(req: Request) {
   // P3：内容检查配额校验（content_check_monthly_limit）
   // free: 10/月, lite: 50/月, pro: 300/月（详见 billing.ts DEFAULT_PLAN_LIMITS）
   try {
-    await requireQuota(userId, "content_check");
+    await withProviderContext({ userId, module: "content-check", operation: "content_check" }, () =>
+      requireQuota(userId, "content_check")
+    );
   } catch (e) {
     if (e instanceof QuotaExceededError) {
       const { status, body } = billingErrorToResponse(e);
@@ -179,7 +191,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await fetchPage(url);
+    const result = await withProviderContext({ userId, module: "content-check", operation: "content_check" }, () =>
+      fetchPage(url)
+    );
     const pageData = parsePage(result.html, result.url);
     const checks = detectIssues(pageData);
     const kwAnalysis = keywordAnalysis(pageData, keyword || targetKeywords[0]);
@@ -273,7 +287,15 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const { searchParams } = new URL(req.url);
   const urlFilter = searchParams.get("url")?.trim() || undefined;
   const limitRaw = Number(searchParams.get("limit") ?? "10");

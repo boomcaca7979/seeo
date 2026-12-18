@@ -20,14 +20,25 @@ const DOMAIN_SELECT_SRC = readFileSync(
 
 describe("F2：刷新后恢复上次审计域名（初始化优先级）", () => {
   it("优先级固定：URL query > 顶部当前项目 > last-audit-domain（无可用项目时）> 空", () => {
-    // 2026-10：初始化改为「读全局项目」，last-audit-domain 降级为无项目时兜底；
-    // URL 显式域名仍然最高优先（深链不被全局项目覆盖）。
-    const urlIdx = PAGE_SRC.indexOf('if ((searchParams.get("domain") ?? "").trim()) return;');
+    // 2026-12：URL ?domain= 必须规范化后回填到输入框（此前只 return 不回填，
+    // 游客从首页 Hero 进入后点 Quick Audit 得到 400 DOMAIN_REQUIRED）。
+    const urlIdx = PAGE_SRC.indexOf('const rawUrlDomain = (searchParams.get("domain") ?? "").trim();');
+    const normIdx = PAGE_SRC.indexOf("const normalizedUrlDomain = normalizeDomain(rawUrlDomain);");
     const targetIdx = PAGE_SRC.indexOf("const target = activeDomain || lastAuditDomain;");
     expect(urlIdx).toBeGreaterThan(-1);
-    expect(targetIdx).toBeGreaterThan(urlIdx);
-    // 顺序契约：URL 判断在全局项目之前；全局项目在 lastAuditDomain 之前
-    expect(PAGE_SRC).toContain("// URL 明确指定域名：这是显式范围，不被全局项目无条件覆盖");
+    expect(normIdx).toBeGreaterThan(urlIdx);
+    expect(targetIdx).toBeGreaterThan(normIdx);
+    // URL 回填后直接返回：不被全局项目/上次审计域名覆盖
+    expect(PAGE_SRC).toContain("setDomain(normalizedUrlDomain);");
+    expect(PAGE_SRC).toContain("appliedUrlDomainRef");
+    expect(PAGE_SRC).toContain('import { normalizeDomain } from "@/lib/seo/domain";');
+  });
+
+  it("非法 URL domain 不写入输入框，回落正常初始化；URL 规范化后刷新仍保持", () => {
+    // 非法值走回落分支（不 setDomain(raw)）；合法值经 normalizeDomain 统一小写/去协议路径
+    expect(PAGE_SRC).toContain("// 非法 URL 域名：忽略该参数并回落到正常初始化");
+    expect(PAGE_SRC).not.toContain("setDomain(rawUrlDomain");
+    expect(PAGE_SRC).toMatch(/const normalizedUrlDomain = normalizeDomain\(rawUrlDomain\);/);
   });
 
   it("初始化读取 localStorage['seeo:last-audit-domain']（与审计写入同一 key）", () => {

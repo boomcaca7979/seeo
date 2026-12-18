@@ -116,9 +116,12 @@ describe("5. 数据状态文案：只统计有数据时的口径", () => {
     expect(footerRegion).toContain('t("checkedAtHint"');
   });
 
-  it("空态区分「无缓存」与其它准备状态", () => {
-    expect(src).toContain('ranks?.needsRefresh ? (');
-    expect(src).toContain('t("noCacheHint")');
+  it("空态只保留必要的操作入口，不渲染解释性提示也不留空框", () => {
+    expect(src).toContain('t("emptyAddFirst")');
+    expect(src).toContain('t("emptyNoKeywords")');
+    expect(src).not.toContain('t("noCacheHint")');
+    expect(src).not.toContain('t("emptyRefreshHint")');
+    expect(src).toContain("(ranksLoading || (ranks && ranks.results.length > 0) || competitors.length === 0 || keywords.length === 0)");
   });
 
   it("新增 key 双语齐备（缺失会渲染成空文案）", () => {

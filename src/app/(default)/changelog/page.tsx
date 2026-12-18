@@ -36,8 +36,7 @@ export default async function ChangelogPage() {
         schema={breadcrumbSchema([{ name: t("title"), url: lpath }], locale)}
       />
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <h1 className="font-mono text-3xl font-semibold text-ink mb-2">{t("title")}</h1>
-        <p className="font-sans text-sm text-ink-60 mb-6">{t("subtitle")}</p>
+        <h1 className="mb-8 font-mono text-3xl font-semibold text-ink">{t("title")}</h1>
 
         <div className="card-a p-4 mb-10">
           <p className="font-sans text-sm leading-relaxed text-ink-60">{t("localNote")}</p>

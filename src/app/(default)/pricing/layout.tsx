@@ -5,7 +5,7 @@ import { breadcrumbSchema } from "@/lib/seo/schema";
 export const metadata: Metadata = {
   title: "Pricing · SeeO",
   description:
-    "SeeO pricing: Free, Lite, and Pro plans. Start free, upgrade anytime — rank tracking, technical SEO audits, keyword research, and content optimization.",
+    "SeeO pricing: the Free plan is available today. Lite and Pro plan limits are shown for reference; paid checkout is not open yet.",
   alternates: { canonical: "/pricing" },
 };
 

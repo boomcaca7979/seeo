@@ -171,7 +171,7 @@ export default async function AdminCustomerDetailPage({
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
-        <Section title="订阅与账号状态" description="profiles（权威）" className="lg:col-span-2">
+        <Section title="订阅与账号状态" className="lg:col-span-2">
           <dl className="grid gap-2 text-xs md:grid-cols-2">
             <div className="flex justify-between gap-3">
               <dt className="text-ink-40">存储 plan</dt>
@@ -205,7 +205,6 @@ export default async function AdminCustomerDetailPage({
 
         <Section
           title="Creem 支付标识"
-          description="排查支付问题用的外部 ID"
         >
           {creem.customers.length === 0 &&
           creem.subscriptions.length === 0 &&
@@ -246,7 +245,6 @@ export default async function AdminCustomerDetailPage({
 
       <Section
         title="订单"
-        description="SeeO 权威订单表（订阅收入与权益的唯一来源）"
         meta={snapshot.ordersAvailable ? `${orders.length} 笔` : "orders 不可读"}
       >
         {snapshot.ordersAvailable ? (
@@ -258,7 +256,6 @@ export default async function AdminCustomerDetailPage({
 
       <Section
         title="活动时间线"
-        description="visit → signup → audit → pricing → checkout → subscription（含注册前的匿名行为与 Creem 记录）"
         meta={timeline.truncated ? "已截断至最近 500 条" : `${timeline.entries.length} 条`}
       >
         {timeline.entries.length === 0 ? (

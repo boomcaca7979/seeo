@@ -304,7 +304,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
                             }`}
                             aria-hidden="true"
                           />
-                          <span className="whitespace-nowrap">{t(child.labelKey)}</span>
+                          <span className="min-w-0 flex-1 whitespace-normal break-words leading-5">{t(child.labelKey)}</span>
                         </Link>
                       );
                     })}

@@ -130,7 +130,6 @@ export default function UpgradeModal({ state, onClose }: UpgradeModalProps) {
                   </span>
                 </div>
               )}
-              <p className="font-sans text-xs leading-relaxed text-ink-40">{t("keywordUsageShared")}</p>
             </div>
           ) : (
             typeof used === "number" &&
@@ -154,9 +153,6 @@ export default function UpgradeModal({ state, onClose }: UpgradeModalProps) {
               </div>
               <span className="badge-warn px-3 py-1 text-xs">{t("recommendedBadge")}</span>
             </div>
-            <p className="mt-2 font-sans text-xs text-ink-60">
-              {t("recommendDesc")}
-            </p>
           </div>
         )}
 

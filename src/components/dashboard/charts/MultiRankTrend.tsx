@@ -118,7 +118,7 @@ export default function MultiRankTrend({ series, max = 5 }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
   if (!top.length || top.every((s) => s.points.length === 0)) {
-    return <ChartEmpty message={t("multiRankEmpty")} hint={t("multiRankEmptyHint")} />;
+    return <ChartEmpty message={t("multiRankEmpty")} />;
   }
 
   const colored = top.map((s, i) => ({ ...s, color: seriesColor(i) }));
@@ -155,7 +155,7 @@ export default function MultiRankTrend({ series, max = 5 }: Props) {
       .map((s) => ({ keyword: s.keyword, color: s.color, end: endpoints(s.points) }))
       .filter((r) => r.end !== null);
     if (rows.length === 0) {
-      return <ChartEmpty message={t("multiRankEmpty")} hint={t("multiRankEmptyHint")} />;
+      return <ChartEmpty message={t("multiRankEmpty")} />;
     }
     return (
       <div className="flex flex-col gap-2">

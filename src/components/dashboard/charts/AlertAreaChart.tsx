@@ -45,7 +45,7 @@ export default function AlertAreaChart({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length || data.every((d) => d.count === 0)) {
-    return <ChartEmpty message={t("alertEmpty")} hint={t("alertEmptyHint")} />;
+    return <ChartEmpty message={t("alertEmpty")} />;
   }
 
   const chartData = data.map((d) => ({

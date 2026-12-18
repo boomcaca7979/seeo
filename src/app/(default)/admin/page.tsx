@@ -302,7 +302,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="网站访客"
           value={availability.analytics ? formatInt(metrics.visitors) : "暂无数据"}
-          hint="去重访客（同一人只算一次）"
           source={availability.analytics ? "站内行为统计" : "尚未有站内事件"}
           tone={availability.analytics ? "default" : "muted"}
           delta={delta(metrics.visitors, availability.analytics, "visitors")}
@@ -310,7 +309,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="Google 搜索点击"
           value={availability.gscConnected ? formatInt(metrics.searchClicks) : "尚未连接"}
-          hint="从 Google 搜索结果点进网站"
           source={availability.gscConnected ? "Google 搜索数据" : "尚未连接 Google 搜索数据"}
           tone={availability.gscConnected ? "default" : "muted"}
           delta={delta(metrics.searchClicks, availability.gscConnected, "searchClicks")}
@@ -318,7 +316,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="新注册用户"
           value={availability.profiles ? formatInt(metrics.signups) : "尚未接通"}
-          hint="窗口内新注册的账号"
           source={availability.profiles ? "Supabase 注册表" : "Supabase service_role 未配置"}
           tone={availability.profiles ? "default" : "muted"}
           delta={delta(metrics.signups, availability.profiles, "signups")}
@@ -326,7 +323,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="实际使用产品的用户"
           value={availability.analytics ? formatInt(metrics.activatedUsers) : "暂无数据"}
-          hint="完成过一次完整 SEO 审计"
           source={availability.analytics ? "站内行为统计" : "尚未有站内事件"}
           tone={availability.analytics ? "default" : "muted"}
           delta={delta(metrics.activatedUsers, availability.analytics, "activated")}
@@ -334,7 +330,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="开始付款人数"
           value={availability.orders ? formatInt(metrics.checkoutStarted) : "尚未接通"}
-          hint="发起了付款流程的订单"
           source={availability.orders ? "Supabase 订单表" : "Supabase service_role 未配置"}
           tone={availability.orders ? "default" : "muted"}
           delta={delta(metrics.checkoutStarted, availability.orders, "checkouts")}
@@ -342,7 +337,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="付费客户"
           value={availability.orders ? formatInt(metrics.paidCustomers) : "尚未接通"}
-          hint="窗口内成功支付（按用户去重）"
           source={availability.orders ? "Supabase 订单表" : "Supabase service_role 未配置"}
           tone={
             availability.orders ? (metrics.paidCustomers > 0 ? "good" : "default") : "muted"
@@ -352,7 +346,6 @@ export default async function AdminOverviewPage({
         <MetricCard
           label="每月订阅收入"
           value={availability.mrr ? formatUsd(metrics.mrrCents) : "尚未接通"}
-          hint="活跃订阅 × 套餐月费（当前时点值，不做环比）"
           source={availability.mrr ? "Supabase 注册表（一次性买断不计入）" : "Supabase service_role 未配置"}
           tone={availability.mrr ? "default" : "muted"}
         />
@@ -382,7 +375,6 @@ export default async function AdminOverviewPage({
       {/* 经营漏斗（5 列） */}
       <Section
         title="经营漏斗"
-        description="搜索曝光 → 搜索点击 → 进入网站 → 注册账号 → 使用工具 → 开始付款 → 支付成功"
         meta={
           availability.gscConnected
             ? "Google 搜索数据已接入"
@@ -404,7 +396,6 @@ export default async function AdminOverviewPage({
       {/* 最近成功付款（老板最关心：谁付了钱、通知发出去没有） */}
       <Section
         title="最近成功付款"
-        description="金额按订单自身币种展示（不混算）；通知状态 = 付款成功邮件的投递结果"
         meta={
           recentPayments.ordersAvailable ? undefined : "orders 不可读，无法展示付款记录"
         }
@@ -434,7 +425,6 @@ export default async function AdminOverviewPage({
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <Section
           title="访客趋势"
-          description="按日去重访客（UTC；与总览同口径：登录前后算同一人）"
         >
           {availability.analytics ? (
             <TrendBars
@@ -446,7 +436,7 @@ export default async function AdminOverviewPage({
             <Unavailable reason="尚无任何站内事件" />
           )}
         </Section>
-        <Section title="注册趋势" description="按日新增注册（权威表）">
+        <Section title="注册趋势">
           {availability.profiles ? (
             <TrendBars
               values={series.map((p) => p.signups)}
@@ -457,7 +447,7 @@ export default async function AdminOverviewPage({
             <Unavailable reason="Supabase service_role 未配置" />
           )}
         </Section>
-        <Section title="付款趋势" description="按日付款流程发起与支付成功">
+        <Section title="付款趋势">
           {availability.orders ? (
             <div className="space-y-2">
               <TrendBars
@@ -479,7 +469,7 @@ export default async function AdminOverviewPage({
             <Unavailable reason="Supabase service_role 未配置" />
           )}
         </Section>
-        <Section title="广告收入趋势" description="按日广告收入（本地日表）">
+        <Section title="广告收入趋势">
           {adHasData ? (
             <TrendBars
               values={series.map((p) => p.adRevenueCents)}
@@ -490,7 +480,7 @@ export default async function AdminOverviewPage({
             <Unavailable reason="尚未导入广告收入（可用 CSV / 手工导入）" />
           )}
         </Section>
-        <Section title="状态快照" description="最近同步 / 导入时间">
+        <Section title="状态快照">
           <dl className="space-y-1 text-xs">
             <div className="flex justify-between gap-3">
               <dt className="text-ink-40">访客数据来源</dt>
@@ -525,7 +515,7 @@ export default async function AdminOverviewPage({
             </Link>
           </div>
         </Section>
-        <Section title="快速入口" description="按问题找页面">
+        <Section title="快速入口">
           <div className="space-y-1.5 text-sm">
             <Link href="/admin/customers" className="block text-accent hover:underline">
               客户管理 — 谁注册了、从哪来、付了多少钱

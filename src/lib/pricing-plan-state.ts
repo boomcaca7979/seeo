@@ -28,6 +28,8 @@ export interface PlanCardLabels {
   renew: string;
   /** 不可降级 CTA 文案（按 locale 由调用方传入） */
   noDowngrade: string;
+  /** 收费总闸关闭时的 CTA 文案（可选；缺省用内置文案） */
+  checkoutUnavailable?: string;
 }
 
 export interface PlanCardState {
@@ -53,7 +55,28 @@ export function getPlanCardState(
   currentPlan: PlanTier | null | undefined,
   cardPlan: PlanCardPlan,
   base: PlanCardBase,
-  labels: PlanCardLabels = DEFAULT_LABELS
+  labels: PlanCardLabels = DEFAULT_LABELS,
+  options: { checkoutEnabled?: boolean } = {}
+): PlanCardState {
+  const state = resolvePlanCardState(currentPlan, cardPlan, base, labels);
+  // 收费总闸（默认关闭，fail-closed）：关闭时任何 checkout 动作都降级为不可点击的占位按钮，
+  // 不传 options 的调用方同样得到关闭态；仅显式 checkoutEnabled:true 才放行。
+  if (options.checkoutEnabled === true) return state;
+  if (state.kind !== "checkout") return state;
+  return {
+    ...state,
+    kind: "none",
+    disabled: true,
+    checkoutPlan: undefined,
+    ctaLabel: labels.checkoutUnavailable ?? "暂未开放购买",
+  };
+}
+
+function resolvePlanCardState(
+  currentPlan: PlanTier | null | undefined,
+  cardPlan: PlanCardPlan,
+  base: PlanCardBase,
+  labels: PlanCardLabels
 ): PlanCardState {
   // 定制服务卡：与会员等级无关，任何用户（含 Pro）都可购买
   if (cardPlan === "custom") {

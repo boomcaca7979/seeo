@@ -41,7 +41,7 @@ export default function HealthScoreBars({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length) {
-    return <ChartEmpty message={t("healthEmpty")} hint={t("healthEmptyHint")} />;
+    return <ChartEmpty message={t("healthEmpty")} />;
   }
 
   const chartData = [...data]
@@ -53,7 +53,7 @@ export default function HealthScoreBars({ data }: Props) {
     }));
 
   if (!chartData.length) {
-    return <ChartEmpty message={t("auditResultEmpty")} hint={t("auditResultEmptyHint")} />;
+    return <ChartEmpty message={t("auditResultEmpty")} />;
   }
 
   return (

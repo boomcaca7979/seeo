@@ -3,6 +3,7 @@
 // 纯本地持久化：不消耗任何 SerpApi 额度；保存/读取不触发任何供应商请求。
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { listKeywordResearches, saveKeywordResearch } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 import type { SeoApiError } from "@/lib/seo/types";
@@ -57,7 +58,15 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const list = await listKeywordResearches(userId);
   return NextResponse.json({ data: list });
 }
@@ -67,7 +76,15 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   let body: { seed?: string; location?: string; device?: string; payload?: unknown };
   try {
     body = await req.json();

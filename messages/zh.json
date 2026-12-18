@@ -294,7 +294,7 @@
       "serpapiDaily": "SerpApi {count} 次/天",
       "pdf": "PDF 报告导出（Pro 专属）",
       "excel": "CSV 报告导出（Pro 专属）",
-      "email": "邮件周报"
+      "email": "手动发送报告邮件（需先配置邮件投递服务）"
     },
     "unlimited": "无限"
   },
@@ -330,11 +330,11 @@
       },
       {
         "q": "如何升级套餐？",
-        "a": "点击对应套餐的升级按钮，在支付页完成付款，支付确认后权益即开通。Lite/专业版为按月自动续费订阅，可随时取消。"
+        "a": "付费购买当前尚未开放（暂未开放结账）。开放后，点击对应套餐的升级按钮并在支付页完成付款，支付确认后权益开通；Lite/专业版将按月订阅，可随时取消。"
       },
       {
         "q": "支持哪些支付方式？",
-        "a": "通过 Creem 安全支付，支持主流银行卡/信用卡。"
+        "a": "付费购买开放后，将由 Creem 安全处理支付，支持主流银行卡/信用卡。"
       },
       {
         "q": "会员到期后会怎样？",
@@ -394,7 +394,7 @@
       "contentChecks": "内容检查次数/月",
       "pdf": "PDF 报告导出",
       "excel": "CSV 报告导出（Excel 兼容）",
-      "email": "邮件周报"
+      "email": "手动发送报告邮件（单次，非定时周报；需先配置邮件投递服务）"
     },
     "ctaTitle": "准备好提升你的搜索可见度了吗？",
     "ctaSubtitle": "今天就开始使用免费版，无需信用卡——准备好时随时升级。",
@@ -403,7 +403,9 @@
     "ctaRiskReversal": "永久免费，升级或取消随时操作——不锁定。",
     "orRenew": "或续费 30 天",
     "expandDetails": "展开详情",
-    "collapseDetails": "收起详情"
+    "collapseDetails": "收起详情",
+    "checkoutUnavailable": "暂未开放购买",
+    "checkoutClosedNotice": "付费购买暂未开放。免费版功能当前可正常使用；Lite 与 Pro 的额度与价格仅作展示参考，暂不可购买。"
   },
   "paymentResult": {
     "metaTitle": "支付结果 · SeeO",
@@ -1054,12 +1056,13 @@
     "cta": {
       "title": "开始做外链分析",
       "subtitle": "外链分析包含在专业版中 — 先从一次单域名查询开始"
-    }
+    },
+    "unavailableNotice": "外链分析当前暂未开放：本部署中其数据源（DataForSEO）尚未配置。本页仅说明该能力的预期用途，不会返回真实外链数据。"
   },
   "docsPage": {
     "meta": {
       "title": "SeeO 产品文档：核心功能使用说明、数据来源与上手操作指南",
-      "description": "SeeO 产品文档：了解 SeeO 是什么、关键词研究、排名追踪、技术审计、竞品分析、内容优化与 AI 搜索可见度等核心功能如何使用，数据来源与覆盖范围，各套餐的额度限制与差异说明，以及常见问题的解答，帮助你与团队快速上手，并充分发挥平台的各项价值。"
+      "description": "SeeO 产品文档：了解 SeeO 是什么、关键词研究、排名追踪、技术审计、竞品分析、内容优化等核心功能如何使用，数据来源与覆盖范围，各套餐的额度限制与差异说明，以及常见问题的解答，帮助你与团队快速上手并充分发挥平台的各项价值与能力边界等。"
     },
     "eyebrow": "DOCS",
     "title": "产品文档",
@@ -1468,6 +1471,141 @@
     "emailLabel": "客服支持"
   },
   "dashboard": {
+    "findingActions": {
+      "title": "问题与优化行动",
+      "counts": "{total} 个问题 · {unresolved} 个未解决 · {resolved} 个已解决",
+      "refresh": "刷新",
+      "loading": "加载中…",
+      "loadFailed": "无法加载问题列表",
+      "empty": "还没有可追踪的问题。运行一次审计来发现真实问题。",
+      "goAudit": "运行审计",
+      "actionListTitle": "优化行动",
+      "emptyActions": "还没有行动。在下方选择问题创建行动。",
+      "findingListTitle": "问题列表",
+      "filterStatus": "状态",
+      "filterAll": "全部",
+      "filterUnresolved": "未解决",
+      "noMatch": "该筛选条件下没有问题。",
+      "sort": "排序",
+      "sortSeverity": "严重度",
+      "sortLastSeen": "最后发现",
+      "selectAll": "选择未解决的问题",
+      "selected": "已选 {n} 项",
+      "createFromFindings": "创建行动（{n}）",
+      "createCustom": "新建自定义行动",
+      "dismiss": "忽略",
+      "reopen": "重新打开",
+      "dismissReason": "原因（可选）",
+      "rule": "规则",
+      "page": "页面",
+      "severity": "严重度",
+      "statusLabel": "状态",
+      "firstSeen": "首次发现",
+      "lastSeen": "最后发现",
+      "resolvedAt": "已解决",
+      "regressedAt": "重新出现",
+      "regressionCount": "已重现 {n} 次",
+      "linkedFindings": "关联问题",
+      "noLinkedFindings": "自定义行动（未关联问题）",
+      "description": "行动说明",
+      "owner": "负责人",
+      "dueDate": "截止日期",
+      "priority": "优先级",
+      "priorityLow": "低",
+      "priorityMedium": "中",
+      "priorityHigh": "高",
+      "note": "备注",
+      "executionNote": "执行说明",
+      "saveNote": "保存",
+      "saving": "保存中…",
+      "saved": "已保存",
+      "operations": "操作记录",
+      "lastVerification": "最近验证结果",
+      "verificationNone": "尚未验证——点击「完成工作并请求验证」后重新运行审计即可验证。",
+      "verificationSummary": "审计 #{auditId}：已解决 {resolved} · 仍存在 {stillPresent} · 无法验证 {unable}",
+      "verificationIncomparable": "两次审计的规则集版本不同，结果无法直接比较。",
+      "verificationOutcome": {
+        "resolved": "已验证解决",
+        "still_present": "仍然存在",
+        "unable_to_verify": "无法验证",
+        "regressed": "重新出现",
+        "new_issue": "新发现"
+      },
+      "nextStep": "下一步",
+      "startWork": "开始处理",
+      "markDone": "完成工作并请求验证",
+      "resumeWork": "继续处理",
+      "dismissAction": "忽略该行动",
+      "reopenAction": "重新打开行动",
+      "verifyNow": "重新运行审计并验证",
+      "verifying": "正在启动复验审计…",
+      "reauditStarted": "复验审计已启动，完成后自动更新验证结果。",
+      "reauditFailed": "无法启动复验审计",
+      "actionTitle": "行动标题",
+      "create": "创建",
+      "creating": "创建中…",
+      "cancel": "取消",
+      "duplicateNotice": "这些问题的行动已存在。",
+      "created": "行动已创建",
+      "createFailed": "创建行动失败",
+      "statusChanged": "状态已更新",
+      "updateFailed": "更新失败",
+      "actionStatus": {
+        "open": "待处理",
+        "in_progress": "进行中",
+        "awaiting_verification": "等待验证",
+        "verified": "已验证解决",
+        "dismissed": "已忽略",
+        "regressed": "重新出现"
+      },
+      "findingStatus": {
+        "new": "新发现",
+        "persisting": "持续存在",
+        "resolved": "已解决",
+        "regressed": "重新出现",
+        "dismissed": "已忽略",
+        "unverified": "未能验证"
+      },
+      "events": {
+        "created": "行动已创建",
+        "in_progress": "开始处理",
+        "awaiting_verification": "已标记完成——等待验证",
+        "verified": "复验审计确认已解决",
+        "dismissed": "已忽略",
+        "open": "已重新打开",
+        "regressed": "问题重新出现",
+        "verification_failed": "验证未通过——问题仍存在",
+        "verification_inconclusive": "验证无法得出结论",
+        "note_updated": "备注已更新",
+        "execution_note_updated": "执行说明已更新",
+        "reopened": "已重新打开"
+      },
+      "statusChangedHint": "手动标记完成不等于 SEO 问题已解决。只有重新审计并取得充分证据后，行动才会变为「已验证解决」。",
+      "verification": {
+        "title": "验证历史",
+        "empty": "还没有验证结果。重新运行审计后会出现。",
+        "resolved": "已解决",
+        "stillPresent": "仍存在",
+        "regressed": "重新出现",
+        "newIssue": "新发现",
+        "unable": "无法验证",
+        "incomparable": "不可直接比较：规则集或引擎版本已变化",
+        "viewActions": "管理行动"
+      },
+      "linkage": {
+        "detected": "审计实际检测",
+        "estimated": "估算建议（非已确认缺陷）",
+        "unverified": "检测到，尚未纳入追踪",
+        "findings": "{n} 个问题",
+        "resolved": "{n} 个已验证解决",
+        "action": "行动",
+        "noAction": "暂无行动",
+        "verified": "已验证解决",
+        "notVerified": "尚未验证"
+      },
+      "recheck": "重新运行审计（检查是否回归）",
+      "createdAtLabel": "创建时间"
+    },
     "metaDescription": "SeeO 工作台：按当前项目完成技术 SEO 审计、关键词每日排名追踪、报表导出与竞品分析。",
     "viz": {
       "tableLabel": "数据表格",
@@ -2330,7 +2468,7 @@
       "thRedirect": "重定向",
       "showingPages": "{from}-{to} / 共 {total}",
       "finalUrl": "最终 URL",
-      "sourceLabel": "来源",
+      "sourceLabel": "数据来源",
       "contentStatus": "内容状态",
       "textHtmlRatio": "文本/HTML",
       "internalLinks": "内链数",
@@ -2549,7 +2687,23 @@
       "hiCurrent": "查看中",
       "viewHistoricalTitle": "正在查看历史审计 #{id} · {time}",
       "viewHistoricalBody": "这是过去某次审计的快照。问题处理与验证记录仍归属域名，按其自身状态显示。",
-      "backToLatest": "返回最新审计"
+      "backToLatest": "返回最新审计",
+      "statusCompletedWithWarnings": "已完成（含警告）",
+      "coverageWarningTitle": "部分页面未完成检查",
+      "coverageWarningBody": "本次审计成功检查 {ok} 个页面，{failed} 个页面抓取失败。未检查页面上的问题保留为“无法验证”，不会被判为已解决。",
+      "coverageWarningPartial": "抓取达到页面上限，未覆盖站点全部页面。",
+      "scopeLabel": "扫描范围",
+      "scopeFull": "完整抓取",
+      "scopeQuick": "仅首页",
+      "sourceLive": "实时抓取",
+      "pagesOkLabel": "检查成功",
+      "pagesFailedLabel": "抓取失败",
+      "createActionForRule": "创建优化行动",
+      "loopTitle": "问题与行动",
+      "loopVerificationEmpty": "还没有验证结果。在行动中发起重新审计即可验证修复。",
+      "loopAuditLabel": "审计 #{id}",
+      "loopFindingsTotal": "共 {total} 个问题",
+      "loopActionCounts": "{open} 个进行中 · {awaiting} 个等待验证 · {verified} 个已验证解决"
     },
     "positionTracking": {
       "metricRanked": "有排名数据",
@@ -3685,7 +3839,7 @@
       "title": "外链分析",
       "subtitle": "数据来自 DataForSEO Backlinks API，覆盖外链总数、引荐域名、权威度、DoFollow 占比与外链明细。",
       "proTitle": "Pro 套餐专属功能",
-      "proDesc": "外链分析需要升级到专业版（Pro）套餐，支持查看外链总数、引荐域名、权威度等数据。",
+      "proDesc": "外链分析需要 Pro 套餐账号，并且需要配置 DataForSEO 数据源；数据源未配置时该功能不可用。",
       "upgradeToPro": "升级到 Pro",
       "analyzeDomain": "分析域名",
       "viewBtn": "查看",
@@ -3847,7 +4001,7 @@
       "aboutTitle": "关于报告导出",
       "aboutPdf": "· PDF 报告基于 html2pdf.js 在浏览器端生成，无需服务器渲染",
       "aboutCsv": "· CSV 报告带 UTF-8 BOM，Excel 直接打开中文不乱码",
-      "aboutEmail": "· 邮件报告可将摘要发送到你的邮箱",
+      "aboutEmail": "· 邮件报告需先配置邮件投递服务，配置后才会把摘要发送到你的邮箱",
       "aboutData": "· 全部基于本地 SQLite 真实数据，不消耗 SerpApi 额度",
       "previewTitle": "{type}报告预览",
       "closeLabel": "关闭",
@@ -3975,7 +4129,7 @@
       "runTimeLabel": "执行时间",
       "everyDay": "每天",
       "weeklyTitle": "每周报告",
-      "weeklyDesc": "自动汇总过去 7 天的排名变化、审计情况和关键词概况",
+      "weeklyDesc": "汇总过去 7 天的排名变化、审计情况和关键词追踪概况，仅生成站内摘要记录；不会发送邮件，也不会自动投递到邮箱。",
       "runDayLabel": "执行日",
       "saveBtn": "保存配置",
       "saving": "保存中…",
@@ -3986,10 +4140,10 @@
       "manualDesc": "立即触发一次任务，不影响定时计划",
       "runDailyBtn": "立即执行每日刷新",
       "runningBtn": "执行中…",
-      "runWeeklyBtn": "立即生成每周报告",
+      "runWeeklyBtn": "立即生成每周摘要",
       "generatingBtn": "生成中…",
       "dailyRunDone": "每日刷新已执行",
-      "weeklyRunDone": "每周报告已生成",
+      "weeklyRunDone": "每周摘要已生成（不会发送邮件）",
       "runFailed": "执行失败",
       "runNetworkError": "网络错误，执行失败",
       "historyTitle": "执行历史",
@@ -4004,7 +4158,20 @@
       "typeWeekly": "每周报告",
       "statusSuccess": "成功",
       "statusFailed": "失败",
-      "statusRunning": "运行中"
+      "statusRunning": "运行中",
+      "tabRecovery": "数据恢复",
+      "deleteTitle": "删除账户",
+      "deleteDesc": "删除后：账户与登录凭据被移除，历史身份映射将被归档（审计保留），你将无法再访问旧身份的业务数据。注意：历史业务数据本体不会被擦除；未到期的付费权益随账户删除失效，不予退款；该操作不可恢复。",
+      "deleteBtn": "删除账户…",
+      "deletePasswordLabel": "当前密码",
+      "deleteTypeLabel": "输入 DELETE 确认",
+      "deleteConfirmBtn": "永久删除账户",
+      "deleteCancel": "取消",
+      "deleting": "正在删除…",
+      "deleteInvalidCredentials": "密码不正确，账户未删除。",
+      "deleteFailed": "删除失败，账户仍然存在。请稍后重试或联系支持。",
+      "deleteNetworkError": "网络错误，删除请求未完成，账户仍然存在。",
+      "deleteSuccess": "账户已删除。正在退出登录…"
     },
     "pdf": {
       "ranking": {
@@ -4039,7 +4206,46 @@
         "severityError": "错误",
         "severityWarning": "警告",
         "severityNotice": "提示",
-        "footer": "本报告由 SeeO 自动生成 · 基于 20+ 项技术 SEO 检查"
+        "footer": "本报告由 SeeO 自动生成 · 基于 20+ 项技术 SEO 检查",
+        "metaScope": "扫描范围：{value}",
+        "metaSource": "数据来源：{value}",
+        "metaPagesOk": "检查成功：{value}",
+        "metaPagesFailed": "抓取失败：{value}",
+        "scopeFull": "完整抓取",
+        "scopeQuick": "仅首页",
+        "sourceLive": "实时抓取",
+        "sourceUnknown": "未知",
+        "statusWarnings": "已完成（含警告）",
+        "warningTitle": "覆盖范围警告",
+        "warningBody": "部分页面或检查未完成，未检查页面上的问题不会被判定为已解决。",
+        "actionsTitle": "优化行动",
+        "actionsEmpty": "该网站尚未创建优化行动。",
+        "thTitle": "标题",
+        "thStatus": "状态",
+        "thVerifiedAt": "验证时间",
+        "verificationTitle": "重新审计验证",
+        "verificationNone": "尚未记录重新审计验证结果。",
+        "verificationMeta": "复验审计 #{audit}，对比 #{prev}",
+        "verificationIncomparable": "不可直接比较：规则集或引擎版本已变化",
+        "outcome": {
+          "resolved": "已解决",
+          "still_present": "仍存在",
+          "regressed": "重新出现",
+          "new_issue": "新发现",
+          "unable_to_verify": "无法验证"
+        },
+        "unableTitle": "无法验证的内容",
+        "unableEmpty": "没有被标记为无法验证的内容。",
+        "historyTitle": "历史审计比较",
+        "historyEmpty": "暂无更早的已完成审计可用于比较。",
+        "historyScore": "分数 {score}",
+        "historyIssues": "{n} 类问题",
+        "resolved": "已解决",
+        "stillPresent": "仍存在",
+        "regressed": "重新出现",
+        "newIssue": "新发现",
+        "unableToVerify": "无法验证",
+        "dataInsufficient": "数据不足，无法生成本节内容。"
       },
       "content": {
         "docLabel": "SeeO · 内容检查报告",
@@ -4300,14 +4506,56 @@
       "thDetail": "详情",
       "thSampleUrl": "示例 URL",
       "thSuggestion": "修复建议",
-      "footer": "本报告由 SeeO 自动生成 · {time} · 域名 {domain}"
+      "footer": "本报告由 SeeO 自动生成 · {time} · 域名 {domain}",
+      "metaScope": "扫描范围：{value}",
+      "metaPagesOk": "检查成功：{value}",
+      "metaPagesFailed": "抓取失败：{value}",
+      "metaDataSource": "数据来源：{value}",
+      "scopeFull": "完整抓取",
+      "scopeQuick": "仅首页",
+      "sourceLive": "实时抓取",
+      "sourceUnknown": "未知",
+      "statusWarnings": "已完成（含警告）",
+      "warningTitle": "覆盖范围警告",
+      "warningBody": "部分页面或检查未完成，未检查页面上的问题不会被判定为已解决。",
+      "actionsTitle": "优化行动",
+      "actionsEmpty": "该网站尚未创建优化行动。",
+      "verificationTitle": "重新审计验证",
+      "verificationEmpty": "尚未记录重新审计验证结果。",
+      "verificationMeta": "复验审计 #{audit}，对比 #{prev}",
+      "verificationIncomparable": "不可直接比较：规则集或引擎版本已变化",
+      "resolved": "已解决",
+      "stillPresent": "仍存在",
+      "regressed": "重新出现",
+      "newIssue": "新发现",
+      "unableToVerify": "无法验证",
+      "unableTitle": "无法验证的内容",
+      "unableEmpty": "没有被标记为无法验证的内容。",
+      "unableReason": {
+        "page_not_checked": "本次审计未检查该页面",
+        "rule_not_executed": "该规则未执行",
+        "audit_incomplete": "审计未完整完成",
+        "no_snapshot": "本次审计没有快照",
+        "rule_set_changed": "规则集自上次审计后已变化",
+        "engine_changed": "引擎版本已变化"
+      },
+      "historyTitle": "历史审计比较",
+      "historyEmpty": "暂无更早的已完成审计可用于比较。",
+      "historyRow": "审计 #{id}",
+      "historyScore": "分数 {score}",
+      "historyIssues": "{n} 类问题",
+      "prevComparable": "对比上一次审计 #{id}",
+      "dataInsufficient": "数据不足，无法生成本节内容。",
+      "thTime": "时间",
+      "thAction": "行动",
+      "thScope": "模式"
     },
     "opportunities": {
       "title": "SEO 优化机会",
       "subtitle": "来自 SeeO Opportunity Engine 的按优先级排序、有证据支撑的下一步行动",
       "scanBtn": "运行扫描",
       "scanning": "扫描中…",
-      "empty": "暂无机会。运行扫描，从追踪关键词、GSC、审计与 AI Search 数据中生成。",
+      "empty": "暂无机会。运行扫描，从追踪关键词、GSC、审计与 AI Search 数据（需已配置对应数据源）中生成。",
       "colPriority": "优先级",
       "colType": "类型",
       "colTarget": "目标",
@@ -4422,7 +4670,77 @@
       "stageNone": "暂无 PR 状态（尚未执行）。",
       "actionApproved": "已批准该执行动作。",
       "manualCompleted": "已记录手动执行完成（验证已启动）。",
-      "verifyDone": "验证完成（rank 即时复检；GSC 与 AI 数据待补充）。"
+      "verifyDone": "验证完成（rank 即时复检；GSC 与 AI 数据待补充）。",
+      "noProjectTitle": "先创建项目，再扫描优化机会",
+      "createProjectCta": "创建项目",
+      "projectsLoadFailed": "项目列表加载失败。",
+      "retryBtn": "重试",
+      "loadErrorTitle": "机会列表加载失败",
+      "authRequiredTitle": "需要登录",
+      "authRequiredHint": "登录状态已失效，请重新登录后查看优化机会。",
+      "signInCta": "去登录",
+      "noPermissionTitle": "无权访问该项目",
+      "noPermissionHint": "你当前没有查看该项目优化机会的权限。"
+    },
+    "recovery": {
+      "title": "历史数据恢复",
+      "intro": "如果你曾使用旧账号在 SeeO 创建过审计、关键词或报告等数据，可以在通过身份审核后将它们恢复到当前账号。提交申请后会由团队人工核验。",
+      "noteNotAutomatic": "提交申请不代表已获得历史数据访问权，一切以审核结果为准。",
+      "noteEmailNotSufficient": "邮箱相同不会自动认领历史数据，必须提供额外凭据并通过人工审核。",
+      "notePrivacy": "为保护隐私，申请内容仅限审核人员查看。",
+      "demoMode": "演示模式下不提供历史数据恢复。",
+      "formTitle": "提交恢复申请",
+      "pendingBlocker": "你已有一个待审核的申请。请等待处理结果，或先取消该申请再提交新的。",
+      "fieldReference": "旧账户凭据 / 订单参考",
+      "placeholderReference": "例如：旧账号注册邮箱、历史订单号、曾使用的域名等",
+      "fieldEvidence": "补充说明",
+      "placeholderEvidence": "请描述可以证明账号归属的信息（注册时间、常用功能、数据特征等）",
+      "submit": "提交申请",
+      "submitting": "提交中…",
+      "successSubmitted": "申请已提交，等待人工审核。",
+      "myRequests": "我的申请",
+      "emptyRequests": "暂无申请记录。",
+      "status_pending": "待审核",
+      "status_approved": "已通过",
+      "status_rejected": "已拒绝",
+      "status_cancelled": "已取消",
+      "reviewNoteLabel": "审核说明：",
+      "cancel": "取消申请",
+      "cancelling": "取消中…",
+      "successCancelled": "申请已取消。",
+      "errorLoad": "加载失败。",
+      "errorSubmit": "提交失败，请稍后重试。",
+      "errorCancel": "取消失败。",
+      "errorRequired": "请完整填写申请内容。",
+      "errorEmailNotVerified": "请先完成邮箱验证再提交申请。",
+      "errorPendingExists": "已存在待审核的申请。",
+      "errorService": "身份服务暂不可用，请稍后重试。"
+    },
+    "recoveryAdmin": {
+      "title": "历史身份审核",
+      "claimsTitle": "认领申请",
+      "emptyClaims": "暂无申请。",
+      "mappingsTitle": "生效映射",
+      "emptyMappings": "暂无生效映射。",
+      "status_pending": "待审核",
+      "status_approved": "已通过",
+      "status_rejected": "已拒绝",
+      "status_cancelled": "已取消",
+      "statusMappingActive": "生效中",
+      "emailUnverified": "邮箱未验证",
+      "fieldOldUserId": "旧身份 UUID（Owner 核验后填写）",
+      "fieldConfidence": "证据等级",
+      "fieldReviewNote": "审查理由（B 级必填）",
+      "placeholderRevokeReason": "撤销理由（必填）",
+      "approve": "批准并绑定",
+      "reject": "拒绝",
+      "revoke": "撤销映射",
+      "successApproved": "映射已生效。",
+      "successRejected": "申请已拒绝。",
+      "successRevoked": "映射已撤销，原数据保持不动。",
+      "errorOldIdRequired": "请填写旧身份 UUID。",
+      "errorNoteRequired": "请填写审查理由。",
+      "errorLoad": "加载失败。"
     }
   },
   "apiErrors": {
@@ -4466,11 +4784,15 @@
     "TRACKING_DUPLICATE": "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）",
     "GROUP_NOT_FOUND": "未找到该分组",
     "REPORT_NOT_FOUND": "报告不存在",
+    "REPORT_CREATE_FAILED": "创建报告失败",
+    "REPORT_CONTENT_INVALID": "报告内容无效，无法发送",
     "AUDIT_NOT_FOUND": "审计记录不存在",
+    "ISSUE_NOT_FOUND": "该问题不属于对应的审计记录",
     "ORDER_NOT_FOUND": "订单不存在",
     "INVALID_PLAN": "非法的套餐参数",
     "MISSING_ORDER": "缺少订单号参数",
     "PAYMENT_NOT_CONFIGURED": "支付通道未配置，请稍后再试",
+    "PAYMENTS_DISABLED": "付费购买暂未开放，免费版当前可正常使用。",
     "PURCHASE_NOT_ALLOWED": "当前套餐不支持此购买",
     "ORDER_CREATE_FAILED": "订单创建失败，请稍后重试",
     "ORDER_QUERY_FAILED": "暂时无法确认该订单状态，你的付款结果不受影响，请稍后重试",
@@ -4508,6 +4830,7 @@
     "DATAFORSEO_NOT_CONFIGURED": "外链数据暂时不可用，请稍后重试。",
     "RESEND_NOT_CONFIGURED": "邮件报告暂时不可用，请稍后再试。",
     "SEND_FAILED": "发送失败",
+    "FETCH_FAILED": "SERP 快照抓取失败；已获取的快照已保存，重试不会重复扣费",
     "ADMIN_CLIENT_UNAVAILABLE": "admin client 不可用",
     "VERIFY_READ_FAILED": "同步已执行但回读验证失败，请重试",
     "NO_CONTENT_CHECKS": "暂无内容检测记录，请先在内容优化页进行检测",
@@ -4534,6 +4857,12 @@
     "AI_SEARCH_NOT_AVAILABLE_ON_PLAN": "AI Search 需要拥有 DataForSEO 配额的 SeeO 账号。请登录并升级后使用。",
     "OPPORTUNITY_NOT_FOUND": "未找到该机会。",
     "INVALID_TRANSITION": "该机会不允许此状态变更。",
+    "FINDING_NOT_FOUND": "未找到该问题。",
+    "ACTION_NOT_FOUND": "未找到该行动。",
+    "VERIFICATION_REQUIRED": "验证只能由重新审计完成；标记工作完成后行动会进入等待验证。",
+    "NOTHING_TO_VERIFY": "当前没有待验证的行动或未解决的问题。",
+    "FINDING_DISMISSED": "已忽略的问题不能加入行动。",
+    "ACTION_FAILED": "行动操作失败。",
     "STATUS_NOT_USER_SETTABLE": "该状态不能直接设置。「已验证解决」只能由后续审计的检测证据产生。",
     "STATUS_UPDATE_FAILED": "处理状态更新失败，请重试。",
     "GITHUB_NOT_CONNECTED": "该项目尚未连接 GitHub。请先连接仓库以执行动作。",
@@ -4570,7 +4899,14 @@
     "CONTEXT_MISMATCH": "所选关键词的 SERP 快照来自不同市场/设备/语言，无法直接比较。",
     "SHARE_TOKEN_FAILED": "生成分享链接失败，请重试。",
     "SCAN_RUNNING": "该项目已有进行中的扫描。",
-    "SCAN_NOT_FOUND": "扫描记录不存在。"
+    "SCAN_NOT_FOUND": "扫描记录不存在。",
+    "EMAIL_NOT_VERIFIED": "请先完成邮箱验证。",
+    "PENDING_EXISTS": "已存在待审核的申请。",
+    "INVALID_INPUT": "请求内容无效。",
+    "SERVICE_UNAVAILABLE": "身份服务暂不可用。",
+    "CLAIM_FAILED": "申请提交失败。",
+    "CANCEL_FAILED": "取消申请失败。",
+    "INVALID_ACTION": "未知操作。"
   },
   "keywordResearch": {
     "meta": {
@@ -4873,11 +5209,11 @@
   "alternativesSemrush": {
     "meta": {
       "title": "SeeO 对比 Semrush：SEO 团队实用选型对比 | SeeO",
-      "description": "中立的 SeeO 对比 Semrush：SeeO 六大核心 SEO 模块（关键词研究、排名追踪、技术审计、竞品分析、内容优化、外链分析）外加 AI 搜索监控与 MCP 服务，对照 Semrush 更深的数据库、外链索引与 PPC/社交等庞大套件；本页也指出 Semrush 更强的方面，帮你如实选型。"
+      "description": "中立的 SeeO 对比 Semrush：SeeO 聚焦的 SEO 工作台如何对照 Semrush 的庞大营销套件，逐项比较关键词研究、排名追踪、技术审计、内容优化等核心能力，并如实说明 Semrush 更强的地方以及 SeeO 当前尚未提供的能力，更方便你选型。"
     },
     "title": "SeeO 对比 Semrush：哪款 SEO 工具更适合你的团队？",
     "subtitle": "两者都是 SEO 平台，但形态不同。这里如实并排对比各自擅长的部分——也包括 Semrush 领先的地方。",
-    "intro": "SeeO 和 Semrush 都能帮你提升自然搜索，但形态不同。Semrush 是成立已久、覆盖面很广的营销套件，拥有庞大的关键词与外链数据库，以及丰富的 PPC、社交与竞品研究功能。SeeO 则是一个聚焦的工作台，把六大核心 SEO 模块——关键词研究、排名追踪、技术审计、竞品分析、内容优化与外链分析——整合在一起，并额外提供 AI 搜索监控与面向智能体工作流的 MCP 服务。本页从 SEO 团队真正在意的维度并排对比，并指出 Semrush 更强的地方，帮你不被话术左右地做选择。",
+    "intro": "SeeO 和 Semrush 都能帮你提升自然搜索，但形态不同。Semrush 是成立已久、覆盖面很广的营销套件，拥有庞大的关键词与外链数据库，以及丰富的 PPC、社交与竞品研究功能。SeeO 则是一个聚焦的工作台，整合关键词研究、排名追踪、技术审计、竞品分析与内容优化，并额外提供面向智能体工作流的 MCP 服务；外链分析与 AI 搜索监控当前暂未提供。本页从 SEO 团队真正在意的维度并排对比，并指出 Semrush 更强的地方，帮你不被话术左右地做选择。",
     "comparison": [
       {
         "dim": "关键词研究",
@@ -4906,12 +5242,12 @@
       },
       {
         "dim": "外链分析",
-        "seeo": "外链快照：总数、引荐域名、Domain Rank、锚文本分布（Pro）。",
+        "seeo": "当前暂未提供——SeeO 尚不提供外链索引或外链分析。",
         "other": "业内最大的外链索引之一，链接分析非常丰富。"
       },
       {
         "dim": "AI 搜索监控",
-        "seeo": "追踪品牌在 AI 搜索结果（AI Overview / LLM 回答）中的存在与引用。",
+        "seeo": "当前暂未提供——SeeO 尚不提供实时 AI 搜索追踪或品牌监控。",
         "other": "AI 功能在扩展中，但并非其最初定位。"
       },
       {
@@ -4926,8 +5262,8 @@
       }
     ],
     "seeoFits": [
-      "你想把六大核心 SEO 模块放在一处，而不想背负高额月费",
-      "你关心 AI 搜索 / 品牌监控能见度，而不只是传统蓝链",
+      "你想把技术 SEO 核心工作流——审计、排名追踪、关键词研究与内容优化——放在一处，而不想背负高额月费",
+      "你更偏好聚焦的工具集而非庞大的数据套件，且不需要外链索引",
       "你想要一个 MCP 服务，让智能体把 SEO 工作纳入自动化流程",
       "你更偏好简单、透明的一次性会员，而非按席位计费"
     ],
@@ -4940,11 +5276,11 @@
     "faqs": [
       {
         "q": "SeeO 能替代 Semrush 吗？",
-        "a": "未必。SeeO 覆盖六大核心 SEO 工作流，并额外提供 AI 搜索监控与 MCP 服务；Semrush 则是带有庞大数据库与 PPC/社交能力的更广营销套件。如果你需要企业级数据与多通道营销一体化，Semrush 可能更合适；如果你想要聚焦的 SEO 加上 AI 搜索与智能体接入，SeeO 是很好的选择。"
+        "a": "未必。SeeO 覆盖技术审计、排名追踪、关键词研究、竞品分析与内容优化，并额外提供 MCP 服务；当前暂不提供 AI 搜索监控或外链分析。Semrush 则是带有庞大数据库与 PPC/社交能力的更广营销套件。如果你需要企业级数据与多通道营销一体化，Semrush 可能更合适；如果你想要聚焦的 SEO 工作台加上智能体接入，SeeO 是很好的选择。"
       },
       {
         "q": "SeeO 的外链数据有 Semrush 多吗？",
-        "a": "没有。SeeO 目前聚焦技术审计、排名追踪、关键词研究与竞品分析，暂不提供可与 Semrush 外链索引深度相比的外链数据。如果外链数据深度是你的首要诉求，Semrush 是更强的一方。"
+        "a": "没有。SeeO 当前暂不提供外链分析或外链索引，因此在外链数据深度上无法与 Semrush 相比。如果外链数据深度是你的首要诉求，Semrush 是更强的一方。"
       },
       {
         "q": "小团队或个人 SEO 选哪个更好？",
@@ -4952,7 +5288,7 @@
       },
       {
         "q": "SeeO 能和 Semrush 一起用吗？",
-        "a": "可以。很多团队用 SeeO 做 AI 搜索监控与 MCP 智能体接入，同时保留 Semrush 的数据库——二者并不互斥。"
+        "a": "可以。很多团队用 SeeO 做技术审计、排名追踪、关键词研究与 MCP 智能体接入，同时保留 Semrush 的数据库——二者并不互斥。"
       }
     ],
     "related": {
@@ -4977,11 +5313,11 @@
   "alternativesAhrefs": {
     "meta": {
       "title": "SeeO 对比 Ahrefs：SEO 团队诚实选型对比 | SeeO",
-      "description": "中立的 SeeO 对比 Ahrefs：覆盖关键词研究、排名追踪、站点审计、外链、内容与 AI 搜索监控，SeeO 的六大模块工作台如何对照 Ahrefs 庞大的外链索引与链接工具集——本页也指出 Ahrefs 在链接深度上更强的方面，帮你不被话术左右地如实选型。"
+      "description": "中立的 SeeO 对比 Ahrefs：全面覆盖关键词研究、排名追踪、站点审计与内容优化，逐项对照 Ahrefs 庞大的外链索引与链接建设工具集，并如实说明 Ahrefs 更强的地方以及 SeeO 当前尚未提供的能力，帮助你如实判断是否适合。"
     },
     "title": "SeeO 对比 Ahrefs：哪款 SEO 工具更适合你的团队？",
     "subtitle": "两者都是 SEO 平台，但形态不同。这里如实并排对比各自擅长的部分——也包括 Ahrefs 领先的地方。",
-    "intro": "SeeO 和 Ahrefs 都能帮你获取自然流量，但形态不同。Ahrefs 是成立已久的 SEO 工具集，以外链索引业内最大之一而著称，同时提供 Site Audit、Keyword Explorer 与 Content Explorer。SeeO 则是一个聚焦的工作台，把六大核心 SEO 模块——关键词研究、排名追踪、技术审计、竞品分析、内容优化与外链分析——整合在一起，并额外提供 AI 搜索监控与面向智能体工作流的 MCP 服务。本页从 SEO 团队真正在意的维度并排对比，并指出 Ahrefs 更强的地方，帮你不被话术左右地做选择。",
+    "intro": "SeeO 和 Ahrefs 都能帮你获取自然流量，但形态不同。Ahrefs 是成立已久的 SEO 工具集，以外链索引业内最大之一而著称，同时提供 Site Audit、Keyword Explorer 与 Content Explorer。SeeO 则是一个聚焦的工作台，整合关键词研究、排名追踪、技术审计、竞品分析与内容优化，并额外提供面向智能体工作流的 MCP 服务；外链分析与 AI 搜索监控当前暂未提供。本页从 SEO 团队真正在意的维度并排对比，并指出 Ahrefs 更强的地方，帮你不被话术左右地做选择。",
     "comparison": [
       {
         "dim": "关键词研究",
@@ -5010,12 +5346,12 @@
       },
       {
         "dim": "外链分析",
-        "seeo": "外链快照：总数、引荐域名、Domain Rank、锚文本分布（Pro）。",
+        "seeo": "当前暂未提供——SeeO 尚不提供外链索引或外链分析。",
         "other": "业内最大的外链索引之一，链接分析非常丰富。"
       },
       {
         "dim": "AI 搜索监控",
-        "seeo": "追踪品牌在 AI 搜索结果（AI Overview / LLM 回答）中的存在与引用。",
+        "seeo": "当前暂未提供——SeeO 尚不提供实时 AI 搜索追踪或品牌监控。",
         "other": "AI 功能在扩展中，但并非其最初定位。"
       },
       {
@@ -5030,8 +5366,8 @@
       }
     ],
     "seeoFits": [
-      "你想把六大核心 SEO 模块放在一处，而不想背负高额月费",
-      "你关心 AI 搜索 / 品牌监控能见度，而不只是传统蓝链",
+      "你想把技术 SEO 核心工作流——审计、排名追踪、关键词研究与内容优化——放在一处，而不想背负高额月费",
+      "你更偏好聚焦的工具集而非庞大的数据套件，且不需要外链索引",
       "你想要一个 MCP 服务，让智能体把 SEO 工作纳入自动化流程",
       "你更偏好简单、透明的一次性会员，而非按席位计费"
     ],
@@ -5044,11 +5380,11 @@
     "faqs": [
       {
         "q": "SeeO 能替代 Ahrefs 吗？",
-        "a": "未必。SeeO 覆盖六大核心 SEO 工作流，并额外提供 AI 搜索监控与 MCP 服务；Ahrefs 以其外链索引与链接建设工具集闻名。如果你把外链深度与外链拓展放在首位，Ahrefs 可能更合适；如果你想要聚焦的 SEO 加上 AI 搜索与智能体接入，SeeO 是很好的选择。"
+        "a": "未必。SeeO 覆盖技术审计、排名追踪、关键词研究、竞品分析与内容优化，并额外提供 MCP 服务；当前暂不提供 AI 搜索监控或外链分析。Ahrefs 以其外链索引与链接建设工具集闻名。如果你把外链深度与外链拓展放在首位，Ahrefs 可能更合适；如果你想要聚焦的 SEO 工作台加上智能体接入，SeeO 是很好的选择。"
       },
       {
         "q": "SeeO 的外链数据有 Ahrefs 多吗？",
-        "a": "没有。SeeO 目前聚焦技术审计、排名追踪、关键词研究与竞品分析，暂不提供可与 Ahrefs 外链索引深度相比的外链数据。如果外链数据深度是你的首要诉求，Ahrefs 是更强的一方。"
+        "a": "没有。SeeO 当前暂不提供外链分析或外链索引，因此在外链数据深度上无法与 Ahrefs 相比。如果外链数据深度是你的首要诉求，Ahrefs 是更强的一方。"
       },
       {
         "q": "小团队或个人 SEO 选哪个更好？",
@@ -5056,7 +5392,7 @@
       },
       {
         "q": "SeeO 能和 Ahrefs 一起用吗？",
-        "a": "可以。很多团队用 SeeO 做 AI 搜索监控与 MCP 智能体接入，同时保留 Ahrefs 的外链索引——二者并不互斥。"
+        "a": "可以。很多团队用 SeeO 做技术审计、排名追踪、关键词研究与 MCP 智能体接入，同时保留 Ahrefs 的外链索引——二者并不互斥。"
       }
     ],
     "related": {

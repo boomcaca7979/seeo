@@ -2,6 +2,8 @@
 // cheerio 解析 HTML，fetch 抓取，遵守爬虫礼仪
 
 import * as cheerio from "cheerio";
+import { currentProviderContext, recordProviderUsage } from "@/lib/observability/provider-usage";
+import { guardedFetch, assertUrlShapeSafety, isSsrfRejection, SsrfBlockedError } from "@/lib/crawl/net-guard";
 
 const TIMEOUT_MS = 10_000;
 const USER_AGENT =
@@ -66,48 +68,18 @@ export class CrawlError extends Error {
   }
 }
 
-/** SSRF 防护：校验 URL 协议与 hostname 安全性 */
+/** SSRF 防护：校验 URL 协议与 hostname 安全性（单一来源在 net-guard.assertUrlShapeSafety，
+ *  连接级校验由 guardedFetch 的 validatingLookup 统一保证） */
 export function validateUrlSafety(rawUrl: string): URL {
-  let url: URL;
   try {
-    url = new URL(rawUrl);
-  } catch {
-    throw new CrawlError("INVALID_URL", `URL 格式无效：${rawUrl}`, "malformed");
-  }
-  // 协议白名单：只允许 http/https
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new CrawlError("INVALID_URL", `不允许的协议：${url.protocol}`, "scheme");
-  }
-  const hostname = url.hostname.toLowerCase();
-  // 禁止 localhost 及常见本地回环
-  if (hostname === "localhost" || hostname === "::1" || hostname === "[::1]") {
-    throw new CrawlError("INVALID_URL", `禁止访问本地地址：${hostname}`, "private_host");
-  }
-  // 禁止 IPv4 回环 / 私网 / 链路本地 / 保留段
-  const ipv4Match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match) {
-    const [, a, b] = ipv4Match.map(Number) as unknown as number[];
-    const first = a;
-    const second = b;
-    if (
-      first === 127 || // 127.0.0.0/8 回环
-      first === 10 || // 10.0.0.0/8 A 类私网
-      (first === 172 && second >= 16 && second <= 31) || // 172.16.0.0/12 B 类私网
-      (first === 192 && second === 168) || // 192.168.0.0/16 C 类私网
-      (first === 169 && second === 254) || // 169.254.0.0/16 链路本地
-      first === 0 || // 0.0.0.0/8 本机网络
-      first >= 224 // 224.0.0.0/4 组播、240.0.0.0/4 保留
-    ) {
-      throw new CrawlError("INVALID_URL", `禁止访问私有/保留 IP：${hostname}`, "private_host");
+    return assertUrlShapeSafety(rawUrl);
+  } catch (e) {
+    if (e instanceof SsrfBlockedError) {
+      throw new CrawlError("INVALID_URL", e.message, e.reason);
     }
+    throw e;
   }
-  // 禁止 .local / .internal 等 mDNS / 本地域名
-  if (hostname.endsWith(".local") || hostname.endsWith(".internal") || hostname.endsWith(".localhost")) {
-    throw new CrawlError("INVALID_URL", `禁止访问本地域名：${hostname}`, "private_host");
-  }
-  return url;
 }
-
 /**
  * 抓取页面并手动跟随重定向，记录完整重定向链（hop 数 / Location / 环检测）。
  * - 301/302/303/307/308 跟随，最多 maxHops 次
@@ -115,6 +87,23 @@ export function validateUrlSafety(rawUrl: string): URL {
  * - 非 2xx 最终响应：status 原样返回、html 为空串（由调用方决定如何归类）
  * - 超时 / 网络错误抛 CrawlError（与 fetchPage 一致）
  */
+
+/** 自有爬虫请求计量：每次真实 fetch 记一条（成本状态 zero，仅代表无外部 API 单价） */
+async function recordCrawlFetch(operation: string, outcome: "success" | "failure", t0: number): Promise<void> {
+  const ctx = currentProviderContext();
+  await recordProviderUsage({
+    provider: "self-crawl",
+    module: ctx?.module ?? "crawl",
+    operation,
+    userId: ctx?.userId ?? null,
+    requestId: ctx?.requestId ?? null,
+    outcome,
+    httpRequests: 1,
+    externalTasks: 1,
+    durationMs: Date.now() - t0,
+  });
+}
+
 export async function fetchPageWithRedirects(
   rawUrl: string,
   timeoutMs: number = TIMEOUT_MS,
@@ -130,16 +119,24 @@ export async function fetchPageWithRedirects(
 
   try {
     for (;;) {
-      const res = await fetch(current, {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": USER_AGENT,
-          Accept: "text/html,application/xhtml+xml",
-          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-        },
-        redirect: "manual",
-        cache: "no-store",
-      });
+      const hopT0 = Date.now();
+      let res: Response;
+      try {
+        res = await guardedFetch(current, {
+          signal: controller.signal,
+          headers: {
+            "User-Agent": USER_AGENT,
+            Accept: "text/html,application/xhtml+xml",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+          },
+          redirect: "manual",
+          cache: "no-store",
+        });
+      } catch (fetchErr) {
+        await recordCrawlFetch("redirect_fetch", "failure", hopT0);
+        throw fetchErr;
+      }
+      await recordCrawlFetch("redirect_fetch", res.status >= 500 ? "failure" : "success", hopT0);
 
       if (REDIRECT_STATUSES.has(res.status)) {
         const location = res.headers.get("location");
@@ -166,6 +163,13 @@ export async function fetchPageWithRedirects(
           next = new URL(location, current);
         } catch {
           return terminalRec(current, false);
+        }
+        // 安全：每一跳重定向目标都必须通过 URL 安全校验（防 SSRF 经 302 跳转到内网/本地）
+        try {
+          next = validateUrlSafety(next.toString());
+        } catch (e) {
+          chain.push({ url: current, status: res.status, location });
+          throw e;
         }
         chain.push({ url: current, status: res.status, location });
 
@@ -197,6 +201,10 @@ export async function fetchPageWithRedirects(
     }
   } catch (e) {
     if (e instanceof CrawlError) throw e;
+    // 连接级 SSRF 拦截（net-guard 建连拒绝，可能被 undici 包成 fetch failed）：与 URL 形态校验同语义归类
+    if (isSsrfRejection(e)) {
+      throw new CrawlError("INVALID_URL", (e as Error).message, "private_host");
+    }
     if (e instanceof DOMException && e.name === "AbortError") {
       throw new CrawlError("TIMEOUT", `抓取超时（${timeoutMs / 1000}s）：${rawUrl}`);
     }
@@ -231,17 +239,20 @@ export async function fetchUrlStatus(
   const url = validateUrlSafety(rawUrl);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const statusT0 = Date.now();
   try {
-    const res = await fetch(url.toString(), {
+    const res = await guardedFetch(url.toString(), {
       signal: controller.signal,
       headers: { "User-Agent": USER_AGENT },
       redirect: "manual",
       cache: "no-store",
     });
+    await recordCrawlFetch("status_check", res.status >= 500 ? "failure" : "success", statusT0);
     const location = res.headers.get("location");
     try { await res.body?.cancel(); } catch { /* ignore */ }
     return { status: res.status, location };
   } catch (e) {
+    await recordCrawlFetch("status_check", "failure", statusT0);
     if (e instanceof DOMException && e.name === "AbortError") {
       throw new CrawlError("TIMEOUT", `抓取超时（${timeoutMs / 1000}s）：${rawUrl}`);
     }
@@ -709,11 +720,21 @@ export async function isAllowedByRobots(targetUrl: string): Promise<boolean> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(robotsUrl, {
-        signal: controller.signal,
-        headers: { "User-Agent": USER_AGENT },
-        cache: "no-store",
-      });
+      const robotsT0 = Date.now();
+      let res: Response;
+      try {
+        // 连接级 SSRF 防护：robots.txt 此前未设 manual redirect，自动跟随的
+        // 每一跳连接现在都会经 net-guard validatingLookup 私网判定
+        res = await guardedFetch(robotsUrl, {
+          signal: controller.signal,
+          headers: { "User-Agent": USER_AGENT },
+          cache: "no-store",
+        });
+      } catch (robotsErr) {
+        await recordCrawlFetch("robots", "failure", robotsT0);
+        throw robotsErr;
+      }
+      await recordCrawlFetch("robots", res.status >= 500 ? "failure" : "success", robotsT0);
       if (!res.ok) return true; // 无 robots.txt 视为全部允许
       const text = await res.text();
       // 仅处理 User-agent: * 段

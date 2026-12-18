@@ -3,6 +3,7 @@
 // 仅限本人（user_id 过滤）；纯本地库操作，无供应商请求、无额度消耗。
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { deleteKeywordResearch, getKeywordResearch } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { normalizeSerpRows, type SerpRowLike } from "@/lib/seo/serp-normalize";
@@ -49,7 +50,15 @@ export async function GET(_req: Request, { params }: RouteContext) {
   if (id === null) {
     return NextResponse.json({ error: "id 参数无效", code: "BAD_REQUEST" }, { status: 400 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const saved = await getKeywordResearch(userId, id);
   if (!saved) {
     return NextResponse.json({ error: "未找到该保存的研究", code: "RESEARCH_NOT_FOUND" }, { status: 404 });
@@ -73,7 +82,15 @@ export async function DELETE(_req: Request, { params }: RouteContext) {
   if (id === null) {
     return NextResponse.json({ error: "id 参数无效", code: "BAD_REQUEST" }, { status: 400 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const deleted = await deleteKeywordResearch(userId, id);
   if (!deleted) {
     return NextResponse.json({ error: "未找到该保存的研究", code: "RESEARCH_NOT_FOUND" }, { status: 404 });

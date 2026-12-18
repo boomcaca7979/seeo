@@ -20,14 +20,14 @@ export const FEATURE_LABELS: Record<Locale, Record<string, string>> = {
     excel_export: "CSV export (Excel-compatible)",
     full_audit: "Full site audit",
     backlinks: "Backlink analysis",
-    email_report: "Email reports",
+    email_report: "Manual report email",
   },
   zh: {
     pdf_export: "PDF 导出",
     excel_export: "CSV 导出（Excel 兼容）",
     full_audit: "完整审计",
     backlinks: "外链分析",
-    email_report: "邮件报告",
+    email_report: "手动邮件发送",
   },
 };
 

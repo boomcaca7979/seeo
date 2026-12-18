@@ -211,7 +211,6 @@ export function DirectionExpansion({
               );
             })}
           </div>
-          <p className="mt-2 font-sans text-ui-caption leading-[16px] text-ink-40">{t("directionsDataNote")}</p>
           {/* 完整扩展聚合统计：真实请求/缓存/新增合计，失败方向的结果保留 */}
           {runAll.phase === "done" && (
             <p className="mt-1.5 font-sans text-ui-caption font-medium leading-[16px] text-ink">

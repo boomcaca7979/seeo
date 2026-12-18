@@ -267,6 +267,12 @@ describe("J8/J9 screenshot · demo", () => {
       "public/brand/seeo-logo-256.png",
       "public/brand/seeo-logo-512.png",
       "public/og.jpg", // 营销页 OG / Twitter 卡片用（src/i18n/seo.ts 的 OG_IMAGE）
+      // 目录提交真实产品资源（非 Product Hunt 截图残留；来源与用途见
+      // seo-growth/directory-submissions.csv 与 .workbuddy/memory/2026-11-03.md）：
+      // - AlternativeTo 提交补强用真实产品 UI 截图（/app/audit 结果页）
+      // - PitchWall 提交头像（由 seeo-icon-1024.png 缩放到 256）
+      "seo-growth/directory-assets/alternativeto-screenshot-01.png",
+      "seo-growth/directory-assets/pitchwall-logo-256.png",
     ].sort();
 
     expect(images.sort(), `图片文件与「产品资源允许清单」不一致（多出的即为截图残留）：${images.join(", ")}`).toEqual(

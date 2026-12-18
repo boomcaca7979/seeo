@@ -16,6 +16,7 @@
 // 同域名重复查询、以及 7 天内的再次查询，全部由缓存承担，不产生 provider 成本。
 
 import { getBacklinkSummary, listBacklinks, saveBacklinks, type BacklinkSummaryRow } from "@/lib/db/backlinks";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { tryIncrementApiDailyUsage } from "@/lib/db";
 import { fetchBacklinks, isDataForSeoConfigured } from "./dataforseo";
 import { readCache, writeCache } from "./cache";
@@ -288,7 +289,12 @@ export async function getPublicBacklinkPreview(
   // 2) 缓存优先：命中即返回，零 provider 成本、零额度消耗
   //    （放在 provider 配置检查之前，让凭证临时缺失时仍可降级服务已缓存的域名）
   const cached = await readFreshPreview(domain);
-  if (cached) return { ok: true, data: cached };
+  if (cached) {
+    await recordProviderUsage({
+      provider: "dataforseo", module: "public-backlink", operation: "backlink_preview", userId: null, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
+    return { ok: true, data: cached };
+  }
 
   if (!isDataForSeoConfigured()) {
     return { ok: false, code: "DATAFORSEO_NOT_CONFIGURED", retryAfterSeconds: 0 };
@@ -327,7 +333,9 @@ export async function getPublicBacklinkPreview(
 
   let fetched;
   try {
-    fetched = await fetchBacklinks(domain, { limit: STORED_LINK_LIMIT });
+    fetched = await withProviderContext({ userId: null, module: "public-backlink", operation: "backlink_preview" }, async () => {
+      return fetchBacklinks(domain, { limit: STORED_LINK_LIMIT });
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     // 记录服务端日志便于排查；对外只暴露归一化错误码，不回传 provider 细节

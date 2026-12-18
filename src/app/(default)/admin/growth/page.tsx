@@ -25,7 +25,6 @@ import {
   getGscPages,
   getGscQueries,
   getGscTotals,
-  POSITION_OPPORTUNITY_RANGE,
   type CtrOpportunity,
   type GscDimensionRow,
 } from "@/lib/admin/gsc-metrics";
@@ -298,7 +297,6 @@ export default async function AdminGrowthPage({
       {/* 转化率链 */}
       <Section
         title="流量 → 注册 → 首次使用 → 开始付款 → 支付成功"
-        description="每一步的绝对数与转化率（网站访问 / 首次使用依赖站内事件；注册 / 付款 / 支付来自权威表）"
       >
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           <MetricCard
@@ -344,7 +342,7 @@ export default async function AdminGrowthPage({
 
       {/* 趋势 */}
       <div className="grid gap-3 lg:grid-cols-2">
-        <Section title="搜索点击趋势" description="按日自然搜索点击">
+        <Section title="搜索点击趋势">
           {gscConnected ? (
             <TrendBars
               values={daily.map((d) => d.clicks)}
@@ -355,7 +353,7 @@ export default async function AdminGrowthPage({
             <Unavailable reason="GSC 未接入" />
           )}
         </Section>
-        <Section title="搜索曝光趋势" description="按日自然搜索曝光">
+        <Section title="搜索曝光趋势">
           {gscConnected ? (
             <TrendBars
               values={daily.map((d) => d.impressions)}
@@ -372,7 +370,6 @@ export default async function AdminGrowthPage({
       {/* 三张运营表 */}
       <Section
         title="1 · High Impression / Low CTR"
-        description="曝光高但点击率低的词 —— 优先改标题/描述与 SERP 呈现"
         meta={
           ctrOpp.basis
             ? `门槛：impressions ≥ ${ctrOpp.basis.impressionFloor} · CTR 基准 ${(ctrOpp.basis.ctrCeiling * 100).toFixed(2)}%（来源：本站 position ≤ 3 的${ctrOpp.basis.ctrBasis === "position-1-3" ? "中位 CTR" : "全体中位 CTR"}，样本 ${ctrOpp.basis.sampleSize}）`
@@ -388,7 +385,6 @@ export default async function AdminGrowthPage({
 
       <Section
         title="2 · Position 5–20 Opportunities"
-        description={`已进入 ${POSITION_OPPORTUNITY_RANGE.min}–${POSITION_OPPORTUNITY_RANGE.max} 名、最值得继续优化的词（按曝光排序）`}
       >
         {posOpp.length > 0 ? (
           <DataTable columns={dimColumns("Query")} rows={posOpp} rowKey={(r) => r.key} compact />
@@ -397,7 +393,7 @@ export default async function AdminGrowthPage({
         )}
       </Section>
 
-      <Section title="3 · Top Search Queries" description="带来实际点击的搜索词">
+      <Section title="3 · Top Search Queries">
         {topQueries.length > 0 ? (
           <DataTable columns={dimColumns("Query")} rows={topQueries} rowKey={(r) => r.key} compact />
         ) : (
@@ -405,7 +401,7 @@ export default async function AdminGrowthPage({
         )}
       </Section>
 
-      <Section title="热门落地页" description="按点击排序的自然搜索落地页">
+      <Section title="热门落地页">
         {topPages.length > 0 ? (
           <DataTable columns={dimColumns("Page")} rows={topPages} rowKey={(r) => r.key} compact />
         ) : (
@@ -415,7 +411,6 @@ export default async function AdminGrowthPage({
 
       <Section
         title="页面机会：高曝光 / 低点击率 + 排名 5–20 位"
-        description="同一套判定应用到页面维度 —— 最值得优化的具体 URL"
       >
         <div className="grid gap-3 lg:grid-cols-2">
           <div>
@@ -448,14 +443,14 @@ export default async function AdminGrowthPage({
       </Section>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Section title="按国家 / 地区" description="流量来自哪里（窗口快照）">
+        <Section title="按国家 / 地区">
           {countries.length > 0 ? (
             <DataTable columns={dimColumns("Country")} rows={countries} rowKey={(r) => r.key} compact />
           ) : (
             <Empty>{gscConnected ? "无 country 数据" : "GSC 未接入"}</Empty>
           )}
         </Section>
-        <Section title="按设备" description="设备分布（窗口快照）">
+        <Section title="按设备">
           {devices.length > 0 ? (
             <DataTable columns={dimColumns("Device")} rows={devices} rowKey={(r) => r.key} compact />
           ) : (

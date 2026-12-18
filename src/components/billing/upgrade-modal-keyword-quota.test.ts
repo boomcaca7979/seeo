@@ -31,10 +31,11 @@ describe("UpgradeModal 关键词额度分列展示", () => {
     expect(MODAL_SRC).toMatch(/const \{ open, currentPlan, requiredPlan, reason, feature, limit, used, keywordQuota \} = state;/);
   });
 
-  it("关键词分支渲染三行独立项目：账号总数 / 套餐上限 / 共享说明", () => {
-    for (const key of ["keywordUsageTotal", "keywordUsageLimit", "keywordUsageShared"]) {
+  it("关键词分支渲染两行数据：账号总数 / 套餐上限；共享说明段落已按全站清理移除", () => {
+    for (const key of ["keywordUsageTotal", "keywordUsageLimit"]) {
       expect(MODAL_SRC).toContain(`t("${key}")`);
     }
+    expect(MODAL_SRC).not.toContain('t("keywordUsageShared")');
     expect(MODAL_SRC).toMatch(
       /\{formatNumber\(keywordQuota\.total, locale\)\}/,
     );

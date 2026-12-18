@@ -91,12 +91,9 @@ export default async function BacklinkCheckerToolPage() {
           <span className="font-mono text-xs text-brand">
             {enabled ? t("eyebrow") : t("unavailable.badge")}
           </span>
-          <h1 className="mt-3 mb-2 font-display text-3xl font-semibold text-ink">
+          <h1 className="mt-3 mb-8 font-display text-3xl font-semibold text-ink">
             {enabled ? t("title") : t("unavailable.heading")}
           </h1>
-          <p className="mb-8 max-w-3xl font-sans text-sm leading-relaxed text-ink-60">
-            {enabled ? t("subtitle") : t("unavailable.body")}
-          </p>
 
           {enabled ? (
             <BacklinkChecker />
@@ -104,7 +101,6 @@ export default async function BacklinkCheckerToolPage() {
             /* 暂未开放：不渲染任何输入表单，避免让访客以为可以查到真实数据 */
             <div className="card-a mx-auto max-w-2xl p-6 text-center">
               <p className="font-mono text-xs text-ink-40">{t("unavailable.status")}</p>
-              <p className="mt-3 font-sans text-sm text-ink-60">{t("unavailable.explain")}</p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href={localePath(locale, "/features/backlink-analysis")}
@@ -130,9 +126,6 @@ export default async function BacklinkCheckerToolPage() {
                 <h2 className="font-display text-lg font-semibold text-ink">{t("metrics.title")}</h2>
                 <div className="hairline flex-1" />
               </div>
-              <p className="mb-4 max-w-3xl font-sans text-sm leading-relaxed text-ink-80">
-                {t("metrics.intro")}
-              </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {metricItems.map((item) => (
                   <div key={item.name} className="card-a p-4">
@@ -150,9 +143,6 @@ export default async function BacklinkCheckerToolPage() {
                 <h2 className="font-display text-lg font-semibold text-ink">{t("reading.title")}</h2>
                 <div className="hairline flex-1" />
               </div>
-              <p className="mb-4 max-w-3xl font-sans text-sm leading-relaxed text-ink-80">
-                {t("reading.intro")}
-              </p>
               <div className="space-y-3">
                 {readingItems.map((item) => (
                   <div key={item.name} className="card-a p-4">
@@ -170,9 +160,6 @@ export default async function BacklinkCheckerToolPage() {
                 <h2 className="font-display text-lg font-semibold text-ink">{t("scope.title")}</h2>
                 <div className="hairline flex-1" />
               </div>
-              <p className="mb-4 max-w-3xl font-sans text-sm leading-relaxed text-ink-80">
-                {t("scope.intro")}
-              </p>
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="card-a p-5">
                   <h3 className="font-display text-sm font-semibold text-ink">
@@ -210,9 +197,6 @@ export default async function BacklinkCheckerToolPage() {
                 <h2 className="font-display text-lg font-semibold text-ink">{t("full.title")}</h2>
                 <div className="hairline flex-1" />
               </div>
-              <p className="mb-4 max-w-3xl font-sans text-sm leading-relaxed text-ink-80">
-                {t("full.intro")}
-              </p>
               <ul className="space-y-2 font-sans text-sm text-ink-60">
                 {fullItems.map((item) => (
                   <li key={item}>· {item}</li>
@@ -257,7 +241,6 @@ export default async function BacklinkCheckerToolPage() {
                 >
                   <span className="font-mono text-xs text-brand">{t("related.eyebrow")}</span>
                   <h3 className="mt-1 font-display text-sm font-semibold text-ink">{item.title}</h3>
-                  <p className="mt-1 font-sans text-xs text-ink-60">{item.desc}</p>
                 </Link>
               ))}
             </div>
@@ -265,7 +248,6 @@ export default async function BacklinkCheckerToolPage() {
             {/* ---------- CTA ---------- */}
             <div className="mt-8 card-a p-6 text-center">
               <h2 className="mb-2 font-display text-lg font-semibold text-ink">{t("cta.title")}</h2>
-              <p className="mb-4 font-sans text-sm text-ink-60">{t("cta.subtitle")}</p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href={localePath(locale, "/features/backlink-analysis")}

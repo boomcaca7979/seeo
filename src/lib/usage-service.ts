@@ -5,6 +5,7 @@
 import { getUserApiUsage, getAuditDailyUsage, getApiDailyUsage, type ApiType } from "@/lib/db";
 import { getUserPlan } from "@/lib/billing";
 import { getPlanLimits } from "@/lib/billing";
+import { resolveAuthUserIdFromTurso } from "@/lib/identity/context";
 
 /** 单个 API 类型的用量 */
 export interface ApiUsageInfo {
@@ -55,9 +56,14 @@ function todayStr(): string {
  * - 自动查询用户套餐
  * - 自动查询对应套餐的限额
  * - 不消耗额度
+ *
+ * 双身份（策略 B）：入参是 Turso 域 userId（用量表归属键）；
+ * plan 判定需反向解析到 authUserId 再查 profiles（billing.getUserPlan）。
+ * 解析失败按 free 处理（只读展示面，不放大权限）。
  */
 export async function getCurrentUsage(userId: string): Promise<UserUsageResult> {
-  const { plan } = await getUserPlan(userId);
+  const authUserId = await resolveAuthUserIdFromTurso(userId).catch(() => null);
+  const { plan } = await getUserPlan(authUserId ?? userId);
   const limits = await getPlanLimits(plan);
   const month = currentMonth();
   const today = todayStr();

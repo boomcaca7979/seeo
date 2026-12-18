@@ -20,7 +20,7 @@ export default function DashboardShell({ displayName, email, isGuest, children }
   return (
     // ActiveProjectProvider 必须包住 Topbar 与所有 /app 页面：
     // 它是「当前项目」的唯一真源（顶部选择器写、页面读），缺了它 useActiveProject 会直接报错。
-    <ActiveProjectProvider>
+    <ActiveProjectProvider guest={!!isGuest}>
       <CreateProjectProvider>
         <EntitlementsProvider>
           <DashboardShellInner displayName={displayName} email={email} isGuest={isGuest}>

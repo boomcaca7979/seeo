@@ -8,6 +8,7 @@
 // P3：统一使用 billingErrorToResponse 处理商业化错误
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getReport } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { requireFeature, FeatureNotAllowedError, billingErrorToResponse } from "@/lib/guards";
@@ -20,7 +21,15 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
 
   // P3：PDF 导出 Feature 权限校验
   try {

@@ -6,6 +6,7 @@
 // 前端可通过 hasMore 字段判断是否需要继续请求下一批（传 offset 参数）。
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { listTrackedKeywords } from "@/lib/db";
 import { peekUsage } from "@/lib/seo/cache";
 import { listTrackedKeywordsForProject } from "@/lib/seo/rank-tracking-service";
@@ -27,7 +28,15 @@ export async function POST(request: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const plan = auth.plan;
   // 项目范围内刷新：带 domain 时只处理该项目（domain + user_id）的关键词；
   // offset 分批与额度口径不变（还是同一批词、同一份日缓存）

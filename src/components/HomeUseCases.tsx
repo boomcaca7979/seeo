@@ -20,9 +20,6 @@ export default function HomeUseCases() {
           <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {t("sectionTitle")}
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-ink-60 sm:text-base">
-            {t("sectionSubtitle")}
-          </p>
         </div>
 
         <ul className="mx-auto mt-9 grid max-w-5xl grid-cols-1 gap-3 sm:grid-cols-2">

@@ -29,9 +29,15 @@ const PAGE = {
 describe("Provider 接线", () => {
   it("DashboardShell 用 ActiveProjectProvider 包住 Topbar 与所有 /app 页面", () => {
     expect(SHELL).toContain('import { ActiveProjectProvider } from "@/components/dashboard/ActiveProjectContext";');
-    expect(SHELL).toContain("<ActiveProjectProvider>");
+    expect(SHELL).toContain("<ActiveProjectProvider guest={!!isGuest}>");
     // Provider 必须在 Inner（Topbar/children 所在层）之外
     expect(SHELL.indexOf("<ActiveProjectProvider>")).toBeLessThan(SHELL.indexOf("<DashboardShellInner"));
+  });
+
+  it("访客模式不请求 /api/projects（以空列表 + failed=false 作为正常态）", () => {
+    expect(PROVIDER).toContain("if (guest) {");
+    expect(PROVIDER).toContain("setFailed(false);");
+    expect(PROVIDER).toContain("}, [guest]);");
   });
 
   it("Provider 暴露唯一真源：projects / activeId / activeDomain / setActive / reload", () => {
@@ -112,13 +118,14 @@ describe("keyword-overview：独立关键词工具 + 项目维 GSC 表现（2026
     }
   });
 
-  it("界面上明确说明关键词链路不受顶部项目筛选（避免「切了项目却没变」被当成故障）", () => {
-    expect(PAGE.keywordOverview).toContain('t("scopeNote")');
+  it("关键词链路不受顶部项目筛选：说明性 scopeNote 段落已移除，链路仍按独立工具请求", () => {
+    expect(PAGE.keywordOverview).not.toContain('t("scopeNote")');
+    expect(PAGE.keywordOverview).toContain("/api/keywords/");
   });
 
   it("GSC 表现区消费项目上下文时显式标注项目域名（不静默跟随）", () => {
     expect(PAGE.keywordOverview).toContain("activeProject?.activeId");
     expect(PAGE.keywordOverview).toContain("gscNotConnected");
-    expect(PAGE.keywordOverview).toContain("gapDescProject");
+    expect(PAGE.keywordOverview).toContain("activeProject?.activeDomain");
   });
 });

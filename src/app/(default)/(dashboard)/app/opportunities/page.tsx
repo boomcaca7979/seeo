@@ -8,10 +8,12 @@
 // 绝不显示模糊的 "Processing..."：每个状态都对应真实阶段。
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useToast } from "@/components/dashboard/Toast";
 import { resolveApiErrorMessage, readUiLocale } from "@/lib/billing-error-client";
-import { SELECTED_PROJECT_KEY, PROJECT_CHANGED_EVENT } from "@/lib/project-selector";
+import { useActiveProject } from "@/components/dashboard/ActiveProjectContext";
+import { useCreateProject } from "@/components/dashboard/CreateProjectContext";
 import MetricCard from "@/components/viz/MetricCard";
 import PageHeader from "@/components/viz/PageHeader";
 import { StatusBadge } from "@/components/viz/StatusBadge";
@@ -36,6 +38,33 @@ interface OpportunityRow {
   evidence: Array<{ source: string; ref: string; summary: string }>;
   actionPlan: { executionMode: string; actionType: string; steps: string[] } | null;
   verification: Array<{ check: string; status: string; detail: string | null }> | null;
+  signals?: Record<string, unknown> | null;
+  linkedFindings?: Array<{
+    id: number;
+    ruleId: string;
+    url: string;
+    title: string;
+    severity: string;
+    status: string;
+    resolvedAt: string | null;
+    regressedAt: string | null;
+  }>;
+  linkedActions?: Array<{
+    id: number;
+    title: string;
+    status: string;
+    verifiedAt: string | null;
+    lastVerifiedAuditId: number | null;
+  }>;
+  linkage?: {
+    evidenceKind: "detected" | "estimated" | "unverified";
+    findingCount: number;
+    unresolvedCount: number;
+    resolvedCount: number;
+    verifiedResolved: boolean;
+    actionId: number | null;
+    actionStatus: string | null;
+  };
 }
 
 interface ActionRow {
@@ -130,9 +159,19 @@ function friendlyError(code: string | undefined, fallback: string): string {
 
 export default function OpportunitiesPage() {
   const t = useTranslations("dashboard.opportunities");
+  const tf = useTranslations("dashboard.findingActions");
   const { show, Toast } = useToast();
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const {
+    loading: projectsLoading,
+    failed: projectsFailed,
+    activeId: projectId,
+    activeDomain,
+    reload: reloadProjects,
+  } = useActiveProject();
+  const { openCreateProject } = useCreateProject();
   const [rows, setRows] = useState<OpportunityRow[] | null>(null);
+  const [rowsError, setRowsError] = useState<"auth" | "forbidden" | "failed" | null>(null);
+  const loadSeqRef = useRef(0);
   const [scanning, setScanning] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -272,42 +311,28 @@ export default function OpportunitiesPage() {
     }
   }
 
-  // 与 competitors 页一致：localStorage 选中项目 + Topbar 切换事件
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const applyStored = () => {
-      const stored = window.localStorage.getItem(SELECTED_PROJECT_KEY);
-      if (stored) setProjectId((prev) => (prev === stored ? prev : stored));
-    };
-    const tid = window.setTimeout(applyStored, 0);
-    const onProjectChanged = (e: Event) => {
-      const detail = (e as CustomEvent<{ id: string }>).detail;
-      if (detail && typeof detail.id === "string" && detail.id) {
-        setProjectId((prev) => (prev === detail.id ? prev : detail.id));
-      }
-    };
-    window.addEventListener(PROJECT_CHANGED_EVENT, onProjectChanged);
-    window.addEventListener("storage", applyStored);
-    return () => {
-      window.clearTimeout(tid);
-      window.removeEventListener(PROJECT_CHANGED_EVENT, onProjectChanged);
-      window.removeEventListener("storage", applyStored);
-    };
-  }, []);
-
   const load = useCallback(async (pid: string) => {
+    const seq = ++loadSeqRef.current;
     setRows(null);
+    setRowsError(null);
     try {
       const res = await fetch(`/api/opportunities?project_id=${encodeURIComponent(pid)}`, { cache: "no-store" });
-      const json = await res.json();
-      setRows(json.data?.opportunities ?? []);
+      const json = await res.json().catch(() => null);
+      if (seq !== loadSeqRef.current) return;
+      if (!res.ok) {
+        // 失败 / 未登录 / 无权限是三种独立状态，绝不伪装成"空机会列表"
+        if (res.status === 401) setRowsError("auth");
+        else if (res.status === 403) setRowsError("forbidden");
+        else setRowsError("failed");
+        return;
+      }
+      setRows(json?.data?.opportunities ?? []);
     } catch {
-      show(t("loadFailed"));
-      setRows([]);
+      if (seq === loadSeqRef.current) setRowsError("failed");
     }
-  }, [show, t]);
+  }, []);
 
-  // effect 只依赖 projectId：useToast 的 show 每次渲染都是新引用，
+  // effect 只依赖项目上下文：useToast 的 show 每次渲染都是新引用，
   // 若把依赖它的 load/loadGithub 放进依赖数组会导致无限请求循环。
   // 用 ref 持有最新回调（P4 UI smoke 实测发现并修复的请求风暴缺陷）。
   const loadRef = useRef(load);
@@ -316,15 +341,17 @@ export default function OpportunitiesPage() {
     loadRef.current = load;
     loadGithubRef.current = loadGithub;
   });
+  // 项目来自 ActiveProjectContext（唯一真源）：加载中 / 加载失败 / 没有项目分别呈现真实状态；
+  // 只有确实存在当前项目时才请求机会数据；切换项目由 activeId 变化驱动。
   useEffect(() => {
-    if (!projectId) return;
+    if (projectsLoading || projectsFailed || !projectId) return;
     // 延迟到下一帧，避免 effect 内同步 setState（react-compiler 规则）
     const tid = window.setTimeout(() => {
       void loadRef.current(projectId);
       void loadGithubRef.current(projectId);
     }, 0);
     return () => window.clearTimeout(tid);
-  }, [projectId]);
+  }, [projectId, projectsLoading, projectsFailed]);
 
   async function runScan() {
     if (!projectId) return;
@@ -392,7 +419,8 @@ export default function OpportunitiesPage() {
     new: [{ label: "reviewBtn", status: "reviewed" }, { label: "dismissBtn", status: "dismissed" }],
     reviewed: [{ label: "approveBtn", status: "approved" }, { label: "dismissBtn", status: "dismissed" }],
     approved: [{ label: "startBtn", status: "in_progress" }, { label: "dismissBtn", status: "dismissed" }],
-    in_progress: [{ label: "completeBtn", status: "completed" }, { label: "verifyBtn", status: "__verify" }],
+    // 进行中的机会只能发起真实复验；「用户手动点完成」不等于 SEO 问题已验证解决（由重新审计给出证据）
+    in_progress: [{ label: "verifyBtn", status: "__verify" }],
   };
 
   const stage = githubStage(action);
@@ -426,6 +454,31 @@ export default function OpportunitiesPage() {
   const typeLabel = (ty: string) => (OP_TYPES_KNOWN.has(ty) ? t(`opType.${ty}` as "opType.technical") : ty);
   const OP_STATUSES_KNOWN = new Set(Object.keys(OP_STATUS_TONE));
   const statusLabel = (s: string) => (OP_STATUSES_KNOWN.has(s) ? t(`opStatus.${s}` as "opStatus.new") : s);
+  const findingStatusLabel = (st: string) =>
+    ["new", "persisting", "resolved", "regressed", "dismissed", "unverified"].includes(st)
+      ? tf(`findingStatus.${st}` as "findingStatus.new")
+      : st;
+  const actionStatusLabel = (st: string) =>
+    ["open", "in_progress", "awaiting_verification", "verified", "dismissed", "regressed"].includes(st)
+      ? tf(`actionStatus.${st}` as "actionStatus.open")
+      : st;
+  const linkageLabel = (kind: string) =>
+    kind === "detected"
+      ? tf("linkage.detected")
+      : kind === "unverified"
+        ? tf("linkage.unverified")
+        : tf("linkage.estimated");
+  const actionsHref = (ruleId?: string | null) => {
+    const params = new URLSearchParams();
+    if (activeDomain) params.set("domain", activeDomain);
+    if (ruleId) params.set("rule", ruleId);
+    const qs = params.toString();
+    return `/app/actions${qs ? `?${qs}` : ""}`;
+  };
+
+  const showData = rows !== null && !projectsLoading && !projectsFailed && !rowsError && !!projectId;
+  const showSkeleton =
+    projectsLoading || (!!projectId && !projectsFailed && rows === null && rowsError === null);
 
   const typeSegments: DistributionSegment[] = OP_TYPE_ORDER.filter((ty) => typeCount(ty) > 0).map((ty) => ({
     key: ty,
@@ -447,7 +500,6 @@ export default function OpportunitiesPage() {
     <div className="dash-container space-y-5 p-4 lg:p-8">
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={
           <button
             type="button"
@@ -459,7 +511,7 @@ export default function OpportunitiesPage() {
           </button>
         }
         meta={
-          rows !== null ? (
+          showData ? (
             <>
               <span>{t("metaCount", { n: allRows.length })}</span>
               <span>
@@ -471,8 +523,8 @@ export default function OpportunitiesPage() {
         }
       />
 
-      {/* Loading skeleton */}
-      {rows === null && (
+      {/* 状态 A：正在加载 */}
+      {showSkeleton && (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-20 animate-pulse rounded-lg border border-line bg-paper" />
@@ -480,42 +532,76 @@ export default function OpportunitiesPage() {
         </div>
       )}
 
-      {/* 指标卡（全部来自真实 rows；rows 为 null 时不渲染，不用 0 冒充） */}
-      {rows !== null && (
+      {/* 状态 D/E：项目列表加载失败 / 无项目 / 机会请求失败或无权访问 —— 真实状态与入口 */}
+      {!projectsLoading && projectsFailed && (
+        <div className="card-a flex flex-col items-center justify-center gap-3 py-12 text-center">
+          <div className="font-display text-sm font-semibold text-neg">{t("projectsLoadFailed")}</div>
+          <button type="button" onClick={() => void reloadProjects({ force: true })} className="btn-primary">
+            {t("retryBtn")}
+          </button>
+        </div>
+      )}
+      {!projectsLoading && !projectsFailed && !projectId && (
+        <div className="card-a flex flex-col items-center justify-center gap-3 py-12 text-center">
+          <div className="font-display text-sm font-semibold text-ink">{t("noProjectTitle")}</div>
+          <button type="button" onClick={openCreateProject} className="btn-primary">
+            {t("createProjectCta")}
+          </button>
+        </div>
+      )}
+      {!projectsLoading && !projectsFailed && projectId && rowsError && (
+        <div className="card-a flex flex-col items-center justify-center gap-3 py-12 text-center">
+          {rowsError === "failed" ? (
+            <>
+              <div className="font-display text-sm font-semibold text-neg">{t("loadErrorTitle")}</div>
+              <div className="font-sans text-sm text-ink-60">{t("loadFailed")}</div>
+              <button type="button" onClick={() => void load(projectId)} className="btn-primary">
+                {t("retryBtn")}
+              </button>
+            </>
+          ) : rowsError === "auth" ? (
+            <>
+              <div className="font-display text-sm font-semibold text-ink">{t("authRequiredTitle")}</div>
+              <div className="font-sans text-sm text-ink-60">{t("authRequiredHint")}</div>
+              <Link href="/login" className="btn-primary">{t("signInCta")}</Link>
+            </>
+          ) : (
+            <>
+              <div className="font-display text-sm font-semibold text-ink">{t("noPermissionTitle")}</div>
+              <div className="font-sans text-sm text-ink-60">{t("noPermissionHint")}</div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* 指标卡（全部来自真实 rows；尚未加载完成时不渲染，不用 0 冒充） */}
+      {showData && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
-            hintStyle="plain"
             label={t("mAll")}
             value={allRows.length}
-            hint={t("mAllHint")}
           />
           <MetricCard
-            hintStyle="plain"
             label={t("mHigh")}
             value={p0Count + p1Count}
             tone={p0Count > 0 ? "neg" : p1Count > 0 ? "warn" : undefined}
-            hint={t("mHighHint")}
             caption={t("mHighCaption", { p0: p0Count, p1: p1Count })}
           />
           <MetricCard
-            hintStyle="plain"
             label={t("mNew")}
             value={newCount + reviewedCount}
-            hint={t("mNewHint")}
             caption={t("mNewCaption", { n: newCount, r: reviewedCount })}
           />
           <MetricCard
-            hintStyle="plain"
             label={t("mActive")}
             value={approvedCount + inProgressCount}
-            hint={t("mActiveHint")}
             caption={t("mActiveCaption", { a: approvedCount, i: inProgressCount, c: completedCount })}
           />
         </div>
       )}
 
       {/* 分布（只有真实存在的类型才进类型分布；优先级三档都展示，0 是真实含义） */}
-      {rows !== null && allRows.length > 0 && (
+      {showData && allRows.length > 0 && (
         <div className="card-a grid gap-6 p-4 sm:grid-cols-2">
           <div>
             <div className="font-mono text-xs uppercase tracking-wide text-ink-40">{t("distType")}</div>
@@ -534,16 +620,14 @@ export default function OpportunitiesPage() {
             <div className="mt-3">
               <DistributionLegend segments={prioritySegments} />
             </div>
-            <p className="mt-2 font-sans text-xs text-ink-40">{t("distHint")}</p>
           </div>
         </div>
       )}
 
       {/* 空状态：真实的下一步入口（扫描） */}
-      {rows !== null && allRows.length === 0 && (
+      {showData && allRows.length === 0 && (
         <div className="card-a flex flex-col items-center justify-center py-12 text-center">
           <div className="font-display text-sm font-semibold text-ink">{t("emptyTitle")}</div>
-          <p className="mt-1 max-w-md font-sans text-sm text-ink-40">{t("empty")}</p>
           <button
             type="button"
             onClick={runScan}
@@ -555,7 +639,7 @@ export default function OpportunitiesPage() {
         </div>
       )}
 
-      {rows !== null && allRows.length > 0 && (
+      {showData && allRows.length > 0 && (
         <>
           {/* 活动筛选提示 */}
           {(typeFilter || priorityFilter) && (
@@ -623,6 +707,19 @@ export default function OpportunitiesPage() {
                           >
                             {row.targetValue}
                           </span>
+                          {row.linkage ? (
+                            <span
+                              className={`mt-1 inline-block rounded px-1.5 py-0.5 font-mono text-[0.625rem] ${
+                                row.linkage.evidenceKind === "detected"
+                                  ? "bg-line-soft text-ink-60"
+                                  : "border border-dashed border-line text-ink-40"
+                              }`}
+                            >
+                              {linkageLabel(row.linkage.evidenceKind)}
+                              {row.linkage.findingCount > 0 ? ` · ${tf("linkage.findings", { n: row.linkage.findingCount })}` : ""}
+                              {row.linkage.verifiedResolved ? ` · ${tf("linkage.verified")}` : ""}
+                            </span>
+                          ) : null}
                         </TD>
                         <TD>
                           {row.evidence.length > 0 ? (
@@ -665,6 +762,76 @@ export default function OpportunitiesPage() {
                           <TD colSpan={6}>
                             <div className="space-y-3 text-xs">
                               {row.recommendation && <p className="text-sm text-ink-80">{row.recommendation}</p>}
+
+                              {/* 与 Finding / Action 的真实关联：证据类型、问题状态、行动状态、是否复验解决 */}
+                              <div className="rounded border border-line-soft p-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {row.linkage ? (
+                                    <>
+                                      <span className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-40">
+                                        {linkageLabel(row.linkage.evidenceKind)}
+                                      </span>
+                                      <span className="font-mono text-xs text-ink-40">
+                                        {tf("linkage.findings", { n: row.linkage.findingCount })} ·{" "}
+                                        {tf("linkage.resolved", { n: row.linkage.resolvedCount })}
+                                      </span>
+                                      {row.linkage.actionId ? (
+                                        <span className="font-mono text-xs text-ink-60">
+                                          {tf("linkage.action")} #{row.linkage.actionId} ·{" "}
+                                          {row.linkage.actionStatus ? actionStatusLabel(row.linkage.actionStatus) : "—"}
+                                        </span>
+                                      ) : (
+                                        <span className="font-mono text-xs text-ink-40">{tf("linkage.noAction")}</span>
+                                      )}
+                                      {row.linkage.verifiedResolved ? (
+                                        <span className="badge-pos">{tf("linkage.verified")}</span>
+                                      ) : (
+                                        <span className="badge-info">{tf("linkage.notVerified")}</span>
+                                      )}
+                                    </>
+                                  ) : null}
+                                  <Link
+                                    href={actionsHref(typeof row.signals?.ruleId === "string" ? row.signals.ruleId : null)}
+                                    className="ml-auto font-mono text-xs text-brand hover:underline"
+                                  >
+                                    {tf("verification.viewActions")} →
+                                  </Link>
+                                </div>
+                                {row.linkedFindings && row.linkedFindings.length > 0 ? (
+                                  <ul className="mt-2 space-y-1 text-ink-60">
+                                    {row.linkedFindings.map((f) => (
+                                      <li key={f.id} className="flex flex-wrap items-center gap-x-2">
+                                        <span className="font-mono text-xs text-ink-40">{f.ruleId}</span>
+                                        <span className="font-sans text-xs text-ink">{f.title}</span>
+                                        <span className="font-mono text-xs text-ink-40">{f.url.replace(/^https?:\/\//, "")}</span>
+                                        <span className="badge-info text-[0.625rem]">{findingStatusLabel(f.status)}</span>
+                                        {f.resolvedAt ? (
+                                          <span className="font-mono text-[0.625rem] text-ink-40">{tf("resolvedAt")}: {f.resolvedAt}</span>
+                                        ) : null}
+                                        {f.regressedAt ? (
+                                          <span className="font-mono text-[0.625rem] text-warn">{tf("regressedAt")}: {f.regressedAt}</span>
+                                        ) : null}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : row.linkage ? (
+                                  <p className="mt-2 font-sans text-xs text-ink-40">{tf("noLinkedFindings")}</p>
+                                ) : null}
+                                {row.linkedActions && row.linkedActions.length > 0 ? (
+                                  <ul className="mt-2 space-y-1 text-ink-60">
+                                    {row.linkedActions.map((a) => (
+                                      <li key={a.id} className="flex flex-wrap items-center gap-x-2">
+                                        <span className="font-mono text-xs text-ink-40">#{a.id}</span>
+                                        <span className="font-sans text-xs text-ink">{a.title}</span>
+                                        <span className="badge-info text-[0.625rem]">{actionStatusLabel(a.status)}</span>
+                                        {a.verifiedAt ? (
+                                          <span className="font-mono text-[0.625rem] text-ink-40">{tf("linkage.verified")} · {a.verifiedAt}</span>
+                                        ) : null}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : null}
+                              </div>
 
                               {row.evidence.length > 0 && (
                                 <div>
@@ -808,7 +975,8 @@ export default function OpportunitiesPage() {
         </>
       )}
 
-      {/* GitHub 连接卡片（P4 §27）：真实连接状态，不显示任何凭证 */}
+      {/* GitHub 连接卡片（P4 §27）：真实连接状态，不显示任何凭证（仅在有项目且有机会数据时展示） */}
+      {showData && (
       <div className="rounded-lg border border-line-soft p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-ink">{t("github.title")}</span>
@@ -867,6 +1035,7 @@ export default function OpportunitiesPage() {
           </div>
         )}
       </div>
+      )}
 
       <Toast />
     </div>

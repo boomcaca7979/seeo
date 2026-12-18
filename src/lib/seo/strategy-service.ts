@@ -350,7 +350,14 @@ export async function runStrategy(params: RunStrategyParams): Promise<RunStrateg
 const SCOPE_COOKIE = "seeo_ks_scope";
 
 export async function resolveStrategyOwner(auth: AuthResult): Promise<string> {
-  if (auth.user?.id && !auth.skip) return auth.user.id;
+  // 双身份（策略 B）：策略数据存 Turso，归属键 = tursoUserId
+  // （已认领旧身份的用户策略数据并入旧 UUID 命名空间）
+  if (auth.user?.id && !auth.skip) {
+    const { requireTursoIdentity } = await import("@/lib/identity/require-turso");
+    const turso = requireTursoIdentity(auth);
+    if (turso.ok) return turso.userId;
+    // 解析不可用：保守回退到 demo scope（不写入任何真实用户命名空间）
+  }
   const jar = await cookies();
   let scope = jar.get(SCOPE_COOKIE)?.value;
   if (!scope || !/^[a-f0-9]{16,64}$/.test(scope)) {

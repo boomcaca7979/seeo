@@ -38,10 +38,13 @@ describe("BUG-17 DomainSelect：失败降级必须与空项目区分", () => {
     expect(SRC).toMatch(/const \[failed, setFailed\] = useState\(false\)/);
   });
 
-  it("非 200 / 结构异常分支与 catch 分支都置 failed", () => {
-    const elseBranch = SRC.match(/else \{\s*\/\/ 非 200 [\s\S]*?setFailed\(true\);/);
+  it("非 200 / 结构异常分支与 catch 分支都置 failed（访客抑制时除外）", () => {
+    // suppressErrorRef 默认 = !!suppressProjectLoadError（普通用户为 false → setFailed(true)）；
+    // 访客场景传 suppressProjectLoadError=true，401 不得渲染成红色 API 错误。
+    expect(SRC).toContain("const suppressErrorRef = useRef(!!suppressProjectLoadError);");
+    const elseBranch = SRC.match(/else \{\s*\/\/ 非 200 [\s\S]*?setFailed\(!suppressErrorRef\.current\);/);
     expect(elseBranch).not.toBeNull();
-    const catchBranch = SRC.match(/catch \{[\s\S]*?setFailed\(true\);/);
+    const catchBranch = SRC.match(/catch \{[\s\S]*?setFailed\(!suppressErrorRef\.current\);/);
     expect(catchBranch).not.toBeNull();
   });
 

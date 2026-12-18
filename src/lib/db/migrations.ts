@@ -62,7 +62,7 @@ function localPathFromDbUrl(url: string): string | null {
  * 增删迁移步骤时把 SCHEMA_VERSION +1；读到比它更大的值说明代码比库旧（回滚部署），
  * 此时只做观测、不覆写、不报错——绝不能把新库的版本号倒退回旧版本。
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 9;
 
 export type SchemaInitReason = "applied" | "current" | "ahead";
 
@@ -1712,6 +1712,136 @@ async function migrate(db: DBAdapter): Promise<void> {
   await addColumnIfMissing(db, "audits", "rule_set_version", "TEXT");
   // Audit Dashboard V2：完整快照（页面/规则/分数/分类/报告），Dashboard 单一数据源
   await addColumnIfMissing(db, "audits", "dashboard_json", "TEXT");
+  // 核心产品闭环（v8）：审计归属项目、抓取成功/失败数、扫描范围、数据来源、机器可读错误码
+  await addColumnIfMissing(db, "audits", "project_id", "INTEGER");
+  await addColumnIfMissing(db, "audits", "pages_ok", "INTEGER");
+  await addColumnIfMissing(db, "audits", "pages_failed", "INTEGER");
+  await addColumnIfMissing(db, "audits", "scan_scope", "TEXT");
+  await addColumnIfMissing(db, "audits", "data_source", "TEXT");
+  await addColumnIfMissing(db, "audits", "error_code", "TEXT");
+
+  // 核心产品闭环（v8）：可追踪的 Finding（稳定指纹 + 生命周期）与事件历史
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS audit_findings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL DEFAULT 'demo-user',
+      project_id INTEGER,
+      domain TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      rule_id TEXT NOT NULL,
+      url TEXT NOT NULL,
+      normalized_url TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'warning',
+      title TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT '',
+      suggestion TEXT,
+      evidence_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'new',
+      first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      first_audit_id INTEGER,
+      last_audit_id INTEGER,
+      resolved_at TEXT,
+      resolved_audit_id INTEGER,
+      regressed_at TEXT,
+      regressed_audit_id INTEGER,
+      regression_count INTEGER NOT NULL DEFAULT 0,
+      dismiss_reason TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, domain, fingerprint)
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_findings_user_domain ON audit_findings(user_id, domain, status);
+    CREATE INDEX IF NOT EXISTS idx_audit_findings_domain_rule ON audit_findings(domain, rule_id);
+    CREATE INDEX IF NOT EXISTS idx_audit_findings_last_audit ON audit_findings(last_audit_id);
+
+    CREATE TABLE IF NOT EXISTS audit_finding_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      finding_id INTEGER NOT NULL REFERENCES audit_findings(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL DEFAULT 'demo-user',
+      domain TEXT NOT NULL,
+      audit_id INTEGER,
+      event TEXT NOT NULL,
+      detail TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_finding_events_finding ON audit_finding_events(finding_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_audit_finding_events_domain ON audit_finding_events(user_id, domain, created_at);
+
+    CREATE TABLE IF NOT EXISTS audit_verifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL DEFAULT 'demo-user',
+      domain TEXT NOT NULL,
+      audit_id INTEGER NOT NULL,
+      previous_audit_id INTEGER,
+      compared_at TEXT NOT NULL DEFAULT (datetime('now')),
+      comparable INTEGER NOT NULL DEFAULT 1,
+      incomparable_reason TEXT,
+      resolved_count INTEGER NOT NULL DEFAULT 0,
+      still_present_count INTEGER NOT NULL DEFAULT 0,
+      regressed_count INTEGER NOT NULL DEFAULT 0,
+      new_count INTEGER NOT NULL DEFAULT 0,
+      unable_count INTEGER NOT NULL DEFAULT 0,
+      coverage_json TEXT NOT NULL DEFAULT '{}',
+      results_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, audit_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_verifications_domain ON audit_verifications(user_id, domain, compared_at);
+
+    CREATE TABLE IF NOT EXISTS finding_actions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL DEFAULT 'demo-user',
+      project_id INTEGER,
+      domain TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      action_type TEXT NOT NULL DEFAULT 'fix_finding',
+      status TEXT NOT NULL DEFAULT 'open',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      owner TEXT,
+      due_date TEXT,
+      note TEXT,
+      execution_note TEXT,
+      finding_ids_json TEXT NOT NULL DEFAULT '[]',
+      finding_fingerprints_json TEXT NOT NULL DEFAULT '[]',
+      verification_json TEXT,
+      last_verified_audit_id INTEGER,
+      verified_at TEXT,
+      dismissed_reason TEXT,
+      dedupe_key TEXT,
+      events_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, domain, dedupe_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_finding_actions_user_domain ON finding_actions(user_id, domain, status);
+    CREATE INDEX IF NOT EXISTS idx_finding_actions_project ON finding_actions(project_id);
+
+    -- v9 内部 Provider 用量与成本可观测性（轻量账本；不记录密钥/请求体）
+    CREATE TABLE IF NOT EXISTS provider_usage_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider TEXT NOT NULL,
+      module TEXT NOT NULL DEFAULT '',
+      operation TEXT NOT NULL DEFAULT '',
+      user_id TEXT,
+      request_id TEXT,
+      outcome TEXT NOT NULL,
+      http_requests INTEGER NOT NULL DEFAULT 0,
+      external_tasks INTEGER NOT NULL DEFAULT 0,
+      quota_units INTEGER NOT NULL DEFAULT 0,
+      unit_price_usd REAL,
+      cost_usd REAL,
+      cost_status TEXT NOT NULL DEFAULT 'unknown',
+      duration_ms INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_provider_usage_created ON provider_usage_events(created_at);
+    CREATE INDEX IF NOT EXISTS idx_provider_usage_provider ON provider_usage_events(provider, created_at);
+    CREATE INDEX IF NOT EXISTS idx_provider_usage_module ON provider_usage_events(module, created_at);
+    CREATE INDEX IF NOT EXISTS idx_provider_usage_user ON provider_usage_events(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_provider_usage_request ON provider_usage_events(request_id);
+  `);
 
   // content_checks 表新增字段（ALTER TABLE 兼容已有数据）
   const contentCheckColumns: Array<[string, string]> = [

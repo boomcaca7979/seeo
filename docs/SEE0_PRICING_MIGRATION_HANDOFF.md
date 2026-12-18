@@ -1,5 +1,10 @@
 # SeeO Pricing Migration — 最终交接文档
 
+> ⚠️ **已过时（历史文档，2026-12-15 标记）**：本文档记录的是 **旧 Stripe 迁移阶段**（旧定价与旧 Stripe Price/Webhook 配置），
+> 不能作为现行定价、套餐权益或支付实现的依据。现行实现为 **Creem**（`src/lib/creem/*`、`/api/payment/creem/*`），
+> 现行定价与套餐限制以 `src/lib/billing.ts`（`PLAN_PRICING` / `DEFAULT_PLAN_LIMITS`）为准；当前商业结论为
+> **C：仅提供免费服务，暂不开收费**（见最新商业化报告）。保留本文仅作历史回溯，请勿据此配置生产支付。
+
 > 本文档为 SeeO Pricing Migration 收尾阶段的最终交接文档，由 Phase 5 收尾审计生成。
 > 替代 Phase 1 之前生成的旧版 `SEEO_PRICING_MIGRATION_HANDOFF.md`（旧文档描述了迁移目标，本文档记录最终完成状态）。
 

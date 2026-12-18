@@ -7,6 +7,7 @@ import { allCheckMeta, checkMetaMap, getExecutedCheckIds, nonCatalogCheckNames, 
 import type { DashboardSnapshot } from "@/lib/seo/audit-dashboard";
 import { resolveAuditDetail, resolveAuditSuggestion, type UiLocale } from "@/lib/seo/audit-legacy-text";
 import type { AuditHistoryComparison } from "@/lib/seo/audit-history";
+import { normalizeDomain } from "@/lib/seo/domain";
 import { requireAuthAllowGuest, guestUserId } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -181,13 +182,17 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  // 与 /api/audit/start 同源：登录按账号、访客按 IP（guest:{ip}）
+  // 与 /api/audit/start 同源：登录按账号、访客按服务端签发的访客会话 Cookie（guest:{token}）
   const userId = auth.user?.id ?? guestUserId(req);
   const { searchParams } = new URL(req.url);
-  const domain = (searchParams.get("domain") ?? "").trim().toLowerCase();
-
-  if (!domain) {
+  const rawDomain = (searchParams.get("domain") ?? "").trim();
+  if (!rawDomain) {
     return NextResponse.json({ error: "缺少 domain 参数", code: "MISSING_DOMAIN" }, { status: 400 });
+  }
+  // 统一域名规范化（去协议/去路径/小写/格式校验）；非法域名不进入查询
+  const domain = normalizeDomain(rawDomain);
+  if (!domain) {
+    return NextResponse.json({ error: "域名格式无效，如 example.com", code: "INVALID_DOMAIN" }, { status: 400 });
   }
 
   // 回收因 after() 被服务器回收而永久停留在 running 的审计行，
@@ -202,7 +207,7 @@ export async function GET(req: Request) {
   let audit = null;
   if (Number.isInteger(auditParam) && auditParam > 0) {
     const byId = await getAuditById(userId, auditParam);
-    if (byId && byId.domain === domain && byId.status === "completed") {
+    if (byId && byId.domain === domain && (byId.status === "completed" || byId.status === "completed_with_warnings")) {
       audit = byId;
     }
   }
@@ -213,10 +218,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ data: null });
   }
 
+  const auditCompleted = audit.status === "completed" || audit.status === "completed_with_warnings";
+
   // issues（依赖 audit.id）与 history（只依赖 domain）相互独立，并行读取；
   // 远端 Turso 下把两次串行网络往返压缩为一层。
   const [issues, historyRows] = await Promise.all([
-    audit.status === "completed" ? getAuditIssues(userId, audit.id) : Promise.resolve([]),
+    auditCompleted ? getAuditIssues(userId, audit.id) : Promise.resolve([]),
     getAuditHistory(userId, domain, 10),
   ]);
   const locale = readUiLocale(req);
@@ -287,6 +294,11 @@ export async function GET(req: Request) {
       pagesDetail,
       dashboard,
       error: audit.error,
+      pagesOk: audit.pages_ok ?? null,
+      pagesFailed: audit.pages_failed ?? null,
+      scanScope: audit.scan_scope ?? null,
+      dataSource: audit.data_source ?? null,
+      errorCode: audit.error_code ?? null,
     },
   });
 }

@@ -255,7 +255,6 @@ export default async function AdminRevenuePage({
 
       <Section
         title="按币种的订阅收入"
-        description="按币种分开统计（历史 Yaolipay 订单为 CNY，保留不换算）"
         meta={sub.truncated ? "orders 超过 5000 行已截断" : undefined}
       >
         {sub.available ? (
@@ -273,7 +272,6 @@ export default async function AdminRevenuePage({
 
       <Section
         title="付款明细（最近成功付款）"
-        description="金额按订单自身币种展示，不跨币种换算；「邮件通知」为付款成功后发给老板邮箱的通知投递结果"
       >
         {recentPayments.ordersAvailable ? (
           recentPayments.rows.length === 0 ? (
@@ -295,10 +293,9 @@ export default async function AdminRevenuePage({
         </p>
       </Section>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Section
           title="每月订阅收入口径"
-          description="月经常性收入（不含一次性 Custom 服务）"
         >
           {summary.mrr.available ? (
             <>
@@ -327,7 +324,6 @@ export default async function AdminRevenuePage({
 
         <Section
           title="广告收入来源"
-          description="平台能力与本地数据状态（不做 scraping）"
         >
           <div className="space-y-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -379,7 +375,6 @@ export default async function AdminRevenuePage({
 
       <Section
         title="导入广告收入（CSV / 手工）"
-        description="平台无 API 或未授权时的唯一合法途径；不做 scraping。可直接上传 AdSense 导出的 CSV 文件，或粘贴：date,revenue,impressions,clicks,currency"
       >
         <form
           method="post"
@@ -415,7 +410,6 @@ export default async function AdminRevenuePage({
 
       <Section
         title="Creem 快照 ↔ orders 对账"
-        description="仅用于排查，不参与收入口径（避免同一笔钱被计算两次）"
       >
         <div className="grid gap-2 text-xs md:grid-cols-2">
           <dl className="space-y-1">

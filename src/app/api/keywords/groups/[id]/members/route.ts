@@ -3,6 +3,7 @@
 // DELETE：将关键词移出分组
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
   addKeywordToGroup,
   removeKeywordFromGroup,
@@ -27,7 +28,15 @@ export async function GET(
   if (!Number.isInteger(groupId) || groupId <= 0) {
     return NextResponse.json({ error: "group id 参数无效", code: "INVALID_GROUP_ID" }, { status: 400 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const members = await listKeywordsInGroup(userId, groupId);
   return NextResponse.json({ data: members });
 }
@@ -59,7 +68,15 @@ export async function POST(
   }
 
   // 校验关键词存在
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const kw = await getTrackedKeywordById(userId, keywordId);
   if (!kw) {
     return NextResponse.json({ error: "未找到该关键词", code: "KEYWORD_NOT_FOUND" }, { status: 404 });
@@ -95,7 +112,15 @@ export async function DELETE(
     return NextResponse.json({ error: "keyword_id 参数无效", code: "INVALID_KEYWORD_ID" }, { status: 400 });
   }
 
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const ok = await removeKeywordFromGroup(userId, groupId, keywordId);
   if (!ok) {
     return NextResponse.json({ error: "该关键词不在此分组中", code: "KEYWORD_NOT_IN_GROUP" }, { status: 404 });

@@ -5,6 +5,7 @@
 //   - 非法流转返回 409
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { canTransition, transitionOpportunity, getOpportunityById, type OpportunityStatus } from "@/lib/db/opportunities";
 import { getProjectById } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
@@ -21,7 +22,15 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   let body: { id?: number; status?: string };
   try {
     body = await req.json();
@@ -35,6 +44,27 @@ export async function POST(req: Request) {
   }
   // 预校验给出清晰错误；transition 内部再原子校验
   void canTransition;
+  // 用户手动点「完成」不等于 SEO 问题已被系统验证解决：
+  // 技术类机会只有在此前的真实验证（重新审计证据）给出 pass 时才允许标记为 completed，
+  // 否则要求先走验证流程（/api/opportunities/verify 或 Action Center 的复验）。
+  if (to === "completed") {
+    const oppRow = await getOpportunityById(userId, id);
+    if (oppRow && oppRow.type === "technical") {
+      let verifiedPass = false;
+      try {
+        const checks = oppRow.verification_json ? (JSON.parse(oppRow.verification_json) as Array<{ status?: string }>) : [];
+        verifiedPass = Array.isArray(checks) && checks.some((c) => c.status === "pass");
+      } catch {
+        verifiedPass = false;
+      }
+      if (!verifiedPass) {
+        return NextResponse.json(
+          { error: "该问题尚未通过重新审计验证，不能手动标记为已完成", code: "VERIFICATION_REQUIRED" },
+          { status: 409 }
+        );
+      }
+    }
+  }
   const result = await transitionOpportunity(userId, id, to);
   if (!result.ok) {
     const status = result.reason === "not_found" ? 404 : 409;

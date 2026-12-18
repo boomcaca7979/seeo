@@ -4,10 +4,17 @@
 // P2：增加 depth 权限校验（free=quick only）+ audit_daily_limit 套餐限额
 
 import { NextResponse, after } from "next/server";
-import { createAudit, getLatestAudit, reapStaleRunningAudit, tryIncrementAuditDailyUsage } from "@/lib/db";
+import {
+  createAudit,
+  getLatestAudit,
+  getProjectByDomain,
+  reapStaleRunningAudit,
+  tryIncrementAuditDailyUsage,
+} from "@/lib/db";
 import { runAudit, type AuditDepth } from "@/lib/audit";
 import { autoScanOpportunitiesAfterAudit } from "@/lib/seo/audit-opportunity-trigger";
-import { requireAuthAllowGuest, guestUserId } from "@/lib/auth";
+import { requireAuthAllowGuest, resolveGuestOwner } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { checkAuditRateLimit, buildRateLimitKey } from "@/lib/rate-limit";
 import { FeatureNotAllowedError, PlanLimitError, billingErrorToResponse } from "@/lib/guards";
 import { requireFeature } from "@/lib/guards";
@@ -30,8 +37,24 @@ export async function POST(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  // 登录用户按账号归属；未登录访客按 IP 归属（guest:{ip}，与匿名限流维度一致）
-  const userId = auth.user?.id ?? guestUserId(req);
+  // 登录用户按账号归属；未登录访客按服务端签发的访客会话 Cookie 归属（H-7）
+  const guest = auth.user ? null : resolveGuestOwner(req);
+  // 双身份（策略 B）：登录用户的审计归属键 = tursoUserId（已认领旧身份的用户
+  // 审计落入旧 UUID 命名空间）；访客走 H-7 会话令牌，不经 identity_map。
+  let userId: string;
+  if (auth.user) {
+    const tursoIdentity = requireTursoIdentity(auth);
+    if (!tursoIdentity.ok) {
+      // fail-closed：解析不可用时审计面拒绝（不降级写入 authUserId 名下）
+      return NextResponse.json(
+        { error: "service_unavailable", reason: tursoIdentity.reason },
+        { status: 503 },
+      );
+    }
+    userId = tursoIdentity.userId;
+  } else {
+    userId = guest!.ownerId;
+  }
   const isAuthed = !!auth.user;
   const plan = auth.plan;
   const auditDailyLimit = auth.limits.audit_daily_limit;
@@ -134,8 +157,17 @@ export async function POST(req: Request) {
     return NextResponse.json(errBody, { status });
   }
 
-  // 创建审计记录（status=running）
-  const audit = await createAudit(userId, domain, depth);
+  // 创建审计记录（status=running）；若该域名已归属当前用户的项目，记录 project_id
+  const project = await getProjectByDomain(userId, domain).catch(() => null);
+  const audit = await createAudit(userId, domain, depth, project?.id ?? null);
+
+  // 免费/套餐配额使用埋点（仅记录资源名与深度；guest 不记；失败不影响审计）
+  try {
+    const { recordQuotaUsed } = await import("@/lib/analytics/server");
+    await recordQuotaUsed(userId, "audit", { depth });
+  } catch {
+    // analytics 失败不阻断审计创建
+  }
 
   // 异步执行审计：after() 在响应返回后继续执行，不阻塞用户
   // runAudit 内部已处理 finishAudit / addAuditIssue / 失败兜底
@@ -149,13 +181,16 @@ export async function POST(req: Request) {
     }
     // 审计成功完成 → 自动生成机会（复用现有 scanner；fire-and-forget，失败不影响审计结果）。
     // 仅登录用户：游客审计按 IP 归属，没有可挂机会的项目。
-    if (result.status === "completed" && isAuthed) {
+    if (
+      (result.status === "completed" || result.status === "completed_with_warnings") &&
+      isAuthed
+    ) {
       await autoScanOpportunitiesAfterAudit(userId, plan, domain);
     }
   });
 
   // 立即返回 auditId，前端轮询 /api/audit/latest 获取进度
-  return NextResponse.json({
+  const response = NextResponse.json({
     data: {
       auditId: audit.id,
       domain,
@@ -165,4 +200,7 @@ export async function POST(req: Request) {
       auditUsage: { used: auditResult.used, limit: auditResult.limit },
     },
   });
+  // 首次访客：服务端签发访客会话 Cookie，后续 status/latest/claim 仅认该 Cookie
+  if (guest?.setCookie) response.headers.append("Set-Cookie", guest.setCookie);
+  return response;
 }

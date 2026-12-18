@@ -7,6 +7,7 @@ import { getProjectById } from "@/lib/db";
 import { aiSearchRunHistory } from "@/lib/seo/ai-search-service";
 import { mapAiSearchError } from "@/lib/seo/ai-search-api-helpers";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 
 export const runtime = "nodejs";
@@ -19,7 +20,14 @@ export async function GET(req: Request) {
   if (!auth.allowed || !auth.user) {
     return NextResponse.json({ error: "AI Search 需要登录 SeeO 账号", code: "AI_SEARCH_NOT_AVAILABLE_ON_PLAN" }, { status: 403 });
   }
-  const userId = auth.user.id;
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const { searchParams } = new URL(req.url);
   const projectRef = (searchParams.get("project_id") ?? "").trim();
   if (!projectRef) {

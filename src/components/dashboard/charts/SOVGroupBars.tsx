@@ -37,7 +37,7 @@ export default function SOVGroupBars({ data }: Props) {
   const t = useTranslations("dashboard.shared.charts");
 
   if (!data.length || data.every((d) => d.sov === 0)) {
-    return <ChartEmpty message={t("sovEmpty")} hint={t("sovEmptyHint")} />;
+    return <ChartEmpty message={t("sovEmpty")} />;
   }
 
   const chartData = [...data]

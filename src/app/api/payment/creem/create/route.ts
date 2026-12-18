@@ -20,7 +20,7 @@ import {
   parseOrderParam,
   type OrderRecord,
 } from "@/lib/orders/service";
-import { getCreemConfig, getCreemProductIds } from "@/lib/creem/config";
+import { getCreemConfig, getCreemProductIds, isPaymentCheckoutEnabled } from "@/lib/creem/config";
 import { createCreemCheckout, CreemApiError } from "@/lib/creem/client";
 import { getAdminClient } from "@/lib/supabase/admin";
 
@@ -59,6 +59,16 @@ export async function POST(req: Request) {
     );
   }
   const userId = auth.user.id;
+
+  // 1. 收费总闸：代码级默认关闭（PAYMENTS_ENABLED 未显式设为 true 一律拒绝）
+  //    在所有业务逻辑与任何外部调用之前拦截：不建订单、不调 Creem、不可能产生扣款。
+  //    前端按钮状态仅作展示，不能绕过这里（直接 POST 同样被拒）。
+  if (!isPaymentCheckoutEnabled()) {
+    return NextResponse.json(
+      { error: "收费功能尚未开放", code: "PAYMENTS_DISABLED" },
+      { status: 503 }
+    );
+  }
 
   // 2. Creem 配置（secret 只在服务端环境变量中）
   const config = getCreemConfig();

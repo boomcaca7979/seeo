@@ -197,7 +197,7 @@ export default function ContentGapPage() {
 
   return (
     <div className="dash-container p-6 lg:p-8">
-      <PageHeader title="Website Content Gap" subtitle="扫描网站公开页面清单，与关键词策略匹配，找出覆盖、缺口与内耗。" />
+      <PageHeader title="Website Content Gap" />
 
       <div className="mt-5 rounded-md border border-[#e3e4e3] bg-white p-5">
         <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
@@ -264,11 +264,9 @@ export default function ContentGapPage() {
         </div>
         {projects.length === 0 ? (
           <p className="mt-3 text-[0.75rem] text-[#6b6c6b]">
-            还没有项目：Content Gap 以项目域名为目标。请先到{" "}
-            <Link href="/app/projects" className="text-[#245ee2] hover:underline">
+            <Link href="/app" className="text-[#245ee2] hover:underline">
               项目管理
-            </Link>{" "}
-            添加网站。
+            </Link>
           </p>
         ) : null}
         {notice ? <p className="mt-3 rounded-md bg-[#eaeef6] p-2 text-[0.75rem] text-[#245ee2]">{notice}</p> : null}
@@ -309,7 +307,6 @@ export default function ContentGapPage() {
         <>
           <div className="mt-4 rounded-md border border-[#e3e4e3] bg-[#f7f8f7] p-3 text-[0.75rem] leading-[18px] text-[#4b4d4a]">
             匹配样本：成功抓取 {analysis.crawledCount} 页 · 失败 {analysis.failedCount} 页 · 已知 URL {analysis.totalKnown} 个。
-            抓取样本不足时缺口判定为 Needs Review，不会把抓取失败误判为内容缺口。
           </div>
 
           <div className="mt-4 rounded-md border border-[#e3e4e3] bg-white">

@@ -22,13 +22,13 @@ const pricingMeta = {
   en: {
     title: "SeeO Pricing: Free, Lite & Pro Plans",
     description:
-      "SeeO pricing: Free, Lite, and Pro plans. Start free, upgrade anytime — rank tracking, technical SEO audits, keyword research, and content optimization.",
+      "SeeO pricing: the Free plan is available today. Lite and Pro plan limits are shown for reference; paid checkout is not open yet.",
     ogAlt: "SeeO Pricing",
   },
   zh: {
     title: "SeeO 定价方案：免费版、Lite 版与专业版套餐额度对比",
     description:
-      "SeeO 定价方案：免费版适合起步验证，Lite 版与专业版解锁更多关键词追踪、技术审计、内容检查与竞品分析额度，专业版另含报告导出能力。按需选择套餐，随时升级或续费；价格与额度公开透明，购买前可免费试用全部核心功能，再决定是否付费升级，结账流程简单清晰。",
+      "SeeO 定价方案：免费版当前可正常使用，适合起步验证；Lite 版与专业版解锁更多关键词追踪、技术审计、内容检查与竞品分析额度，专业版另含报告导出能力。付费购买暂未开放，Lite 版与专业版的额度和价格仅作展示参考，敬请大家留意后续公告。",
     ogAlt: "SeeO 定价",
   },
 } as const;

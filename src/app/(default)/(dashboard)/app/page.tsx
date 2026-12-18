@@ -1,5 +1,6 @@
 import { createServer } from "@/lib/supabase/server";
 import { getDashboardSession } from "@/lib/dashboard-session";
+import { resolveIdentityContext } from "@/lib/identity/context";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -162,7 +163,14 @@ export default async function WorkbenchPage() {
   }
 
   const supabase = await createServer();
-  const userId = session.userId;
+  // 双身份（策略 B）：session.userId 是 authUserId（Supabase 域，RLS 会话）；
+  // Turso 业务面（项目指标 / 告警 / 概况）必须用解析后的 tursoUserId。
+  const tursoIdentity = await resolveIdentityContext(session.userId);
+  if (!tursoIdentity.tursoAvailable || !tursoIdentity.tursoUserId) {
+    // fail-closed：映射解析不可用时 Turso 面拒绝渲染（不降级写入 authUserId 名下）
+    redirect(`/login?redirect=${encodeURIComponent("/app")}&auth=identity_unavailable`);
+  }
+  const userId = tursoIdentity.tursoUserId!;
   const displayName = session.displayName;
 
   // 查询当前用户的项目（Supabase RLS 自动按 user_id 过滤）

@@ -96,7 +96,6 @@ export function AddKeywordsDialog({
       open={open}
       onClose={onClose}
       title="Add keywords"
-      description="每行一个种子关键词，最多 5 个。新增的词会真实扩词并与已有结果合并，已有主题会重新计算。"
       footer={
         <>
           <OutlineButton onClick={onClose} disabled={busy}>
@@ -156,7 +155,6 @@ export function ShareDialog({
       open={open}
       onClose={onClose}
       title="Share this strategy"
-      description="分享链接为只读：外部访问者只能查看关键词结构，不能修改或删除策略。撤销后旧链接立即失效。"
       footer={
         <>
           <OutlineButton onClick={onClose}>Close</OutlineButton>
@@ -197,9 +195,6 @@ export function ShareDialog({
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="text-[0.75rem] leading-[18px] text-[#6b6c6b]">
-            链接里的 token 由服务端随机生成（24 字节），不可枚举；不含账号信息。
-          </p>
         </div>
       ) : (
         <p className="text-[0.8125rem] text-[#4b4d4a]">尚未创建分享链接。</p>
@@ -245,7 +240,6 @@ export function FiltersDialog({
       open={open}
       onClose={onClose}
       title="Filters"
-      description="筛选只影响当前视图，不会修改策略数据。没有 Volume / KD 时不提供按指标排序的筛选。"
       footer={
         <>
           <OutlineButton
@@ -486,7 +480,6 @@ export function TrackingDialog({
       open={open}
       onClose={onClose}
       title="Add to keyword tracking"
-      description="把选中的关键词写入关键词追踪（tracked_keywords），按项目域名归属；重复词会被后端拦截。"
       footer={
         result ? (
           <>
@@ -522,7 +515,7 @@ export function TrackingDialog({
       ) : projects.length === 0 ? (
         <div className="space-y-2 text-[0.8125rem] leading-[20px] text-[#4b4d4a]">
           <p>还没有项目：关键词追踪必须挂在某个网站域名下。</p>
-          <Link href="/app/projects" className="text-[#245ee2] hover:underline">
+          <Link href="/app" className="text-[#245ee2] hover:underline">
             去创建项目 →
           </Link>
         </div>
@@ -673,7 +666,6 @@ export function BriefDialog({
       onClose={onClose}
       wide
       title="Content brief"
-      description="用当前策略的真实关键词、SERP Related Searches、PAA 与意图结构组织的大纲。这不是 AI 生成的正文，可以自行修改后保存、复制或导出。"
       footer={
         <>
           <OutlineButton onClick={onClose}>Close</OutlineButton>

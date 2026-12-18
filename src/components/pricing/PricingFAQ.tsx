@@ -36,14 +36,18 @@ export default function PricingFAQ() {
                   onClick={() => setOpenIndex(open ? null : i)}
                   className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left"
                 >
-                  <span className="font-sans text-sm font-medium text-ink">{item.q}</span>
+                  <span className="min-w-0 font-sans text-sm font-medium text-ink">{item.q}</span>
                   <span
                     aria-hidden="true"
-                    className={`flex-shrink-0 text-ink-40 transition-transform duration-150 ${
-                      open ? "rotate-45" : ""
-                    }`}
+                    className="flex h-5 w-5 flex-shrink-0 items-center justify-center text-ink-40"
                   >
-                    +
+                    <span
+                      className={`inline-block leading-none transition-transform duration-150 ${
+                        open ? "rotate-45" : ""
+                      }`}
+                    >
+                      +
+                    </span>
                   </span>
                 </button>
                 {open && (

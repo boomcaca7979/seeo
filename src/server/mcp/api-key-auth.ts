@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getAdapter } from "@/lib/db/migrations";
 
+// 双身份（策略 B）域约定：mcp_api_keys.user_id 属 **Turso 身份域**。
+// MCP 工具以该 user_id 直接访问 Turso 业务表（不经过 identity_map 解析）；
+// 签发时必须写入 tursoUserId（对已认领用户即旧 UUID）。已有 key 的 owner 不改写。
+
 export interface ApiKeyRecord { userId: string; scopes: string[]; keyPrefix: string; }
 function hashKey(key: string) { return createHash("sha256").update(key).digest("hex"); }
 

@@ -882,9 +882,7 @@ function KeywordMagicInner() {
 
             {/* 分组排序：功能保留，移到面板底部——不再插在「标题 → 分组 → 成员」之间打断层级 */}
 
-            {rows.length === 0 ? (
-              <p className="px-3 py-10 text-center font-sans text-ui-caption leading-relaxed text-ink-40">{t("panelEmpty")}</p>
-            ) : (
+            {rows.length === 0 ? null : (
               <>
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {sortedClusterRows.map((c) => {
@@ -989,7 +987,6 @@ function KeywordMagicInner() {
           {expand && (
             <section className="card-a min-w-0 px-4 py-3">
               <h2 className="font-display text-ui-heading font-semibold tracking-tight text-ink">{t("directionTitle")}</h2>
-              <p className="mt-0.5 font-sans text-ui-caption font-normal leading-[18px] text-ink-40">{t("directionSubtitle")}</p>
               <div className="mt-2" key={expand.seed}>
                 <DirectionExpansion
                   variant="embedded"
@@ -1094,7 +1091,6 @@ function KeywordMagicInner() {
                 <button type="button" onClick={handleBatchGroup} disabled={batchBusy || !groupChoice} className="btn-secondary btn-sm disabled:opacity-60">
                   {t("batchGroup")}
                 </button>
-                <span className="font-sans text-ui-caption font-normal leading-4 text-ink-40">{t("batchNote", { domain: activeProject?.activeDomain ?? "" })}</span>
               </div>
             </div>
           )}
@@ -1109,15 +1105,11 @@ function KeywordMagicInner() {
             ) : rows.length === 0 ? (
               <div className="px-6 py-20 text-center">
                 <div className="font-sans text-ui-title leading-[24px] font-semibold text-ink">{t("emptyTitle")}</div>
-                <p className="mx-auto mt-1.5 max-w-md font-sans text-ui-caption leading-relaxed text-ink-40">{t("emptyHint")}</p>
               </div>
             ) : filteredRows.length === 0 ? (
               /* 筛选到 0 行：明确空态 + 一键清除（不虚构占位行） */
               <div className="px-6 py-16 text-center">
                 <div className="font-sans text-ui-title leading-[24px] font-semibold text-ink">{t("emptyFilteredTitle")}</div>
-                <p className="mx-auto mt-1.5 max-w-md font-sans text-ui-caption leading-relaxed text-ink-40">
-                  {t("emptyFilteredHint", { total: formatNumber(rows.length, locale) })}
-                </p>
                 <button
                   type="button"
                   onClick={clearAllFilters}

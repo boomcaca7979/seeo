@@ -6,6 +6,7 @@
 // 安全：凭证 AES-256-GCM 加密入库；绝不回显 token
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db";
 import { getGitHubConnectionByProject, upsertGitHubConnection, deleteGitHubConnection } from "@/lib/db/github";
 import { getGitHubAppToken, getGitHubRepo, isGitHubAppConfigured, listGitHubRepositories } from "@/lib/seo/github-provider";
@@ -21,7 +22,15 @@ async function resolveProject(req: Request): Promise<{ userId: string; projectId
   if (!auth.allowed) {
     return NextResponse.json({ error: "GitHub 集成需要登录 SeeO 账号", code: "GITHUB_NOT_CONNECTED" }, { status: 403 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const { searchParams } = new URL(req.url);
   const projectRef = (searchParams.get("project_id") ?? "").trim();
   if (!projectRef) {

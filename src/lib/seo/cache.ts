@@ -19,6 +19,7 @@ import {
 } from "@/lib/db";
 import type { PlanTier } from "@/lib/auth";
 import { getPlanLimits } from "@/lib/billing";
+import { currentProviderContext, recordProviderUsage, type ProviderName } from "@/lib/observability/provider-usage";
 
 const CACHE_DIR = path.join(process.cwd(), "data", "cache");
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
@@ -92,6 +93,13 @@ async function ensureDir(): Promise<void> {
  *
  * 原子化：检查与递增在同一条 SQL 中完成，消除 TOCTOU 竞态
  */
+/** 内部配额的计费归属：serpapi→serpapi，dataforseo→dataforseo，content_check→self-crawl（真实抓取，不冒充 SerpApi） */
+function quotaProviderFor(apiType: ApiType): ProviderName {
+  if (apiType === "dataforseo") return "dataforseo";
+  if (apiType === "content_check") return "self-crawl";
+  return "serpapi";
+}
+
 export async function consumeQuota(
   userId: string,
   apiType: ApiType,
@@ -99,6 +107,16 @@ export async function consumeQuota(
 ): Promise<ApiUsage> {
   const month = currentMonth();
   const limit = await getPlanLimit(plan, apiType);
+  const ctx = currentProviderContext();
+  const provider = quotaProviderFor(apiType);
+  const attr = {
+    provider,
+    module: ctx?.module ?? "quota",
+    operation: ctx?.operation ?? apiType,
+    userId,
+    requestId: ctx?.requestId ?? null,
+  };
+  let dailyCharged = false;
 
   // ---- SerpApi 每日限额 guard（0 = 无日度限制） ----
   if (apiType === "serpapi") {
@@ -108,13 +126,16 @@ export async function consumeQuota(
       try {
         const daily = await tryIncrementApiDailyUsage(userId, apiType, today, dailyLimit);
         if (!daily.ok) {
+          await recordProviderUsage({ ...attr, outcome: "quota_rejected", httpRequests: 0, quotaUnits: 0 });
           throw new QuotaExceededError(daily.used, daily.limit, apiType, month, "daily");
         }
+        dailyCharged = true;
       } catch (e) {
         if (e instanceof QuotaExceededError) throw e;
         // DB 不可用时兜底：读当前日用量做应用层检查
         const existing = await getApiDailyUsage(userId, apiType, today);
         if ((existing?.used ?? 0) >= dailyLimit) {
+          await recordProviderUsage({ ...attr, outcome: "quota_rejected", httpRequests: 0 });
           throw new QuotaExceededError(existing?.used ?? dailyLimit, dailyLimit, apiType, month, "daily");
         }
       }
@@ -126,9 +147,18 @@ export async function consumeQuota(
   try {
     const result = await tryIncrementUserApiUsage(userId, apiType, month, limit);
     if (result.ok) {
+      await recordProviderUsage({ ...attr, outcome: "quota_consumed", httpRequests: 0, quotaUnits: 1 });
       return { used: result.used, limit: result.limit, month };
     }
-    // 已达上限
+    // 已达上限：月度拒绝时回滚本次已预扣的日度单位，避免「未发起请求却被扣日额度」
+    if (dailyCharged) {
+      try {
+        await tryDecrementApiDailyUsage(userId, apiType, todayStr());
+      } catch {
+        // 回滚尽力而为
+      }
+    }
+    await recordProviderUsage({ ...attr, outcome: "quota_rejected", httpRequests: 0 });
     throw new QuotaExceededError(result.used, result.limit, apiType, month);
   } catch (e) {
     // QuotaExceededError 直接抛出
@@ -137,8 +167,17 @@ export async function consumeQuota(
     const existing = await getUserApiUsage(userId, apiType, month);
     const used = existing?.used ?? 0;
     if (used >= limit) {
+      if (dailyCharged) {
+        try {
+          await tryDecrementApiDailyUsage(userId, apiType, todayStr());
+        } catch {
+          // 回滚尽力而为
+        }
+      }
+      await recordProviderUsage({ ...attr, outcome: "quota_rejected", httpRequests: 0 });
       throw new QuotaExceededError(used, limit, apiType, month);
     }
+    await recordProviderUsage({ ...attr, outcome: "quota_consumed", httpRequests: 0, quotaUnits: 1 });
     return { used: used + 1, limit, month };
   }
 }
@@ -162,7 +201,20 @@ export async function refundQuota(
         await tryDecrementApiDailyUsage(userId, apiType, todayStr());
       }
     }
-    await tryDecrementUserApiUsage(userId, apiType, currentMonth());
+    const refunded = await tryDecrementUserApiUsage(userId, apiType, currentMonth());
+    if (refunded) {
+      const ctx = currentProviderContext();
+      await recordProviderUsage({
+        provider: quotaProviderFor(apiType),
+        module: ctx?.module ?? "quota",
+        operation: ctx?.operation ?? apiType,
+        userId,
+        requestId: ctx?.requestId ?? null,
+        outcome: "quota_refunded",
+        httpRequests: 0,
+        quotaUnits: 1,
+      });
+    }
   } catch {
     // 回滚是尽力而为：DB 不可用/记录已不存在都不影响原始错误返回
   }

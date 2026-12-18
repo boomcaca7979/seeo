@@ -52,13 +52,11 @@ export function Card({
 
 export function Section({
   title,
-  description,
   meta,
   children,
   className = "",
 }: {
   title: string;
-  description?: string;
   meta?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -68,9 +66,6 @@ export function Section({
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
         <div>
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
-          {description ? (
-            <p className="mt-0.5 text-xs text-ink-40">{description}</p>
-          ) : null}
         </div>
         {meta ? <div className="text-xs text-ink-40">{meta}</div> : null}
       </header>
@@ -118,9 +113,9 @@ export function MetricCard({
       {delta ? (
         <div className={`mt-1 text-xs font-medium ${deltaClass}`}>{delta.text}</div>
       ) : null}
-      {hint ? <div className="mt-1 text-xs text-ink-40">{hint}</div> : null}
+      {hint ? <div className="mt-1 break-words text-xs text-ink-40">{hint}</div> : null}
       {source ? (
-        <div className="mt-1 text-xs leading-4 text-ink-40">{source}</div>
+        <div className="mt-1 break-words text-xs leading-4 text-ink-40">{source}</div>
       ) : null}
     </div>
   );

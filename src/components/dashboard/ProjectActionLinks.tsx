@@ -18,7 +18,7 @@ import { setActiveProject } from "@/lib/project-selector";
 export interface ProjectActionLink {
   key: string;
   title: string;
-  desc: string;
+  desc?: string;
   tag: string;
   href: string;
 }
@@ -53,7 +53,7 @@ export default function ProjectActionLinks({
           <h3 className="mt-3 font-display text-base font-semibold text-ink">
             {l.title}
           </h3>
-          <p className="mt-1 font-sans text-xs text-ink-60">{l.desc}</p>
+          {l.desc ? <p className="mt-1 font-sans text-xs text-ink-60">{l.desc}</p> : null}
           <span className="mt-3 font-sans text-xs font-medium text-ink-60 opacity-0 transition-opacity group-hover:opacity-100">
             {t("enter")}
           </span>

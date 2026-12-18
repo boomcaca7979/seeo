@@ -2,6 +2,7 @@
 // 报告中心页真实数据状态：追踪词数、最近审计、内容检测累计次数
 
 import { NextResponse } from "next/server";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
   countTrackedKeywords,
   countContentChecks,
@@ -27,7 +28,15 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  const userId = auth.user?.id ?? "demo-user";
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
   const trackedCount = await countTrackedKeywords(userId);
   const contentCount = await countContentChecks(userId);
   const latest = await getGlobalLatestAudit(userId);

@@ -244,7 +244,6 @@ function TrendsResultView({ data }: { data: TrendsData }) {
             rising
             emptyText={t("trendsEmpty")}
           />
-          <p className="mt-2 font-sans text-xs text-ink-40">{t("trendsQueriesNote")}</p>
         </>
       )}
 
@@ -264,14 +263,12 @@ function TrendsResultView({ data }: { data: TrendsData }) {
             emptyText={t("trendsEmpty")}
             showTopicType
           />
-          <p className="mt-2 font-sans text-xs text-ink-40">{t("trendsTopicsNote")}</p>
         </>
       )}
 
       {data.dataType === "GEO_MAP_0" && (
         <>
           <GeoInterestView items={data.geoInterest ?? []} />
-          <p className="mt-2 font-sans text-xs text-ink-40">{t("trendsGeoNote")}</p>
         </>
       )}
     </div>
@@ -317,7 +314,6 @@ function TimeseriesView({ points }: { points: { date: string; value: number | nu
           </ResponsiveContainer>
         }
       />
-      <p className="mt-2 font-sans text-xs text-ink-40">{t("trendsScaleNote")}</p>
     </div>
   );
 }

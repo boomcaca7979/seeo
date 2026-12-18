@@ -3,6 +3,7 @@
 
 import { NextResponse, after } from "next/server";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { getProjectById } from "@/lib/db/projects";
 import { createSiteScan, finishScan, getSiteScan, latestSiteScan } from "@/lib/db/site-content";
@@ -12,14 +13,18 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 项目数据的归属身份必须与 /api/projects 一致（项目在那里以 auth.user?.id ?? "demo-user"
+ * 项目数据的归属身份必须与 /api/projects 一致（项目在那里经 requireTursoIdentity 解析，
  * 归档）。策略系统用 demo:<scope> cookie，两套身份不同——Content Gap 跟随项目身份，
  * 否则 demo 模式下永远找不到项目。
  */
 async function projectOwnerOrNull() {
   const auth = await requireAuthOrDemo();
   if (!auth.allowed) return null;
-  if (auth.user?.id) return auth.user.id;
+  // 双身份（策略 B）：项目归属键 = tursoUserId；解析不可用返回 null（上层 401 语义保留）
+  if (auth.user) {
+    const turso = requireTursoIdentity(auth);
+    return turso.ok ? turso.userId : null;
+  }
   return isAuthEnabled ? null : "demo-user";
 }
 

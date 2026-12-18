@@ -46,12 +46,6 @@ export default function DashboardPreview() {
           <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
             {t("sectionHeading")}
           </h2>
-          <p className="mt-3 font-display text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-            {t("sectionSubheading")}
-          </p>
-          <p className="mt-4 text-sm leading-relaxed text-ink-60 sm:text-base">
-            {t("realDemo.sectionSubtitle")}
-          </p>
           <div className="mt-5 flex items-center gap-2 card-a px-3 py-2 font-mono text-xs text-ink-60">
             <span className="h-2 w-2 rounded-full bg-pos" />
             {t("realDemo.badge", { time: DEMO_AUDIT_META.auditedAtLabel })}
@@ -172,10 +166,6 @@ function ScopeTab({ t }: { t: PreviewT }) {
           mono
         />
       </div>
-      <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-ink-60">
-        <span aria-hidden className="mt-0.5 text-warn">▲</span>
-        {t("realDemo.scope.note")}
-      </p>
     </div>
   );
 }
@@ -300,7 +290,6 @@ function ActionTab({ t, ruleText }: { t: PreviewT; ruleText: RuleText }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4 font-mono text-xs text-ink-40">{t("realDemo.action.genericNote")}</p>
     </div>
   );
 }
@@ -331,10 +320,6 @@ function VerifyTab({ t, ta }: { t: PreviewT; ta: ActionsT }) {
             pages: DEMO_RESOLUTION.verifyPages,
           })}
         </p>
-        <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-ink-60">
-          <span aria-hidden className="mt-0.5 text-warn">▲</span>
-          {t("realDemo.verify.notFixedNote")}
-        </p>
         {DEMO_RESOLUTION.note && (
           <p className="mt-2 font-mono text-xs text-ink-40">
             {t("realDemo.verify.userNote", { note: DEMO_RESOLUTION.note })} ·{" "}
@@ -352,9 +337,6 @@ function VerifyTab({ t, ta }: { t: PreviewT; ta: ActionsT }) {
           <li key={state} className="card-a px-3 py-2">
             <div className="font-mono text-xs font-semibold text-ink">
               {ta(`status.${state}`)}
-            </div>
-            <div className="mt-0.5 text-xs leading-relaxed text-ink-40">
-              {ta(`status.${state}_hint`)}
             </div>
           </li>
         ))}

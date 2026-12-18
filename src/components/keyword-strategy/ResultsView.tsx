@@ -445,7 +445,6 @@ export function ResultsView({
                   />
                 </span>
                 <span className="tabular-nums">{strategy.progress}%</span>
-                <span className="text-[0.75rem] text-[#6b6c6b]">页面可以停留，刷新后会自动恢复进度。</span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3 text-[0.8125rem] text-[#4b4d4a]">

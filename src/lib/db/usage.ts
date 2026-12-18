@@ -315,6 +315,18 @@ export async function tryIncrementAuditDailyUsage(
   defaultLimit: number
 ): Promise<{ ok: boolean; used: number; limit: number }> {
   const db = await getAdapter();
+  // 0 额度：插入路径不含额度判断，必须先拒绝（否则 limit=0 仍会写入 used=1 并放行）
+  if (defaultLimit <= 0) {
+    const existingZero = (await db.get(
+      `SELECT used, "limit" FROM audit_usage_per_user WHERE user_id = ? AND date = ?`,
+      [userId, date]
+    )) as { used: number; limit: number } | undefined;
+    return {
+      ok: false,
+      used: existingZero ? Number(existingZero.used) : 0,
+      limit: existingZero ? Number(existingZero.limit) : 0,
+    };
+  }
   const row = await db.get(
     `INSERT INTO audit_usage_per_user (user_id, date, used, "limit", created_at, updated_at)
     VALUES (?, ?, 1, ?, datetime('now'), datetime('now'))

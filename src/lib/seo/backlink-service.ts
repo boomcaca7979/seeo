@@ -1,4 +1,5 @@
 import { getBacklinkSummary, listBacklinks, saveBacklinks, type BacklinkRow } from "@/lib/db/backlinks";
+import { recordProviderUsage, withProviderContext } from "@/lib/observability/provider-usage";
 import { fetchBacklinks, isDataForSeoConfigured } from "./dataforseo";
 import { consumeQuota } from "./cache";
 import { requireFeature } from "@/lib/guards";
@@ -76,10 +77,16 @@ export async function getBacklinkProfile(userId: string, plan: PlanTier, domain:
   if (!summary || !fromCache) {
     if (!isDataForSeoConfigured()) throw new Error("NOT_CONFIGURED: DataForSEO is not configured");
     if (summary && Date.now() - fetchedAtMs(summary.fetched_at) <= COOLDOWN_MS) throw new Error("RATE_LIMITED: backlink refresh is cooling down");
-    await consumeQuota(userId, "dataforseo", plan);
-    const data = await fetchBacklinks(domain, { limit: 100 });
-    await saveBacklinks(userId, { domain, summary: { ...data.summary, raw_json: JSON.stringify(data.rawJson) }, rows: data.backlinks });
+    await withProviderContext({ userId, module: "backlinks", operation: "backlink_profile" }, async () => {
+      await consumeQuota(userId, "dataforseo", plan);
+      const data = await fetchBacklinks(domain, { limit: 100 });
+      await saveBacklinks(userId, { domain, summary: { ...data.summary, raw_json: JSON.stringify(data.rawJson) }, rows: data.backlinks });
+    });
     fromCache = false;
+  } else {
+    await recordProviderUsage({
+      provider: "dataforseo", module: "backlinks", operation: "backlink_profile", userId, outcome: "cache_hit", httpRequests: 0, externalTasks: 0,
+    });
   }
   const latest = await getBacklinkSummary(userId, domain);
   const allRows = await listBacklinks(userId, domain, 100);

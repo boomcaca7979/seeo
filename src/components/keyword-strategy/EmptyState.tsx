@@ -1,9 +1,9 @@
 // ===== 空态：种子关键词输入（对齐参考图第一张）=====
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { BuilderCopy } from "./copy";
-import { Check, ChevronDown, Cross } from "./icons";
+import { ChevronDown } from "./icons";
 
 export const MARKETS = [
   { id: "us", flag: "🇺🇸", zh: "美国", en: "United States" },
@@ -38,31 +38,6 @@ export function EmptyState({
 }) {
   const [seeds, setSeeds] = useState(initialSeeds);
   const [marketOpen, setMarketOpen] = useState(false);
-  // 参考图里左侧提示卡是常驻显示的；这里默认展开，首次交互（点击/滚动）后收起，仍可 hover/focus 唤出。
-  const [tipPinned, setTipPinned] = useState(true);
-  const [tipHover, setTipHover] = useState(false);
-  const [wide, setWide] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1440px)");
-    const sync = () => setWide(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
-
-  useEffect(() => {
-    if (!tipPinned) return;
-    const dismiss = () => setTipPinned(false);
-    window.addEventListener("pointerdown", dismiss, { once: true });
-    window.addEventListener("scroll", dismiss, { once: true, capture: true });
-    return () => {
-      window.removeEventListener("pointerdown", dismiss);
-      window.removeEventListener("scroll", dismiss, true);
-    };
-  }, [tipPinned]);
-
-  const tipVisible = (tipPinned && wide) || tipHover;
 
   const lines = useMemo(() => seeds.split("\n").filter((l) => l.trim().length > 0), [seeds]);
   const count = Math.min(lines.length, 5);
@@ -85,48 +60,14 @@ export function EmptyState({
     <div className="px-6 py-10">
       <div className="mx-auto w-full max-w-[930px] rounded-md bg-white px-6 pt-10 pb-8 shadow-[0_1px_2px_rgba(26,30,25,0.05)]" style={{ borderRadius: 6 }}>
         <h1 className="text-center text-[1.875rem] leading-[36px] font-semibold tracking-[-0.4px] text-[#1a1e19]">{copy.title}</h1>
-        <p className="mt-3 text-center text-[0.9375rem] leading-[20px] text-[#4b4d4a]">{copy.subtitle}</p>
 
         <form onSubmit={submit} className="mx-auto mt-9 w-full max-w-[688px]">
           <div className="relative flex items-center gap-2">
-            <button
-              type="button"
-              onMouseEnter={() => setTipHover(true)}
-              onMouseLeave={() => setTipHover(false)}
-              onFocus={() => setTipHover(true)}
-              onBlur={() => setTipHover(false)}
-              aria-describedby="seed-hint"
-              className="border-b border-dotted border-[#8a8c89] text-[0.875rem] leading-[22px] text-[#1a1e19]"
-            >
-              {copy.seedLabel}
-            </button>
+            <span className="text-[0.875rem] leading-[22px] text-[#1a1e19]">{copy.seedLabel}</span>
             <span className="inline-flex h-5 items-center rounded-full border border-[#d6d8d7] px-2 text-[0.75rem] text-[#4b4d4a] tabular-nums">
               {count} / 5
             </span>
 
-            {tipVisible && (
-              <div
-                id="seed-hint"
-                role="tooltip"
-                className="pointer-events-none absolute top-full left-0 z-20 mt-2 w-[205px] rounded-md border border-[#e3e4e3] bg-white p-3 shadow-[0_6px_20px_rgba(26,30,25,0.14)] xl:top-1/2 xl:right-full xl:left-auto xl:mt-0 xl:mr-3 xl:-translate-y-1/2"
-              >
-                <p className="text-[0.75rem] leading-[18px] font-semibold text-[#1a1e19]">{copy.tipTitle}</p>
-                <ul className="mt-1.5 space-y-1">
-                  {copy.tipBad.map((t) => (
-                    <li key={t} className="flex items-center gap-2 text-[0.75rem] leading-[18px] text-[#1a1e19]">
-                      <Cross className="h-3 w-3 shrink-0 text-[#e0342b]" />
-                      {t}
-                    </li>
-                  ))}
-                  {copy.tipGood.map((t) => (
-                    <li key={t} className="flex items-center gap-2 text-[0.75rem] leading-[18px] text-[#1a1e19]">
-                      <Check className="h-3 w-3 shrink-0 text-[#12a06a]" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
 
           <textarea
@@ -197,15 +138,6 @@ export function EmptyState({
           </div>
         </form>
 
-        <div className="mx-auto mt-5 w-full max-w-[688px] border-t border-[#e9eae9]" />
-
-        <p className="mt-5 text-center text-[0.875rem] leading-[22px] text-[#4b4d4a]">
-          {copy.trialBefore}
-          <button type="button" onClick={() => onError(copy.phase2(copy.trialLink))} className="text-[#245ee2] hover:underline">
-            {copy.trialLink}
-          </button>
-          {copy.trialAfter}
-        </p>
       </div>
     </div>
   );

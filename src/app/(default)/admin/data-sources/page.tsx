@@ -143,7 +143,6 @@ export default async function AdminDataSourcesPage({
 
       <Section
         title="Google Search Console（站点级）"
-        description="经营后台的曝光 / 点击 / 点击率 / 排名机会都来自这里；未绑定 OAuth 时可在「流量分析」页用 CSV 报表导入，全部显示「暂不可用」而不是 0"
       >
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={gscConnection ? "good" : "warn"}>
@@ -190,13 +189,12 @@ export default async function AdminDataSourcesPage({
 
       <Section
         title="全部数据源"
-        description="五态：凭据未配置 / 已配置但无法连接 / 已连接尚无数据 / 已同步真实数据 / 上一次同步失败；手动导入成功同样计入真实可用状态"
         meta={`共 ${sources.length} 项`}
       >
         <DataTable columns={columns} rows={sources} rowKey={(s) => s.id} compact />
       </Section>
 
-      <Section title="需要你提供的凭据" description="按优先级排列（配置后无需改代码）">
+      <Section title="需要你提供的凭据">
         <ol className="space-y-2 text-xs text-ink-60">
           <li>
             <span className="font-mono text-ink">ADMIN_EMAILS</span> — owner 邮箱白名单（逗号分隔）。
@@ -216,7 +214,7 @@ export default async function AdminDataSourcesPage({
             <span className="font-mono text-ink">GOOGLE_CLIENT_SECRET</span> /{" "}
             <span className="font-mono text-ink">GSC_TOKEN_ENCRYPTION_KEY</span> — GSC 站点级同步（可选，
             CSV / ZIP 导入已是独立可用路径）。需要新建 OAuth 客户端并登记回调{" "}
-            <span className="font-mono">https://www.seeo.asia/api/admin/gsc/auth/callback</span>。
+            <span className="break-all font-mono">https://www.seeo.asia/api/admin/gsc/auth/callback</span>。
           </li>
           <li>
             <span className="font-mono text-ink">ADSENSE_REFRESH_TOKEN</span>（+ adsense.readonly scope）

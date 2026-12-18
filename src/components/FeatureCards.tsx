@@ -22,9 +22,6 @@ export default function FeatureCards() {
           <h2 className="text-balance font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
             {t("sectionTitle")}
           </h2>
-          <p className="mt-4 text-base text-ink-60 sm:text-lg">
-            {t("sectionSubtitle")}
-          </p>
         </div>
 
         {/* 卡片网格 */}
@@ -53,13 +50,10 @@ export default function FeatureCards() {
                 ) : null}
               </div>
 
-              {/* 标题 + 描述 */}
+              {/* 标题 */}
               <h3 className="mt-5 font-display text-xl font-semibold text-ink">
                 {f.title}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-60">
-                {f.desc}
-              </p>
 
               {/* 功能点 */}
               <ul className="mt-5 space-y-2">

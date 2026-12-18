@@ -28,7 +28,6 @@ export default async function ContactPage() {
         <h1 className="font-mono text-3xl font-semibold text-ink mb-8">{t("title")}</h1>
         <div className="space-y-6 text-ink-60 leading-relaxed">
           <section>
-            <p>{t("intro")}</p>
           </section>
           <section>
             <h2 className="font-mono text-lg font-semibold text-ink mb-2">{t("sections.email")}</h2>
@@ -41,7 +40,6 @@ export default async function ContactPage() {
                 support@seeo.asia
               </a>
             </p>
-            <p className="mt-2">{t("emailNote")}</p>
           </section>
           <section>
             <h2 className="font-mono text-lg font-semibold text-ink mb-2">{t("sections.response")}</h2>

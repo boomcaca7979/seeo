@@ -155,12 +155,21 @@ describe("4. route 实际使用的 code 都在 catalog 内", () => {
   });
 
   it("BUG-44：SSRF 拦截必须带机器可辨 reason，供路由选 code", () => {
+    // 单一来源化（One-Shot 收尾）：形态抛点移至 net-guard.assertUrlShapeSafety，
+    // index.validateUrlSafety 委托并把 SsrfBlockedError.reason 映射为 CrawlError reason
+    const guardSrc = readFileSync(join(process.cwd(), "src/lib/crawl/net-guard.ts"), "utf8");
     const src = readFileSync(join(process.cwd(), "src/lib/crawl/index.ts"), "utf8");
     expect(src).toContain('export type CrawlErrorReason = "malformed" | "scheme" | "private_host"');
-    expect((src.match(/"private_host"\)/g) ?? []).length).toBe(3);
-    expect(src).toContain('"malformed")');
-    // scheme 有两个抛点：SSRF 白名单 + 手输地址的协议预检
-    expect((src.match(/"scheme"\)/g) ?? []).length).toBe(2);
+    // net-guard 形态层：localhost / IPv4 字面量 / IPv6 字面量 / 内部域名后缀 = 4 处 private_host
+    //（第 5 处是 SsrfBlockedError 构造函数的默认 reason 参数）+ scheme 白名单
+    expect((guardSrc.match(/"private_host"\)/g) ?? []).length).toBe(5);
+    expect((guardSrc.match(/"scheme"\)/g) ?? []).length).toBe(1);
+    expect(guardSrc).toContain('"malformed")');
+    // index 委托层：SsrfBlockedError.reason 原样透传为 CrawlError reason（路由选 code 依据不变）
+    expect(src).toContain("assertUrlShapeSafety(rawUrl)");
+    expect(src).toContain("e.reason");
+    // scheme 有两个抛点：SSRF 白名单（net-guard）+ 手输地址的协议预检（index）
+    expect((src.match(/"scheme"\)/g) ?? []).length).toBe(1);
     expect(src).toContain("export function assertSupportedUserScheme");
   });
 });

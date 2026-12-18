@@ -275,7 +275,6 @@ function KeywordSavedInner() {
       <Toast />
 
       <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("title")}</h1>
-      <p className="mt-1 font-sans text-sm text-ink-60">{t("subtitle")}</p>
 
       {/* Tab 导航 */}
       <div className="mt-5 border-b border-line" role="tablist" aria-label={t("tablistLabel")}>
@@ -339,7 +338,6 @@ function KeywordSavedInner() {
           ) : tracked.length === 0 ? (
             <div className="mt-4 rounded-lg border border-dashed border-line py-12 text-center">
               <div className="font-sans text-sm font-medium text-ink">{t("trackedEmptyTitle")}</div>
-              <p className="mx-auto mt-1 max-w-md font-sans text-xs text-ink-40">{t("trackedEmptyHint")}</p>
               <Link href="/app/keyword-magic" className="btn-primary mt-4 inline-flex h-9 px-4 text-sm">{t("trackedEmptyAction")}</Link>
             </div>
           ) : (
@@ -422,7 +420,6 @@ function KeywordSavedInner() {
                   ))}
                 </div>
               </div>
-              <p className="mt-3 font-sans text-xs text-ink-40">{t("trackedNote")}</p>
             </>
           )}
         </section>
@@ -431,8 +428,7 @@ function KeywordSavedInner() {
       {/* ===== 关键词分组 ===== */}
       {tab === "groups" && (
         <section className="mt-4">
-          <div className="flex items-center justify-between">
-            <p className="font-sans text-xs text-ink-40">{t("groupsHint")}</p>
+          <div className="flex justify-end">
             <Link href="/app/keyword-strategy" className={`font-sans text-xs hover:underline ${RK_LINK_CLASS}`}>
               {t("goStrategy")}
             </Link>
@@ -449,7 +445,6 @@ function KeywordSavedInner() {
           ) : groups.length === 0 ? (
             <div className="mt-4 rounded-lg border border-dashed border-line py-12 text-center">
               <div className="font-sans text-sm font-medium text-ink">{t("groupsEmptyTitle")}</div>
-              <p className="mx-auto mt-1 max-w-md font-sans text-xs text-ink-40">{t("groupsEmptyHint")}</p>
               <Link href="/app/keyword-strategy" className="btn-primary mt-4 inline-flex h-9 px-4 text-sm">{t("groupsEmptyAction")}</Link>
             </div>
           ) : (
@@ -504,7 +499,6 @@ function KeywordSavedInner() {
       {/* ===== 历史研究 ===== */}
       {tab === "researches" && (
         <section className="mt-4">
-          <p className="font-sans text-xs text-ink-40">{t("researchesHint")}</p>
           {researchesLoading ? (
             <p className="mt-4 font-sans text-xs text-ink-40">{tc("loading")}</p>
           ) : researchesError ? (
@@ -517,7 +511,6 @@ function KeywordSavedInner() {
           ) : researches.length === 0 ? (
             <div className="mt-4 rounded-lg border border-dashed border-line py-12 text-center">
               <div className="font-sans text-sm font-medium text-ink">{t("researchesEmptyTitle")}</div>
-              <p className="mx-auto mt-1 max-w-md font-sans text-xs text-ink-40">{t("researchesEmptyHint")}</p>
               <Link href="/app/keyword-overview" className="btn-primary mt-4 inline-flex h-9 px-4 text-sm">{t("researchesEmptyAction")}</Link>
             </div>
           ) : (

@@ -292,9 +292,6 @@ export function TopicalOverviewCard({
           <span className="shrink-0 text-[0.8125rem] text-[#6b6c6b]">
             {topics.length} topics, {keywordCount} keywords
           </span>
-          <span className="hidden shrink-0 text-[0.75rem] text-[#8a8c89] xl:inline">
-            {hasVolume ? "气泡面积 = 主题搜索量" : "气泡面积 = 关键词数量（无搜索量数据）"}
-          </span>
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <button type="button" onClick={onHelp} className="text-[0.8125rem] text-[#245ee2] hover:underline">
@@ -421,7 +418,6 @@ export function StatTiles({
             type="button"
             onClick={() => onSelect(isActive ? null : tile.id)}
             aria-pressed={isActive}
-            title={tile.reason}
             disabled={!tile.available}
             className={`flex min-h-20 flex-col justify-start gap-1 px-4 py-2 text-left ${
               isActive ? "bg-[#eaeef6] ring-1 ring-[#8796ef] ring-inset" : "bg-white hover:bg-[#f7f8f7]"
@@ -432,7 +428,7 @@ export function StatTiles({
               <span className="text-[0.9375rem] font-semibold text-[#1a1e19]">{tile.label}</span>
               <span className="text-[0.9375rem] text-[#4b4d4a]">{tile.available ? tile.count : "—"}</span>
             </div>
-            <p className="text-[0.8125rem] leading-[18px] text-[#4b4d4a]">{tile.available ? tile.desc : tile.reason}</p>
+            {!tile.available && <p className="text-[0.8125rem] leading-[18px] text-[#4b4d4a]">{tile.reason}</p>}
           </button>
         );
       })}

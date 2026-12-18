@@ -265,11 +265,6 @@ export default function AuthForm({ mode }: AuthFormProps) {
           <h1 className="mt-6 text-center font-display text-xl font-semibold text-ink">
             {isSignup ? t("signupTitle") : t("loginTitle")}
           </h1>
-          <p className="mt-2 text-center font-sans text-sm text-ink-60">
-            {isSignup
-              ? t("signupSubtitle")
-              : t("loginSubtitle")}
-          </p>
 
           {/* 表单 */}
           {/* noValidate：type="email" 的原生约束校验会在提交前拦下请求，

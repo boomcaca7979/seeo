@@ -18,6 +18,8 @@ interface DomainSelectProps {
   className?: string;
   /** 可访问名覆盖：调用方已有语义不同的可见标签时使用；缺省见 BUG-43 注释。 */
   label?: string;
+  /** 访客场景：没有 Project 列表属正常状态，加载失败不得渲染红色错误提示 */
+  suppressProjectLoadError?: boolean;
 }
 
 const MANUAL_KEY = "__manual__";
@@ -26,7 +28,7 @@ const MANUAL_KEY = "__manual__";
  * 域名选择器：项目下拉 + 手动输入切换。
  * 挂载时 fetch /api/projects，无项目时直接渲染文本输入框。
  */
-export default function DomainSelect({ value, onChange, placeholder, className, label }: DomainSelectProps) {
+export default function DomainSelect({ value, onChange, placeholder, className, label, suppressProjectLoadError }: DomainSelectProps) {
   const t = useTranslations("dashboard.shared.domainSelect");
   // 控制台内由 ActiveProjectContext 提供项目列表与"当前项目"；
   // 单独渲染（测试、控制台外）时 ctx 为 null，走下面的既有降级路径。
@@ -42,6 +44,7 @@ export default function DomainSelect({ value, onChange, placeholder, className, 
   // onChange 通常是调用方的内联箭头函数：把它放进 ref，取数回调才能保持稳定，
   // 否则每次父级 render 都会重建 loadProjects → 重新发一次 /api/projects。
   const onChangeRef = useRef(onChange);
+  const suppressErrorRef = useRef(!!suppressProjectLoadError);
   const controllerRef = useRef<AbortController | null>(null);
 
   // 渲染期禁止写 ref（react-compiler 规则），在 effect 中同步
@@ -52,6 +55,10 @@ export default function DomainSelect({ value, onChange, placeholder, className, 
   useEffect(() => {
     onChangeRef.current = onChange;
   });
+
+  useEffect(() => {
+    suppressErrorRef.current = !!suppressProjectLoadError;
+  }, [suppressProjectLoadError]);
 
   // ref 同步放在 effect 里（渲染期写 ref 违反 react-compiler 规则）
   useEffect(() => {
@@ -80,7 +87,16 @@ export default function DomainSelect({ value, onChange, placeholder, className, 
         setLoading(false);
         return;
       }
-      // 独立渲染（无 Provider）：走共享取数入口，并发调用自动合并为一次请求
+      // Provider 已完成加载但列表为空（访客 / 确实无项目）：直接用空列表，
+      // 不再二次请求 /api/projects；访客不渲染红色 API 错误。
+      if (shared && !shared.loading) {
+        setFailed(shared.failed && !suppressErrorRef.current);
+        setProjects([]);
+        setManual(true);
+        setLoading(false);
+        return;
+      }
+      // 独立渲染（无 Provider / Provider 仍在加载）：走共享取数入口，并发调用自动合并为一次请求
       const json = await loadProjectList();
       // 复位只在响应回来后做：effect 体里同步 setState 会触发级联渲染
       setFailed(false);
@@ -97,14 +113,14 @@ export default function DomainSelect({ value, onChange, placeholder, className, 
           setManual(true);
         }
       } else {
-        // 非 200 或返回格式异常 → 降级为手动输入，并如实标记失败
+        // 非 200 或返回格式异常 → 降级为手动输入，并如实标记失败（访客 401 不提示错误）
         setManual(true);
-        setFailed(true);
+        setFailed(!suppressErrorRef.current);
       }
     } catch {
       // 网络错误/超时/abort → 降级为手动输入，不要停留在 loading
       setManual(true);
-      setFailed(true);
+      setFailed(!suppressErrorRef.current);
     } finally {
       clearTimeout(timeoutId);
       setLoading(false);

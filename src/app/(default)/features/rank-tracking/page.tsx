@@ -69,10 +69,9 @@ export default async function RankTrackingFeaturePage() {
 
       <div className="doc-shell px-6 py-16">
         <span className="font-mono text-xs text-brand">{s("eyebrow")}</span>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink mb-2">
+        <h1 className="mt-3 mb-12 font-display text-3xl font-semibold text-ink">
           {t("title")}
         </h1>
-        <p className="font-sans text-sm text-ink-60 mb-12">{t("subtitle")}</p>
 
         {/* 01 What it does */}
         <section className="mb-14">
@@ -136,9 +135,6 @@ export default async function RankTrackingFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("tracks.intro")}
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {tracks.map((item) => (
               <div key={item.name} className="card-a p-4">
@@ -158,9 +154,6 @@ export default async function RankTrackingFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("monitoring.intro")}
-          </p>
           <div className="space-y-3">
             {monitoring.map((item) => (
               <div key={item.name} className="card-a p-4">
@@ -180,9 +173,6 @@ export default async function RankTrackingFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("reading.intro")}
-          </p>
           <div className="space-y-3">
             {reading.map((item) => (
               <div key={item.name} className="card-a p-4">
@@ -202,9 +192,6 @@ export default async function RankTrackingFeaturePage() {
             </h2>
             <div className="hairline flex-1" />
           </div>
-          <p className="font-sans text-sm leading-relaxed text-ink-80 mb-4">
-            {t("workflow.intro")}
-          </p>
           <div className="space-y-3">
             {workflow.map((step) => (
               <div key={step.n} className="card-a p-4">
@@ -276,9 +263,6 @@ export default async function RankTrackingFeaturePage() {
               <h3 className="mt-1 font-display text-sm font-semibold text-ink">
                 {t(`related.${slug === "seo-audit" ? "seoAudit" : slug === "backlink-analysis" ? "backlinks" : "keywordResearch"}.title`)}
               </h3>
-              <p className="mt-1 font-sans text-xs text-ink-60">
-                {t(`related.${slug === "seo-audit" ? "seoAudit" : slug === "backlink-analysis" ? "backlinks" : "keywordResearch"}.desc`)}
-              </p>
             </Link>
           ))}
         </div>
@@ -291,13 +275,11 @@ export default async function RankTrackingFeaturePage() {
           >
             <span className="font-mono text-xs text-brand">{s("guideCard")}</span>
             <h3 className="mt-1 font-display text-sm font-semibold text-ink">{t("guide.title")}</h3>
-            <p className="mt-1 font-sans text-xs text-ink-60">{t("guide.desc")}</p>
           </Link>
         </div>
 
         <div className="mt-8 card-a p-6 text-center">
           <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
-          <p className="font-sans text-sm text-ink-60 mb-4">{t("cta.subtitle")}</p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary inline-block px-6 py-2">
               {s("cta.signup")}

@@ -3,6 +3,7 @@
 // SeeO 不向 Creem 传金额，只记录自己的期望金额用于 webhook 校验。
 
 import type { CreemConfig } from "./config";
+import { recordProviderUsage } from "@/lib/observability/provider-usage";
 
 export interface CreemCheckoutParams {
   /** Creem 产品 ID（服务端常量映射，非前端输入） */
@@ -55,6 +56,16 @@ export async function createCreemCheckout(
   }
 
   let res: Response;
+  const t0 = Date.now();
+  const usageBase = {
+    provider: "creem" as const,
+    module: "payment",
+    operation: "create_checkout",
+    userId: (params.metadata?.user_id as string | undefined) ?? null,
+    requestId: params.requestId ?? null,
+    httpRequests: 1,
+    externalTasks: 1,
+  };
   try {
     res = await fetch(`${config.apiBase}/checkouts`, {
       method: "POST",
@@ -66,6 +77,7 @@ export async function createCreemCheckout(
       signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
+    await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
     throw new CreemApiError(
       `Creem API 网络错误: ${err instanceof Error ? err.message : String(err)}`,
       0
@@ -73,6 +85,7 @@ export async function createCreemCheckout(
   }
 
   if (!res.ok) {
+    await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
     const text = await res.text().catch(() => "");
     throw new CreemApiError(
       `Creem API ${res.status}: ${text.slice(0, 500)}`,
@@ -85,7 +98,9 @@ export async function createCreemCheckout(
     checkout_url?: string;
   } | null;
   if (!json?.id || !json?.checkout_url) {
+    await recordProviderUsage({ ...usageBase, outcome: "failure", durationMs: Date.now() - t0 });
     throw new CreemApiError("Creem API 响应缺少 id / checkout_url", res.status);
   }
+  await recordProviderUsage({ ...usageBase, outcome: "success", durationMs: Date.now() - t0 });
   return { id: json.id, checkoutUrl: json.checkout_url };
 }
