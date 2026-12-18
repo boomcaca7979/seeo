@@ -99,7 +99,9 @@ export interface SeoApiError {
   error: string;
   code: "QUOTA_EXCEEDED" | "INVALID_KEY" | "UPSTREAM_ERROR" | "TIMEOUT" | "BAD_REQUEST"
     // 上游 SERP 服务（如 SerpApi 账户）自身额度耗尽——非用户套餐配额，升级不可解除
-    | "UPSTREAM_QUOTA";
+    | "UPSTREAM_QUOTA"
+    // 服务端 SerpApi 开关（SERPAPI_ENABLED）未显式开启：优雅降级，不发起请求
+    | "PROVIDER_DISABLED";
 }
 
 /** 统一成功响应外壳（带用量字段） */

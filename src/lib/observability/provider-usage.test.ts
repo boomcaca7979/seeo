@@ -38,6 +38,7 @@ beforeAll(async () => {
   delete process.env.TURSO_AUTH_TOKEN;
   process.env.SEO_SQLITE_DB_PATH = path.join(tmpDir, "usage.db");
   process.env.SERPAPI_KEY = "test-serpapi-key";
+  process.env.SERPAPI_ENABLED = "true";
   process.env.DATAFORSEO_LOGIN = "test-dfs-login";
   process.env.DATAFORSEO_PASSWORD = "test-dfs-password";
   vi.resetModules();

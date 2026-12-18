@@ -197,7 +197,7 @@ export default async function AdminDataSourcesPage({
       <Section title="需要你提供的凭据">
         <ol className="space-y-2 text-xs text-ink-60">
           <li>
-            <span className="font-mono text-ink">ADMIN_EMAILS</span> — owner 邮箱白名单（逗号分隔）。
+            <span className="font-mono text-ink">ADMIN_USER_IDS</span> — owner Auth User ID 白名单（逗号分隔）。
             未配置时 Owner Console 完全关闭（fail-closed）。
           </li>
           <li>

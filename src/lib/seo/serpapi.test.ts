@@ -31,6 +31,7 @@ function okResponse(body: unknown) {
 
 beforeEach(() => {
   vi.stubEnv("SERPAPI_KEY", "test-key");
+  vi.stubEnv("SERPAPI_ENABLED", "true");
 });
 
 afterEach(() => {
@@ -597,5 +598,50 @@ describe("P7 Trends 真实响应形状（value 字符串 → extracted_value 回
       "GEO_MAP_0"
     );
     expect(result.geoInterest).toEqual([{ geoName: "California", value: 100, extractedValue: 100 }]);
+  });
+});
+
+describe("SERPAPI_ENABLED 总开关（R27 默认关闭）", () => {
+  it("未显式设为 true：即使配置了 SERPAPI_KEY 也不启用、不发起任何请求", async () => {
+    vi.stubEnv("SERPAPI_ENABLED", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { isSerpApiEnabled, isSerpApiConfigured, assertSerpApiConfigured, serpApiProvider } =
+      await import("./serpapi");
+    expect(isSerpApiEnabled()).toBe(false);
+    expect(isSerpApiConfigured()).toBe(false);
+    expect(() => assertSerpApiConfigured()).toThrowError(
+      expect.objectContaining({ code: "PROVIDER_DISABLED" })
+    );
+    await expect(
+      serpApiProvider.searchSerp({ keyword: "test", location: "中国", device: "PC" })
+    ).rejects.toMatchObject({ code: "PROVIDER_DISABLED" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("非严格 true（'1' / 'TRUE' / 'yes'）均保持关闭", async () => {
+    for (const v of ["1", "TRUE", "true ", "yes"]) {
+      vi.stubEnv("SERPAPI_ENABLED", v);
+      const { isSerpApiEnabled, isSerpApiConfigured } = await import("./serpapi");
+      expect(isSerpApiEnabled()).toBe(false);
+      expect(isSerpApiConfigured()).toBe(false);
+    }
+  });
+
+  it("开关开启但缺失 SERPAPI_KEY → INVALID_KEY（区别于开关关闭）", async () => {
+    vi.stubEnv("SERPAPI_ENABLED", "true");
+    vi.stubEnv("SERPAPI_KEY", "");
+    const { assertSerpApiConfigured } = await import("./serpapi");
+    expect(() => assertSerpApiConfigured()).toThrowError(
+      expect.objectContaining({ code: "INVALID_KEY" })
+    );
+  });
+
+  it("开关显式开启且配置 KEY → configured", async () => {
+    vi.stubEnv("SERPAPI_ENABLED", "true");
+    vi.stubEnv("SERPAPI_KEY", "test-key");
+    const { isSerpApiEnabled, isSerpApiConfigured } = await import("./serpapi");
+    expect(isSerpApiEnabled()).toBe(true);
+    expect(isSerpApiConfigured()).toBe(true);
   });
 });

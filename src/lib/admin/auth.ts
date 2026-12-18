@@ -1,17 +1,24 @@
 // ===== Owner Console 授权层（/admin）=====
 //
-// 设计原则（与任务要求一致）：
-//   1. **不新增第二套登录系统**：完全复用现有 Supabase Auth 会话
-//      （`createServer().auth.getUser()`）。owner 身份 = 明确授权的邮箱白名单。
-//   2. **fail-closed**：未配置 ADMIN_EMAILS、未登录、邮箱不在白名单、
+// 设计原则（R27 安全收口）：
+//   1. **身份绑定不可伪造的 Auth User ID**：管理员白名单是服务端环境变量
+//      `ADMIN_USER_IDS`（逗号分隔的 Supabase Auth UUID）。邮箱字符串（即使
+//      与 ADMIN_EMAILS 相同、即使邮箱已确认）一律不授予管理员权限——
+//      mailer_autoconfirm=true 下邮箱可以被任意注册者占用，不能作为身份凭据。
+//   2. 不信任 user_metadata / 客户端提交的邮箱、角色或 User ID；用户身份只
+//      来自服务端校验过的 Supabase Auth 会话（`auth.getUser()`）。
+//   3. **fail-closed**：未配置 ADMIN_USER_IDS、未登录、User ID 不在白名单、
 //      或鉴权被关闭（演示模式）—— 一律拒绝。绝不出现"配置缺失即放开"。
-//   3. 页面用 `requireAdminPage()`（重定向），API 用 `requireAdminApi()`（返回状态码）。
+//   4. 页面用 `checkAdmin()`；API 用 `checkAdmin()` 返回状态码。
+//   5. 首次 Owner 初始化：Owner 注册普通账户后，在服务端配置
+//      `ADMIN_USER_IDS=<该账户 Auth User ID>`（或由服务端管理员写入）；
+//      不提供任何公开提权接口，也不需要（不允许）永久 bootstrap 入口。
 
 import { createServer } from "@/lib/supabase/server";
 import { isAuthEnabled } from "@/lib/auth-config";
 
-/** 白名单环境变量名（逗号分隔的邮箱） */
-export const ADMIN_EMAILS_ENV = "ADMIN_EMAILS";
+/** 管理员用户 ID 白名单环境变量名（逗号分隔的 Supabase Auth UUID） */
+export const ADMIN_USER_IDS_ENV = "ADMIN_USER_IDS";
 
 export interface AdminIdentity {
   userId: string;
@@ -27,30 +34,36 @@ export type AdminDenyCode =
   | "AUTH_REQUIRED"
   | "NOT_AN_ADMIN";
 
-/** 解析 ADMIN_EMAILS 白名单（小写、去空、去重） */
-export function getAdminEmails(raw: string | undefined = process.env[ADMIN_EMAILS_ENV]): string[] {
+/** Supabase Auth User ID 形态（UUID）。非 UUID 条目（例如误填的邮箱）一律忽略。 */
+const AUTH_USER_ID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 解析 ADMIN_USER_IDS 白名单（去空、去重、统一小写；只保留 UUID 形态的 Auth User ID） */
+export function getAdminUserIds(raw: string | undefined = process.env[ADMIN_USER_IDS_ENV]): string[] {
   return [
     ...new Set(
       (raw ?? "")
         .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean)
+        .map((id) => id.trim().toLowerCase())
+        .filter((id) => AUTH_USER_ID_RE.test(id))
     ),
   ];
 }
 
 /** 白名单是否已配置（false 时 /admin 完全关闭） */
 export function isAdminConfigured(raw?: string): boolean {
-  return getAdminEmails(raw).length > 0;
+  return getAdminUserIds(raw).length > 0;
 }
 
-/** 邮箱是否在 owner 白名单内（大小写不敏感；空值恒 false） */
-export function isAdminEmail(
-  email: string | null | undefined,
+/** User ID 是否在管理员白名单内（空值 / 非 UUID 形态恒 false） */
+export function isAdminUserId(
+  userId: string | null | undefined,
   raw?: string
 ): boolean {
-  if (!email) return false;
-  return getAdminEmails(raw).includes(email.trim().toLowerCase());
+  if (!userId) return false;
+  const normalized = userId.trim().toLowerCase();
+  if (!AUTH_USER_ID_RE.test(normalized)) return false;
+  return getAdminUserIds(raw).includes(normalized);
 }
 
 /** 读取当前会话身份（未登录 / 鉴权关闭返回 null） */
@@ -60,9 +73,11 @@ export async function getCurrentIdentity(): Promise<AdminIdentity | null> {
     const supabase = await createServer();
     const {
       data: { user },
+      error,
     } = await supabase.auth.getUser();
-    if (!user?.email) return null;
-    return { userId: user.id, email: user.email };
+    if (error || !user?.id) return null;
+    // 邮箱仅用于界面展示 / reviewed_by 审计标签；授权只看 userId，绝不看邮箱
+    return { userId: user.id, email: user.email ?? user.id };
   } catch {
     return null;
   }
@@ -78,7 +93,7 @@ export async function checkAdmin(): Promise<AdminGuardResult> {
       ok: false,
       status: 503,
       code: "ADMIN_NOT_CONFIGURED",
-      error: `Owner Console 未启用：请配置 ${ADMIN_EMAILS_ENV}（逗号分隔的 owner 邮箱）。`,
+      error: `Owner Console 未启用：请配置 ${ADMIN_USER_IDS_ENV}（逗号分隔的 Auth User ID）。`,
     };
   }
   const identity = await getCurrentIdentity();
@@ -90,7 +105,7 @@ export async function checkAdmin(): Promise<AdminGuardResult> {
       error: "请先使用 owner 账号登录。",
     };
   }
-  if (!isAdminEmail(identity.email)) {
+  if (!isAdminUserId(identity.userId)) {
     return {
       ok: false,
       status: 403,

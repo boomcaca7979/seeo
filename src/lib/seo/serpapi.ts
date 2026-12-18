@@ -249,17 +249,44 @@ function domainToUnicode(hostname: string): string {
  * 错误契约一致：INVALID_KEY / QUOTA_EXCEEDED / UPSTREAM_ERROR / TIMEOUT。
  */
 /**
- * 是否已配置 SerpApi 凭据。
- * 供 service 层在**扣减用户额度之前**做配置预检：凭据缺失属平台配置错误，
+ * SerpApi 总开关（R27 成本边界）：
+ * 只有服务端显式配置 `SERPAPI_ENABLED=true`（可信环境变量）才允许任何
+ * 真实 SerpApi 请求；默认关闭——即使配置了 SERPAPI_KEY 也不会自动调用。
+ * 缓存读取不在此开关范围内（关闭后仍可读既有缓存，零外部请求）。
+ */
+export function isSerpApiEnabled(): boolean {
+  return process.env.SERPAPI_ENABLED === "true";
+}
+
+/**
+ * 是否已配置且启用 SerpApi。
+ * 供 service 层在**扣减用户额度之前**做配置预检：未启用/凭据缺失属平台配置，
  * 用户拿不到任何数据，不得因此消耗用户的套餐额度。
  */
 export function isSerpApiConfigured(): boolean {
-  return Boolean(process.env.SERPAPI_KEY);
+  return isSerpApiEnabled() && Boolean(process.env.SERPAPI_KEY);
 }
 
-/** 未配置凭据时抛出明确的配置错误（401 INVALID_KEY），不发起任何网络请求 */
+/** 未启用/未配置凭据时抛出明确错误，不发起任何网络请求 */
 export function assertSerpApiConfigured(): void {
-  if (!isSerpApiConfigured()) {
+  if (!isSerpApiEnabled()) {
+    const ctx = currentProviderContext();
+    void recordProviderUsage({
+      provider: "serpapi",
+      module: ctx?.module ?? "serpapi",
+      operation: "preflight",
+      userId: ctx?.userId ?? null,
+      requestId: ctx?.requestId ?? null,
+      outcome: "unconfigured",
+      httpRequests: 0,
+      externalTasks: 0,
+    });
+    throw new SeoProviderError(
+      "PROVIDER_DISABLED",
+      "SerpApi 未启用（SERPAPI_ENABLED 默认关闭），本次不发起外部请求"
+    );
+  }
+  if (!process.env.SERPAPI_KEY) {
     const ctx = currentProviderContext();
     void recordProviderUsage({
       provider: "serpapi",

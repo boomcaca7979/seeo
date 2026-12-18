@@ -219,10 +219,9 @@ describe("6. billing-error-client locale 解析", () => {
 describe("7. BUG-40：SeoProviderError 透传 code 必须本地化，禁止回显上游原文", () => {
   // 从 provider.ts 提取 code 联合类型（单一来源）；新增上游 code 而未补文案时本测试即失败。
   const providerSrc = readFileSync(join(process.cwd(), "src/lib/seo/provider.ts"), "utf8");
-  const unionLine = providerSrc
-    .split("\n")
-    .find((line) => /^\s*code:\s*"[A-Z_]+".*;$/.test(line));
-  const providerCodes = [...(unionLine?.matchAll(/"([A-Z_]+)"/g) ?? [])].map((m) => m[1]);
+  const unionMatch = providerSrc.match(/export type SeoProviderErrorCode\s*=([\s\S]*?);/);
+  const unionBlock = unionMatch?.[1] ?? "";
+  const providerCodes = [...unionBlock.matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]);
 
   it(" SeoProviderError code 联合类型可解析且覆盖 5 个上游 code", () => {
     expect(providerCodes.length).toBeGreaterThanOrEqual(5);

@@ -36,7 +36,8 @@ export function serpApiErrorResponse(e: unknown): NextResponse<SerpApiErrorRespo
       e.code === "INVALID_KEY" ? 401 :
       e.code === "QUOTA_EXCEEDED" ? 429 :
       e.code === "TIMEOUT" ? 504 :
-      e.code === "BAD_REQUEST" ? 400 : 502;
+      e.code === "BAD_REQUEST" ? 400 :
+      e.code === "PROVIDER_DISABLED" ? 503 : 502;
     const code = e.code === "QUOTA_EXCEEDED" ? "UPSTREAM_QUOTA" : e.code;
     return NextResponse.json<SerpApiErrorResponseBody>({ error: e.message, code }, { status });
   }

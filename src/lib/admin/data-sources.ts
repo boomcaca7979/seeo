@@ -329,13 +329,13 @@ export async function getDataSourceStatuses(): Promise<DataSourceStatus[]> {
     ...adsStatuses,
     {
       id: "admin-allowlist",
-      label: "Owner 白名单（ADMIN_EMAILS）",
+      label: "Owner 白名单（ADMIN_USER_IDS）",
       configured: adminAllowlist,
       state: adminAllowlist ? "connected-no-data" : "not-configured",
-      missing: adminAllowlist ? [] : ["ADMIN_EMAILS"],
+      missing: adminAllowlist ? [] : ["ADMIN_USER_IDS"],
       hint: adminAllowlist
         ? "已配置。非白名单账号访问 /admin 会被拒绝。"
-        : "未配置 → Owner Console 完全关闭（fail-closed）。请设置逗号分隔的 owner 邮箱。",
+        : "未配置 → Owner Console 完全关闭（fail-closed）。请设置逗号分隔的 Owner Auth User ID（UUID）。",
       lastSyncAt: null,
       localRows: null,
       lastSuccess: null,

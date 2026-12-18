@@ -25,11 +25,20 @@ export interface SeoProvider {
   checkRank(params: RankQueryParams): Promise<RankResult>;
 }
 
+/** Provider 错误码（PROVIDER_DISABLED = 服务端开关默认关闭，不发起外部请求） */
+export type SeoProviderErrorCode =
+  | "QUOTA_EXCEEDED"
+  | "INVALID_KEY"
+  | "UPSTREAM_ERROR"
+  | "TIMEOUT"
+  | "BAD_REQUEST"
+  | "PROVIDER_DISABLED";
+
 /** 自定义错误：携带 code 便于 API 路由映射 HTTP 状态 */
 export class SeoProviderError extends Error {
-  code: "QUOTA_EXCEEDED" | "INVALID_KEY" | "UPSTREAM_ERROR" | "TIMEOUT" | "BAD_REQUEST";
+  code: SeoProviderErrorCode;
   constructor(
-    code: "QUOTA_EXCEEDED" | "INVALID_KEY" | "UPSTREAM_ERROR" | "TIMEOUT" | "BAD_REQUEST",
+    code: SeoProviderErrorCode,
     message: string
   ) {
     super(message);

@@ -2,7 +2,7 @@
 // Owner 审核历史身份认领申请（策略 B）。
 //
 // 安全边界：
-//   - checkAdmin() fail-closed（ADMIN_EMAILS 白名单 + Supabase 会话）；
+//   - checkAdmin() fail-closed（ADMIN_USER_IDS 白名单 + Supabase 会话）；
 //   - reviewed_by 一律取服务端解析的管理员身份，绝不信任客户端字段；
 //   - 审批走 0017 RPC（原子：申请状态 + identity_map 写入同事务）；
 //   - B 级必须 review note；旧身份必须是 UUID（拒绝 guest/demo/任意字符串）。

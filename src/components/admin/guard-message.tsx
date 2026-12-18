@@ -7,7 +7,7 @@
 // 取数之前调用 checkAdmin()，未通过时只返回本组件（不含任何经营数据）。
 
 import { Badge, Card } from "@/components/admin/ui";
-import { ADMIN_EMAILS_ENV } from "@/lib/admin/auth";
+import { ADMIN_USER_IDS_ENV } from "@/lib/admin/auth";
 
 export default function AdminGuardMessage({
   code,
@@ -26,8 +26,8 @@ export default function AdminGuardMessage({
         <p className="mt-2 text-sm text-ink-60">{error}</p>
         {code === "ADMIN_NOT_CONFIGURED" ? (
           <pre className="mt-4 overflow-x-auto rounded-md border border-line bg-line-soft px-3 py-2 text-xs text-ink-60">
-{`# 配置 owner 白名单（逗号分隔）
-${ADMIN_EMAILS_ENV}=you@example.com`}
+{`# 配置 owner 白名单（逗号分隔的 Auth User ID）
+${ADMIN_USER_IDS_ENV}=<auth-user-uuid>`}
           </pre>
         ) : null}
       </Card>

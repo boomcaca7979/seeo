@@ -16,8 +16,8 @@ function makeAuth(overrides: Partial<AuthResult> & { identity?: UserIdentityCont
     identity: {
       authUserId: "11111111-2222-4333-8444-555555555555",
       legacyUserId: null,
-      tursoUserId: "11111111-2222-4333-8444-555555555555",
-      mappingStatus: "unmapped",
+      tursoUserId: "99999999-8888-4777-8666-555555555555",
+      mappingStatus: "native",
       tursoAvailable: true,
     },
     ...overrides,
@@ -25,13 +25,14 @@ function makeAuth(overrides: Partial<AuthResult> & { identity?: UserIdentityCont
 }
 
 describe("requireTursoIdentity", () => {
-  it("unmapped 用户 → ok，userId = authUserId", () => {
+  it("native 新用户 → ok，userId = 独立随机 tursoUserId（≠ authUserId）", () => {
     const r = requireTursoIdentity(makeAuth({}));
     expect(r).toEqual({
       ok: true,
-      userId: "11111111-2222-4333-8444-555555555555",
-      mappingStatus: "unmapped",
+      userId: "99999999-8888-4777-8666-555555555555",
+      mappingStatus: "native",
     });
+    expect(r.ok && r.userId).not.toBe("11111111-2222-4333-8444-555555555555");
   });
 
   it("active 映射用户 → ok，userId = 旧 UUID", () => {

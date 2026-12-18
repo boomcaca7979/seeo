@@ -4824,6 +4824,7 @@
     "QUOTA_EXCEEDED": "Monthly API quota exhausted ({used}/{limit}). Resets on the 1st of next month.",
     "QUOTA_EXCEEDED_DAILY": "Daily API quota used up ({used}/{limit}). Resets tomorrow.",
     "UPSTREAM_QUOTA": "The data provider's quota is temporarily exhausted. Please try again later.",
+    "PROVIDER_DISABLED": "Search data is currently disabled by default; related features are unavailable right now. Free audits and reports are unaffected.",
     "INVALID_KEY": "This deployment's search data provider key is not valid, so results are unavailable right now. Please try again later or contact support.",
     "FREE_QUOTA_EXCEEDED": "Monthly free quota exhausted. Resets on the 1st of next month.",
     "FEATURE_NOT_AVAILABLE": "Your current plan ({plan}) does not include this feature: {feature}.",

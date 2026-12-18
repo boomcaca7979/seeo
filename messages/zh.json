@@ -4817,6 +4817,7 @@
     "QUOTA_EXCEEDED": "本月 API 额度已用尽（{used}/{limit}），下月 1 日自动重置",
     "QUOTA_EXCEEDED_DAILY": "今日 API 额度已用尽（{used}/{limit}），明日自动重置",
     "UPSTREAM_QUOTA": "数据服务额度暂时用尽，请稍后再试",
+    "PROVIDER_DISABLED": "搜索数据服务当前未启用（默认关闭），相关内容暂不可用；免费审计与报告功能不受影响。",
     "INVALID_KEY": "当前部署的搜索数据服务密钥无效，暂时无法返回结果。请稍后重试或联系支持。",
     "FREE_QUOTA_EXCEEDED": "本月免费额度已用尽，下月 1 日自动重置",
     "FEATURE_NOT_AVAILABLE": "当前套餐（{plan}）不支持该功能：{feature}",

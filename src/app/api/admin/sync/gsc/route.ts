@@ -1,7 +1,7 @@
 // ===== POST /api/admin/sync/gsc =====
 // 触发一次 Owner 级 GSC 同步（日序列 + 7/28/90 窗口的 query/page/country/device）。
 //
-// 授权：已登录 owner（ADMIN_EMAILS 白名单）**或** CRON_SECRET Bearer（无人值守定时同步）。
+// 授权：已登录 owner（ADMIN_USER_IDS 白名单）**或** CRON_SECRET Bearer（无人值守定时同步）。
 // 说明：这是唯一会真实请求 Google API 的入口；Admin 页面本身只读本地快照表。
 
 import { NextResponse } from "next/server";
