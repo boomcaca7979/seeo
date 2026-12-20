@@ -72,7 +72,7 @@ describe("BUG-17 DomainSelect：失败降级必须与空项目区分", () => {
   it("默认值优先取「顶部当前项目」，没有才回落第一个项目（不再固定选最早创建的项目）", () => {
     // 根因：旧逻辑 `if (!valueRef.current) onChange(json.data[0].domain)` 让每个页面
     // 都默认选「最早创建的項目」，与顶部当前选择无关。
-    expect(SRC).toMatch(/const fallback = ctxRef\.current\?\.activeDomain \?\? \(json\.data\[0\] as Project \| undefined\)\?\.domain \?\? ""/);
+    expect(SRC).toMatch(/const fallback = \(ctxRef\.current\?\.activeDomain \|\| ""\) \|\| \(json\.data\[0\] as Project \| undefined\)\?\.domain \|\| ""/);
     expect(SRC).not.toMatch(/if \(!valueRef\.current && json\.data\.length > 0\) \{\s*onChangeRef\.current\(\(json\.data\[0\] as Project\)\.domain\);/);
   });
 

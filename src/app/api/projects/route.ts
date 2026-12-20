@@ -10,7 +10,9 @@ import {
   listProjectsWithMetricsForUser,
   addProject,
   removeProject,
+  renameProject,
   getProjectByDomain,
+  getProjectById,
   listProjects,
 } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
@@ -201,4 +203,107 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }
   return NextResponse.json({ data: { ok: true } });
+}
+
+
+/**
+ * PATCH /api/projects?id=<UUID|demo id> — 编辑项目名称。
+ * 域名不可修改：审计/关键词/排名历史均按 domain 关联，改域名会使既有数据脱钩。
+ * 鉴权模式双写：先改 Turso（tursoUserId 域），再改 Supabase（authUserId 域），
+ * Supabase 失败时回滚 Turso 名称；查询与更新都显式带 user_id 归属条件。
+ */
+export async function PATCH(req: Request) {
+  const auth = await requireAuthOrDemo();
+  if (!auth.allowed) {
+    return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
+  }
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
+  const authUserId = authUserIdFromAuth(auth);
+
+  const { searchParams } = new URL(req.url);
+  const idParam = (searchParams.get("id") ?? "").trim();
+  if (!idParam) {
+    return NextResponse.json({ error: "id 参数无效", code: "INVALID_ID" }, { status: 400 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "请求体格式错误，需要 JSON", code: "INVALID_JSON" }, { status: 400 });
+  }
+
+  if (typeof body.domain === "string" && body.domain.trim()) {
+    return NextResponse.json(
+      { error: "项目域名创建后不可修改（历史审计与关键词按域名关联）", code: "DOMAIN_IMMUTABLE" },
+      { status: 400 },
+    );
+  }
+  const name = String(body.name ?? "").trim();
+  if (!name) {
+    return NextResponse.json({ error: "项目名称不能为空", code: "NAME_REQUIRED" }, { status: 400 });
+  }
+  if (name.length > 100) {
+    return NextResponse.json({ error: "项目名称不能超过 100 个字符", code: "NAME_TOO_LONG" }, { status: 400 });
+  }
+
+  if (isAuthEnabled) {
+    if (!authUserId) {
+      return NextResponse.json({ error: "未认证", code: "AUTH_REQUIRED" }, { status: 401 });
+    }
+    const supabase = await createServer();
+    const { data: existing, error: readErr } = await supabase
+      .from("projects")
+      .select("domain")
+      .eq("id", idParam)
+      .eq("user_id", authUserId)
+      .maybeSingle();
+    if (readErr) {
+      return NextResponse.json({ error: "查询项目失败", code: "PROJECT_QUERY_FAILED" }, { status: 500 });
+    }
+    if (!existing?.domain) {
+      return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
+    }
+    const sqliteProject = await getProjectByDomain(userId, existing.domain);
+    if (sqliteProject) {
+      await renameProject(userId, sqliteProject.id, name);
+    }
+    const { data: updated, error: updErr } = await supabase
+      .from("projects")
+      .update({ name, updated_at: new Date().toISOString() })
+      .eq("id", idParam)
+      .eq("user_id", authUserId)
+      .select("id, name, domain, created_at, updated_at")
+      .single();
+    if (updErr || !updated) {
+      // 回滚 Turso 侧名称，避免双写不一致
+      if (sqliteProject) {
+        await renameProject(userId, sqliteProject.id, sqliteProject.name);
+      }
+      return NextResponse.json({ error: "更新项目失败", code: "PROJECT_UPDATE_FAILED" }, { status: 500 });
+    }
+    return NextResponse.json({ data: updated });
+  }
+
+  // 演示模式：id 是 SQLite 整数
+  const id = Number(idParam);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: "id 参数无效", code: "INVALID_ID" }, { status: 400 });
+  }
+  const existing = await getProjectById(userId, id);
+  if (!existing) {
+    return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
+  }
+  const ok = await renameProject(userId, id, name);
+  if (!ok) {
+    return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
+  }
+  return NextResponse.json({ data: { ...existing, name } });
 }

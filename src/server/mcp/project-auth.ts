@@ -11,9 +11,13 @@ export async function authorizeProject(ctx: ToolAuthContext, projectId: string):
   const ref = projectId.trim();
   let project;
   if (isAuthEnabled && !/^\d+$/.test(ref)) {
+    if (!ctx.authUserId) {
+      throw new McpNormalizedError("PROJECT_ACCESS_DENIED", "The project is not accessible to this caller.");
+    }
     const supabase = await createServer();
-    const { data, error } = await supabase.from("projects").select("id, name, domain, created_at").eq("id", ref).eq("user_id", ctx.userId).single();
+    const { data, error } = await supabase.from("projects").select("id, name, domain, created_at").eq("id", ref).eq("user_id", ctx.authUserId).single();
     if (error || !data) throw new McpNormalizedError("PROJECT_ACCESS_DENIED", "The project is not accessible to this caller.");
+    // Supabase 项目按 authUserId 归属；Turso 业务数据按 tursoUserId（ctx.userId）反查
     project = await getProjectByDomain(ctx.userId, data.domain);
     if (!project) throw new McpNormalizedError("PROJECT_NOT_FOUND", "The project has no local SeeO record.");
     return { id: data.id, sqliteId: project.id, name: data.name, domain: data.domain, createdAt: data.created_at };
@@ -27,8 +31,9 @@ export async function authorizeProject(ctx: ToolAuthContext, projectId: string):
 
 export async function listAuthorizedProjects(ctx: ToolAuthContext) {
   if (isAuthEnabled) {
+    if (!ctx.authUserId) return [];
     const supabase = await createServer();
-    const { data, error } = await supabase.from("projects").select("id, name, domain, created_at").eq("user_id", ctx.userId).order("created_at", { ascending: true });
+    const { data, error } = await supabase.from("projects").select("id, name, domain, created_at").eq("user_id", ctx.authUserId).order("created_at", { ascending: true });
     if (error) throw new McpNormalizedError("INTERNAL_ERROR", "Projects could not be loaded.");
     return (data ?? []).map((project) => ({
       projectId: project.id,

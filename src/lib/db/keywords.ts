@@ -135,6 +135,34 @@ export async function addTrackedKeyword(userId: string, params: {
   return rowToTracked(row);
 }
 
+/**
+ * 修改追踪关键词的可编辑属性（keyword / location / device）。
+ * 归属校验写在 SQL 的 WHERE 中（id AND user_id），不存在或不属于当前用户返回 null；
+ * domain 与 user_id 不可通过此函数修改（项目归属 = domain，保持既有项目关联）。
+ */
+export async function updateTrackedKeyword(
+  userId: string,
+  id: number,
+  patch: { keyword?: string; location?: string; device?: "PC" | "移动端" }
+): Promise<TrackedKeyword | null> {
+  const db = await getAdapter();
+  const existing = await getTrackedKeywordById(userId, id);
+  if (!existing) return null;
+  const nextKeyword = patch.keyword ?? existing.keyword;
+  const nextLocation = patch.location ?? existing.location;
+  const nextDevice = patch.device ?? existing.device;
+  const info = await db.run(
+    `UPDATE tracked_keywords SET keyword = ?, location = ?, device = ? WHERE id = ? AND user_id = ?`,
+    [nextKeyword, nextLocation, nextDevice, id, userId]
+  );
+  if (info.changes === 0) return null;
+  const row = await db.get(
+    `SELECT * FROM tracked_keywords WHERE id = ? AND user_id = ?`,
+    [id, userId]
+  ) as Record<string, unknown> | undefined;
+  return row ? rowToTracked(row) : null;
+}
+
 export async function removeTrackedKeyword(userId: string, id: number): Promise<boolean> {
   const db = await getAdapter();
   const info = await db.run(`DELETE FROM tracked_keywords WHERE id = ? AND user_id = ?`, [id, userId]);

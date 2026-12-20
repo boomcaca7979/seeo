@@ -2,7 +2,7 @@
 // H-1：project_id / data_json.auditId 必须归属当前用户，否则 404（不泄露他人资源是否存在）。
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import {
   createReport,
   listReports,
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
   const projectIdRaw = searchParams.get("project_id");
   let projectId: number | undefined;
   if (projectIdRaw !== null && projectIdRaw.trim() !== "") {
-    const resolved = await resolveOptionalProjectRef(userId, projectIdRaw);
+    const resolved = await resolveOptionalProjectRef(userId, projectIdRaw, authUserIdFromAuth(auth));
     if (resolved.status === "invalid") {
       return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
     }
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "data_json 不能为空", code: "DATA_JSON_REQUIRED" }, { status: 400 });
   }
 
-  const resolved = await resolveOptionalProjectRef(userId, body.project_id);
+  const resolved = await resolveOptionalProjectRef(userId, body.project_id, authUserIdFromAuth(auth));
   if (resolved.status === "invalid") {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }

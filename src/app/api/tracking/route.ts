@@ -7,6 +7,7 @@ import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
   listTrackedKeywords,
   addTrackedKeyword,
+  updateTrackedKeyword,
   removeTrackedKeyword,
   countTrackedKeywords,
   getTrackedKeywordById,
@@ -128,6 +129,136 @@ export async function POST(req: Request) {
     if (msg.includes("UNIQUE")) {
       return NextResponse.json<SeoApiError>(
         { error: "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）", code: "BAD_REQUEST" },
+        { status: 400 }
+      );
+    }
+    throw e;
+  }
+}
+
+// ===== PATCH：修改追踪关键词（keyword / location / device）=====
+// 归属键只来自服务端身份解析（tursoUserId），忽略 body 中任何 user_id/tursoUserId；
+// domain 是项目关联键，不允许通过编辑改变；不触发 SerpApi，仅返回本地额度快照。
+const KEYWORD_MAX_LEN = 200;
+const LOCATION_MAX_LEN = 80;
+
+export async function PATCH(req: Request) {
+  const auth = await requireAuthOrDemo();
+  if (!auth.allowed) {
+    return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
+  }
+  const tursoIdentity = requireTursoIdentity(auth);
+  if (!tursoIdentity.ok) {
+    // 双身份解析不可用（fail-closed）：Turso 面拒绝，不得降级写入
+    return NextResponse.json(
+      { error: "service_unavailable", reason: tursoIdentity.reason },
+      { status: 503 },
+    );
+  }
+  const userId = tursoIdentity.userId;
+  const plan = auth.plan;
+
+  const { searchParams } = new URL(req.url);
+  const id = Number(searchParams.get("id") ?? "");
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json(
+      { error: "id 参数无效", code: "INVALID_ID" },
+      { status: 400 }
+    );
+  }
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "请求体格式错误，需要 JSON", code: "INVALID_JSON" },
+      { status: 400 }
+    );
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return NextResponse.json(
+      { error: "请求体格式错误，需要 JSON 对象", code: "INVALID_JSON" },
+      { status: 400 }
+    );
+  }
+  const body = raw as Record<string, unknown>;
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined;
+
+  const patch: { keyword?: string; location?: string; device?: "PC" | "移动端" } = {};
+  if (has("keyword")) {
+    const kw = String(body.keyword ?? "").trim();
+    if (!kw) {
+      return NextResponse.json(
+        { error: "keyword 不能为空", code: "KEYWORD_REQUIRED" },
+        { status: 400 }
+      );
+    }
+    if (kw.length > KEYWORD_MAX_LEN) {
+      return NextResponse.json(
+        { error: `keyword 不能超过 ${KEYWORD_MAX_LEN} 个字符`, code: "KEYWORD_TOO_LONG" },
+        { status: 400 }
+      );
+    }
+    patch.keyword = kw;
+  }
+  if (has("location")) {
+    const loc = String(body.location ?? "").trim();
+    if (!loc || loc.length > LOCATION_MAX_LEN) {
+      return NextResponse.json(
+        { error: "location 无效", code: "INVALID_LOCATION" },
+        { status: 400 }
+      );
+    }
+    patch.location = loc;
+  }
+  if (has("device")) {
+    const dev = String(body.device ?? "").trim();
+    if (dev !== "PC" && dev !== "移动端") {
+      return NextResponse.json(
+        { error: "device 必须是 PC 或 移动端", code: "INVALID_DEVICE" },
+        { status: 400 }
+      );
+    }
+    patch.device = dev;
+  }
+
+  // 先按 (id, tursoUserId) 取现有行：不存在与不属于当前用户统一 404，不泄漏存在性
+  const existing = await getTrackedKeywordById(userId, id);
+  if (!existing) {
+    return NextResponse.json(
+      { error: "未找到该追踪词", code: "KEYWORD_NOT_FOUND" },
+      { status: 404 }
+    );
+  }
+  if (has("domain") && String(body.domain ?? "").trim() !== existing.domain) {
+    return NextResponse.json(
+      { error: "追踪词所属域名不可修改", code: "DOMAIN_IMMUTABLE" },
+      { status: 400 }
+    );
+  }
+  if (patch.keyword === undefined && patch.location === undefined && patch.device === undefined) {
+    return NextResponse.json(
+      { error: "没有可更新的字段", code: "NO_CHANGES" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const updated = await updateTrackedKeyword(userId, id, patch);
+    if (!updated) {
+      return NextResponse.json(
+        { error: "未找到该追踪词", code: "KEYWORD_NOT_FOUND" },
+        { status: 404 }
+      );
+    }
+    const usage = await peekUsage(userId, "serpapi", plan);
+    return NextResponse.json({ data: updated, usage });
+  } catch (e) {
+    const msg = (e as Error).message ?? "";
+    if (msg.includes("UNIQUE")) {
+      return NextResponse.json(
+        { error: "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）", code: "KEYWORD_DUPLICATE" },
         { status: 400 }
       );
     }

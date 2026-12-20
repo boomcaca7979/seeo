@@ -11,7 +11,18 @@ import type { AuditRow, AuditIssueRow } from "@/lib/db";
 // ---- mock auth：始终放行 ----
 vi.mock("@/lib/auth", () => ({
   requireAuthOrDemo: vi.fn(async () => ({ allowed: true, user: { id: "user-1" } })),
-  requireAuthAllowGuest: vi.fn(async () => ({ allowed: true, user: { id: "user-1" } })),
+  requireAuthAllowGuest: vi.fn(async () => ({
+    allowed: true,
+    skip: false,
+    user: { id: "user-1" },
+    identity: {
+      authUserId: "user-1",
+      legacyUserId: null,
+      tursoUserId: "turso-user-1",
+      mappingStatus: "native",
+      tursoAvailable: true,
+    },
+  })),
   guestUserId: vi.fn(() => "guest:0.0.0.0"),
 }));
 
@@ -32,6 +43,8 @@ vi.mock("@/lib/db", () => ({
 
 import { GET } from "./route";
 import { allCheckMeta, pageRuleIds, crossPageCheckIds } from "@/lib/seo/audit-checks";
+import { requireAuthAllowGuest } from "@/lib/auth";
+import { reapStaleRunningAudit } from "@/lib/db";
 
 function makeAudit(overrides: Partial<AuditRow>): AuditRow {
   return {
@@ -216,5 +229,73 @@ describe("latest 路由 issues 分组：urls 必须覆盖该检查命中的全�
       i.urls.some((u) => u.includes("/blog/launch"))
     );
     expect(hit.map((i) => i.checkId).sort()).toEqual(["missing-title", "title-length"]);
+  });
+});
+
+describe("latest 路由身份域：登录用户必须按 tursoUserId 读 Turso 审计", () => {
+  it("native 身份（tursoUserId ≠ authUserId）→ 用 tursoUserId 查询并返回真实审计", async () => {
+    const mockedAuth = vi.mocked(requireAuthAllowGuest);
+    mockedAuth.mockResolvedValueOnce({
+      allowed: true,
+      skip: false,
+      user: { id: "auth-user-1" },
+      identity: {
+        authUserId: "auth-user-1",
+        legacyUserId: null,
+        tursoUserId: "turso-user-1",
+        mappingStatus: "native",
+        tursoAvailable: true,
+      },
+    } as never);
+    state.audit = makeAudit({ id: 56, domain: "example.org", depth: "quick" });
+    state.issues = [];
+
+    const res = await GET(request());
+    const body = (await res.json()) as { data: { id: number } | null };
+    expect(res.status).toBe(200);
+    expect(body.data?.id).toBe(56);
+    expect(vi.mocked(reapStaleRunningAudit)).toHaveBeenLastCalledWith("turso-user-1", "example.com");
+  });
+
+  it("登录用户 Turso 身份不可用 → fail-closed 503，不回落 authUserId 或访客", async () => {
+    const mockedAuth = vi.mocked(requireAuthAllowGuest);
+    mockedAuth.mockResolvedValueOnce({
+      allowed: true,
+      skip: false,
+      user: { id: "auth-user-1" },
+      identity: {
+        authUserId: "auth-user-1",
+        legacyUserId: null,
+        tursoUserId: null,
+        mappingStatus: "unavailable",
+        tursoAvailable: false,
+        unavailableReason: "identity_unavailable",
+      },
+    } as never);
+    state.audit = makeAudit({ id: 1, domain: "example.com" });
+    vi.mocked(reapStaleRunningAudit).mockClear();
+
+    const res = await GET(request());
+    const body = (await res.json()) as { error: string; reason: string };
+    expect(res.status).toBe(503);
+    expect(body.reason).toBe("identity_unavailable");
+    expect(vi.mocked(reapStaleRunningAudit)).not.toHaveBeenCalled();
+  });
+
+  it("未登录访客仍按访客会话归属键读取", async () => {
+    const mockedAuth = vi.mocked(requireAuthAllowGuest);
+    mockedAuth.mockResolvedValueOnce({
+      allowed: true,
+      skip: false,
+      user: null,
+      plan: "free",
+      subscriptionStatus: "inactive",
+      limits: {},
+    } as never);
+    state.audit = makeAudit({ domain: "example.com" });
+
+    const res = await GET(request());
+    expect(res.status).toBe(200);
+    expect(vi.mocked(reapStaleRunningAudit)).toHaveBeenLastCalledWith("guest:0.0.0.0", "example.com");
   });
 });

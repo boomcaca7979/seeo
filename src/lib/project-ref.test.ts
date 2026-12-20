@@ -30,21 +30,37 @@ vi.mock("@/lib/db", () => ({
   }),
 }));
 
-const supabaseState = { domain: null as string | null };
+const supabaseState = {
+  domain: null as string | null,
+  // Supabase projects.user_id 是 authUserId 域；与 Turso 的 tursoUserId 区分
+  owner: "auth-user-1",
+  lastEqs: [] as Array<[string, unknown]>,
+};
 
 vi.mock("@/lib/supabase/server", () => ({
   createServer: vi.fn(async () => ({
     from: vi.fn(() => ({
-      select: () => ({
-        eq: () => ({
-          eq: () => ({
-            single: async () => ({
-              data: supabaseState.domain ? { domain: supabaseState.domain } : null,
+      select: () => {
+        const eqs: Array<[string, unknown]> = [];
+        supabaseState.lastEqs = eqs;
+        const chain = {
+          eq: (col: string, val: unknown) => {
+            eqs.push([col, val]);
+            return chain;
+          },
+          single: async () => {
+            const userEq = eqs.find(([col]) => col === "user_id")?.[1];
+            return {
+              data:
+                supabaseState.domain && userEq === supabaseState.owner
+                  ? { domain: supabaseState.domain }
+                  : null,
               error: null,
-            }),
-          }),
-        }),
-      }),
+            };
+          },
+        };
+        return chain;
+      },
     })),
   })),
 }));
@@ -53,6 +69,8 @@ import { resolveOptionalProjectRef, resolveSqliteProjectId } from "@/lib/project
 
 beforeEach(() => {
   supabaseState.domain = null;
+  supabaseState.owner = "auth-user-1";
+  supabaseState.lastEqs = [];
   ownedProjects.clear();
   own("demo-user", 5, "demo.example.com");
   own("user-1", 2, "toolstep.xyz");
@@ -63,7 +81,20 @@ beforeEach(() => {
 describe("resolveSqliteProjectId（前端引用 → SQLite 内部整数 id）", () => {
   it("UUID 解析：Supabase 查 domain → SQLite 反查整数 id", async () => {
     supabaseState.domain = "toolstep.xyz";
-    expect(await resolveSqliteProjectId("user-1", UUID_A)).toBe(2);
+    expect(await resolveSqliteProjectId("user-1", UUID_A, "auth-user-1")).toBe(2);
+  });
+
+  it("双身份域：Supabase 按 authUserId 过滤，Turso 仍按 tursoUserId 反查", async () => {
+    supabaseState.domain = "toolstep.xyz";
+    supabaseState.owner = "auth-user-1";
+    expect(await resolveSqliteProjectId("user-1", UUID_A, "auth-user-1")).toBe(2);
+    expect(supabaseState.lastEqs).toContainEqual(["id", UUID_A]);
+    expect(supabaseState.lastEqs).toContainEqual(["user_id", "auth-user-1"]);
+    // tursoUserId 不能冒充 authUserId 查 Supabase
+    supabaseState.lastEqs = [];
+    expect(await resolveSqliteProjectId("user-1", UUID_A, "user-1")).toBeNull();
+    // 鉴权模式下缺 authUserId → fail-closed，不回落 userId
+    expect(await resolveSqliteProjectId("user-1", UUID_A)).toBeNull();
   });
 
   it("纯数字引用：只返回当前用户拥有的项目 id（不查 Supabase）", async () => {
@@ -85,12 +116,12 @@ describe("resolveSqliteProjectId（前端引用 → SQLite 内部整数 id）", 
 
   it("UUID 不存在（Supabase 查不到）→ null", async () => {
     supabaseState.domain = null;
-    expect(await resolveSqliteProjectId("user-1", UUID_A)).toBeNull();
+    expect(await resolveSqliteProjectId("user-1", UUID_A, "auth-user-1")).toBeNull();
   });
 
   it("Supabase 有项目但 SQLite 无对应记录 → null", async () => {
     supabaseState.domain = "unknown.com";
-    expect(await resolveSqliteProjectId("user-1", UUID_A)).toBeNull();
+    expect(await resolveSqliteProjectId("user-1", UUID_A, "auth-user-1")).toBeNull();
   });
 
   it("空引用 → null", async () => {
@@ -131,11 +162,11 @@ describe("resolveOptionalProjectRef（请求体/查询参数中的可选项目�
 
   it("UUID 引用 → 经 Supabase 归属过滤后解析", async () => {
     supabaseState.domain = "toolstep.xyz";
-    const resolved = await resolveOptionalProjectRef("user-1", UUID_A);
+    const resolved = await resolveOptionalProjectRef("user-1", UUID_A, "auth-user-1");
     expect(resolved.status).toBe("owned");
     if (resolved.status === "owned") expect(resolved.project.id).toBe(2);
 
     supabaseState.domain = null;
-    expect(await resolveOptionalProjectRef("user-1", UUID_A)).toEqual({ status: "not_found" });
+    expect(await resolveOptionalProjectRef("user-1", UUID_A, "auth-user-1")).toEqual({ status: "not_found" });
   });
 });

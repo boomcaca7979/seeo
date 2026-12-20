@@ -3,7 +3,7 @@
 // POST 创建行动：从单个/多个 Finding 批量创建，或创建自定义行动；重复创建幂等返回已有行动
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { requireAuthOrDemo } from "@/lib/auth";
 import {
   FindingActionError,
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
   const projectRaw = (searchParams.get("project_id") ?? "").trim();
   let projectId: number | null = null;
   if (projectRaw) {
-    const resolved = await resolveOptionalProjectRef(userId, projectRaw);
+    const resolved = await resolveOptionalProjectRef(userId, projectRaw, authUserIdFromAuth(auth));
     if (resolved.status === "invalid") {
       return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
     }
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
   const findingIds = parsedFindingIds;
 
   // H-1：projectId 必须归属当前用户（支持数字 id / 数字字符串 / Supabase UUID）
-  const resolvedProject = await resolveOptionalProjectRef(userId, body.projectId);
+  const resolvedProject = await resolveOptionalProjectRef(userId, body.projectId, authUserIdFromAuth(auth));
   if (resolvedProject.status === "invalid") {
     return NextResponse.json({ error: "projectId 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }

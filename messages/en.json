@@ -2100,7 +2100,18 @@
       "deleteNote": "Only the project record is deleted; historical tracking data and audit reports are kept.",
       "deleteGuardFailed": "Delete target validation failed (missing/invalid id or domain) — deletion cancelled",
       "deleteFailed": "Failed to delete project",
-      "deletedToast": "Project deleted ({domain}); historical data kept"
+      "deletedToast": "Project deleted ({domain}); historical data kept",
+      "editProject": "Edit project",
+      "editTitle": "Edit project",
+      "editCta": "Save changes",
+      "saving": "Saving…",
+      "updatedToast": "Project updated",
+      "editFailed": "Failed to update project",
+      "editNameRequired": "Project name cannot be empty",
+      "nameTooLong": "Project name cannot exceed 100 characters",
+      "domainImmutable": "The project domain cannot be changed after creation (audit and keyword history is tied to it)",
+      "projectNotFound": "Project not found or no longer accessible",
+      "editDomainHint": "The domain cannot be changed after creation because audit and keyword history is linked to it."
     },
     "notFound": {
       "title": "Project not found",
@@ -2881,7 +2892,20 @@
       "featureType_images_results": "Image results",
       "featureType_shopping_results": "Shopping results",
       "featureType_twitter_results": "Twitter results",
-      "featureType_events_results": "Events results"
+      "featureType_events_results": "Events results",
+      "editAction": "Edit",
+      "editModalTitle": "Edit tracked keyword",
+      "editDomainHint": "The project domain can't be changed. Historical rank records stay attached to this keyword.",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "updatedToast": "Keyword updated: {keyword}",
+      "editFailed": "Failed to update",
+      "editErrKeyword": "Please enter a keyword",
+      "editErrKeywordTooLong": "Keyword must be 200 characters or fewer",
+      "editErrDuplicate": "This keyword already exists for the same region, device and domain",
+      "editErrNotFound": "This keyword no longer exists or isn't accessible",
+      "editErrInvalidLocation": "Please select a valid region",
+      "domainImmutable": "The project domain can't be changed"
     },
     "keywords": {
       "overview": {
@@ -3840,7 +3864,22 @@
       "gapColLinks": "View",
       "gapTrackView": "Open in rank tracking",
       "gapExportCsv": "Export CSV",
-      "gapExportCsvTitle": "Export the current filter result (missing values stay empty, never 0)"
+      "gapExportCsvTitle": "Export the current filter result (missing values stay empty, never 0)",
+      "editAction": "Edit",
+      "editAria": "Edit {domain}",
+      "editTitle": "Edit competitor",
+      "editNameLabel": "Name (optional)",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "updated": "Competitor updated: {domain}",
+      "editFailed": "Failed to update",
+      "errInvalidDomain": "Enter a valid domain, e.g. example.com",
+      "errDuplicate": "This competitor domain already exists",
+      "errSelf": "Your project domain can't be added as a competitor",
+      "errNameTooLong": "Name must be 100 characters or fewer",
+      "errNotFound": "This competitor no longer exists or isn't accessible",
+      "errProjectImmutable": "The competitor's project can't be changed",
+      "editDomainHint": "Changing the domain clears cached rank comparisons for this competitor; saved reports are unchanged."
     },
     "backlinks": {
       "title": "Backlink Analysis",
@@ -4914,7 +4953,16 @@
     "SERVICE_UNAVAILABLE": "Identity service temporarily unavailable.",
     "CLAIM_FAILED": "Claim submission failed.",
     "CANCEL_FAILED": "Failed to cancel the request.",
-    "INVALID_ACTION": "Unknown action."
+    "INVALID_ACTION": "Unknown action.",
+    "INVALID_NAME": "Invalid name.",
+    "NO_CHANGES": "Nothing to update.",
+    "PROJECT_IMMUTABLE": "A record's project cannot be changed.",
+    "DOMAIN_IMMUTABLE": "The domain cannot be changed after creation.",
+    "PROJECT_UPDATE_FAILED": "Failed to update the project. Please retry.",
+    "KEYWORD_TOO_LONG": "Keyword must be 200 characters or fewer.",
+    "INVALID_LOCATION": "Please select a valid region.",
+    "INVALID_DEVICE": "Invalid device type.",
+    "KEYWORD_DUPLICATE": "This keyword already exists for the same region, device and domain."
   },
   "keywordResearch": {
     "meta": {

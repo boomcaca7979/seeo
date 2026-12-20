@@ -6,7 +6,7 @@
 // 安全：凭证 AES-256-GCM 加密入库；绝不回显 token
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db";
 import { getGitHubConnectionByProject, upsertGitHubConnection, deleteGitHubConnection } from "@/lib/db/github";
 import { getGitHubAppToken, getGitHubRepo, isGitHubAppConfigured, listGitHubRepositories } from "@/lib/seo/github-provider";
@@ -36,7 +36,7 @@ async function resolveProject(req: Request): Promise<{ userId: string; projectId
   if (!projectRef) {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }
-  const projectId = await resolveSqliteProjectId(userId, projectRef);
+  const projectId = await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth));
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }

@@ -14,6 +14,8 @@ import {
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import { useToast } from "@/components/dashboard/Toast";
+import Modal from "@/components/dashboard/Modal";
+import { normalizeCompetitorDomain } from "@/lib/competitor-domain";
 import { handleBillingError, resolveApiErrorMessage, readUiLocale } from "@/lib/billing-error-client";
 import {
   COMMON_GRID_PROPS,
@@ -227,6 +229,13 @@ export default function CompetitorsPage() {
   const [addName, setAddName] = useState("");
   const [adding, setAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  // 编辑竞品（域名 / 名称）
+  const [editTarget, setEditTarget] = useState<Competitor | null>(null);
+  const [editDomain, setEditDomain] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const editInFlightRef = useRef(false);
   // BUG-24：删除二次确认是自绘遮层（未走共享 Modal），补齐 dialog 语义与焦点管理
   const deleteTitleId = useId();
   const deletePanelRef = useDialogA11y(deleteId !== null, () => setDeleteId(null));
@@ -445,6 +454,83 @@ export default function CompetitorsPage() {
       show(`${tc("networkError")} ${(err as Error).message}`, "error");
     } finally {
       setAdding(false);
+    }
+  };
+
+  const openEditCompetitor = (c: Competitor) => {
+    setEditTarget(c);
+    setEditDomain(c.domain);
+    setEditName(c.name ?? "");
+    setEditError(null);
+  };
+
+  const closeEditCompetitor = () => {
+    if (editInFlightRef.current) return;
+    setEditTarget(null);
+    setEditError(null);
+  };
+
+  const handleEditCompetitor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget || editInFlightRef.current) return;
+    const rawDomain = editDomain.trim();
+    const normalized = normalizeCompetitorDomain(rawDomain);
+    if (!normalized) {
+      setEditError(t("errInvalidDomain"));
+      return;
+    }
+    const name = editName.trim();
+    if (name.length > 100) {
+      setEditError(t("errNameTooLong"));
+      return;
+    }
+    if (normalized === editTarget.domain && name === (editTarget.name ?? "")) {
+      setEditTarget(null);
+      setEditError(null);
+      return;
+    }
+    editInFlightRef.current = true;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/competitors?id=${editTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: normalized, name }),
+      });
+      let json: Record<string, unknown> | null = null;
+      try { json = (await res.json()) as Record<string, unknown>; } catch { /* 非 JSON 错误响应 */ }
+      if (!res.ok) {
+        const code = typeof json?.code === "string" ? json.code : "";
+        const byCode: Record<string, string> = {
+          INVALID_DOMAIN: t("errInvalidDomain"),
+          COMPETITOR_EXISTS: t("errDuplicate"),
+          SELF_COMPETITOR: t("errSelf"),
+          NAME_TOO_LONG: t("errNameTooLong"),
+          COMPETITOR_NOT_FOUND: t("errNotFound"),
+          PROJECT_IMMUTABLE: t("errProjectImmutable"),
+        };
+        const message = byCode[code] ?? handleBillingError(json ?? {}, t("editFailed")).message;
+        setEditError(message);
+        show(message, "error");
+        return;
+      }
+      const updated = json?.data as Competitor | undefined;
+      show(t("updated", { domain: updated?.domain ?? normalized }), "success");
+      if (json?.usage) setUsage(json.usage as UsageInfo);
+      setEditTarget(null);
+      setEditError(null);
+      if (projectId) {
+        await loadCompetitors(projectId);
+        await loadSov(projectId);
+      }
+    } catch (err) {
+      const message = `${tc("networkError")} ${(err as Error).message}`;
+      setEditError(message);
+      show(message, "error");
+    } finally {
+      editInFlightRef.current = false;
+      setEditSaving(false);
     }
   };
 
@@ -862,6 +948,13 @@ export default function CompetitorsPage() {
                           >
                             {compared ? t("compStatusCompared") : t("compStatusPending")}
                           </span>
+                          <button
+                            onClick={() => openEditCompetitor(c)}
+                            className="shrink-0 rounded px-1.5 py-1 font-sans text-xs text-ink-40 transition-colors hover:bg-line-soft hover:text-ink"
+                            aria-label={t("editAria", { domain: c.domain })}
+                          >
+                            {t("editAction")}
+                          </button>
                           <button
                             onClick={() => setDeleteId(c.id)}
                             className="shrink-0 rounded px-1.5 py-1 font-sans text-xs text-ink-40 transition-colors hover:bg-neg/10 hover:text-neg"
@@ -1497,6 +1590,47 @@ export default function CompetitorsPage() {
           </div>
         </>
       )}
+
+      {/* 编辑竞品 */}
+      <Modal
+        open={editTarget !== null}
+        onClose={closeEditCompetitor}
+        title={t("editTitle")}
+        footer={
+          <>
+            <button type="button" onClick={closeEditCompetitor} disabled={editSaving} className="btn-secondary disabled:opacity-60">{tc("cancel")}</button>
+            <button type="submit" form="edit-competitor-form" disabled={editSaving} className="btn-primary disabled:opacity-60">{editSaving ? t("saving") : t("save")}</button>
+          </>
+        }
+      >
+        <form id="edit-competitor-form" onSubmit={handleEditCompetitor} className="space-y-4">
+          <div>
+            <label htmlFor="edit-competitor-domain" className="font-sans text-xs text-ink-40">{t("domainLabel")}</label>
+            <input
+              id="edit-competitor-domain"
+              type="text"
+              value={editDomain}
+              onChange={(e) => { setEditDomain(e.target.value); setEditError(null); }}
+              required
+              placeholder={t("domainPlaceholder")}
+              className="mt-1.5 w-full rounded-md border border-line bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-40 focus:border-ink-25 focus:outline-none"
+            />
+            <p className="mt-1 font-sans text-xs text-ink-40">{t("editDomainHint")}</p>
+          </div>
+          <div>
+            <label htmlFor="edit-competitor-name" className="font-sans text-xs text-ink-40">{t("editNameLabel")}</label>
+            <input
+              id="edit-competitor-name"
+              type="text"
+              value={editName}
+              maxLength={100}
+              onChange={(e) => { setEditName(e.target.value); setEditError(null); }}
+              className="mt-1.5 w-full rounded-md border border-line bg-card px-3 py-2 font-sans text-sm text-ink placeholder:text-ink-40 focus:border-ink-25 focus:outline-none"
+            />
+          </div>
+          {editError && <p role="alert" className="font-sans text-sm text-neg">{editError}</p>}
+        </form>
+      </Modal>
 
       {/* 删除二次确认 */}
       {deleteId !== null && (

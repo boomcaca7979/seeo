@@ -9,6 +9,7 @@ import { resolveAuditDetail, resolveAuditSuggestion, type UiLocale } from "@/lib
 import type { AuditHistoryComparison } from "@/lib/seo/audit-history";
 import { normalizeDomain } from "@/lib/seo/domain";
 import { requireAuthAllowGuest, guestUserId } from "@/lib/auth";
+import { requireTursoIdentity } from "@/lib/identity/require-turso";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -182,8 +183,23 @@ export async function GET(req: Request) {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
   }
-  // 与 /api/audit/start 同源：登录按账号、访客按服务端签发的访客会话 Cookie（guest:{token}）
-  const userId = auth.user?.id ?? guestUserId(req);
+  // 与 /api/audit/start 同源：登录按账号的 Turso 业务身份（tursoUserId），
+  // 访客按服务端签发的访客会话 Cookie（guest:{token}）。
+  // 旧实现用 auth.user.id（Auth UUID）查 Turso audits：新身份系统下 native 用户的
+  // tursoUserId ≠ authUserId，导致真实审计完成后 latest 永远返回 data:null。
+  let userId: string;
+  if (auth.user) {
+    const tursoIdentity = requireTursoIdentity(auth);
+    if (!tursoIdentity.ok) {
+      return NextResponse.json(
+        { error: "service_unavailable", reason: tursoIdentity.reason },
+        { status: 503 },
+      );
+    }
+    userId = tursoIdentity.userId;
+  } else {
+    userId = guestUserId(req);
+  }
   const { searchParams } = new URL(req.url);
   const rawDomain = (searchParams.get("domain") ?? "").trim();
   if (!rawDomain) {

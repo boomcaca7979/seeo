@@ -6,7 +6,7 @@
 //   - 授权：project 归属校验 + competitor 必须属于该项目
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import {
   getProjectById,
   getCompetitorById,
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   if (!projectRef) {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }
-  const projectId = await resolveSqliteProjectId(userId, projectRef);
+  const projectId = await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth));
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }

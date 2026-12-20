@@ -52,8 +52,12 @@ async function isDefinitivelyMissing(id: string, source: ProjectSource): Promise
 
 /** 改写目标是 global-not-found（它自己输出完整文档：lang + 正文 + 唯一 noindex） */
 function rewriteToNotFound(request: NextRequest, headers: Headers, carry?: NextResponse) {
+  // 显式 404：NextResponse.rewrite 默认 200，仅在 rewrite 目标写 404 不会回填状态码，
+  // 浏览器/爬虫/监控会拿到「HTTP 200 + 404 页面」（R28 实测 /app/projects/<他人UUID> 200）。
   const response = NextResponse.rewrite(new URL("/_not-found", request.url), {
     request: { headers },
+    status: 404,
+    statusText: "Not Found",
   });
   // rewrite 返回的是新响应对象：把本次已刷新下来的会话 cookie 原样搬过来
   carry?.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));

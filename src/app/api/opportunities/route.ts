@@ -4,7 +4,7 @@
 // 授权：user → project（resolveSqliteProjectId + getProjectById）
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db";
 import { getOpportunityById, listOpportunities } from "@/lib/db/opportunities";
 import { listFindings, listFindingActions, type FindingActionRow } from "@/lib/db/findings";
@@ -104,7 +104,7 @@ export async function GET(req: Request) {
     if (!row) return NextResponse.json({ error: "未找到该机会", code: "OPPORTUNITY_NOT_FOUND" }, { status: 404 });
     // 项目归属校验（防 opportunityId 越权）
     const projectRef = (searchParams.get("project_id") ?? "").trim();
-    const projectId = projectRef ? await resolveSqliteProjectId(userId, projectRef) : null;
+    const projectId = projectRef ? await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth)) : null;
     if (projectId !== null && projectId !== row.project_id) {
       return NextResponse.json({ error: "未找到该机会", code: "OPPORTUNITY_NOT_FOUND" }, { status: 404 });
     }
@@ -121,7 +121,7 @@ export async function GET(req: Request) {
   if (!projectRef) {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }
-  const projectId = await resolveSqliteProjectId(userId, projectRef);
+  const projectId = await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth));
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }

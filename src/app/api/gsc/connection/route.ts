@@ -14,7 +14,7 @@ import {
 } from "@/lib/seo/gsc-service";
 import { mapGscError } from "@/lib/seo/gsc-api-helpers";
 import { requireAuthOrDemo } from "@/lib/auth";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 
 export const runtime = "nodejs";
@@ -38,7 +38,7 @@ async function resolveProject(req: Request): Promise<{ userId: string; projectId
       { status: 503 },
     );
   }
-  const projectId = await resolveSqliteProjectId(turso.userId, projectRef);
+  const projectId = await resolveSqliteProjectId(turso.userId, projectRef, authUserIdFromAuth(auth));
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }

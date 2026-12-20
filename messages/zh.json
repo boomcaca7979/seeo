@@ -2093,7 +2093,18 @@
       "deleteNote": "仅删除项目记录，历史追踪数据和审计报告保留不变。",
       "deleteGuardFailed": "删除目标校验失败（id 或域名缺失/非法），已取消删除",
       "deleteFailed": "删除失败",
-      "deletedToast": "项目已删除（{domain}，历史数据保留）"
+      "deletedToast": "项目已删除（{domain}，历史数据保留）",
+      "editProject": "编辑项目",
+      "editTitle": "编辑项目",
+      "editCta": "保存修改",
+      "saving": "保存中…",
+      "updatedToast": "项目已更新",
+      "editFailed": "项目更新失败",
+      "editNameRequired": "项目名称不能为空",
+      "nameTooLong": "项目名称不能超过 100 个字符",
+      "domainImmutable": "项目域名创建后不可修改（历史审计与关键词按域名关联）",
+      "projectNotFound": "项目不存在或已无权访问",
+      "editDomainHint": "域名创建后不可修改，历史审计与关键词按域名关联。"
     },
     "notFound": {
       "title": "项目不存在",
@@ -2874,7 +2885,20 @@
       "featureType_images_results": "图片结果",
       "featureType_shopping_results": "购物结果",
       "featureType_twitter_results": "Twitter 结果",
-      "featureType_events_results": "活动结果"
+      "featureType_events_results": "活动结果",
+      "editAction": "编辑",
+      "editModalTitle": "编辑追踪关键词",
+      "editDomainHint": "所属域名不可修改，历史排名记录仍保留在该关键词下。",
+      "save": "保存修改",
+      "saving": "保存中…",
+      "updatedToast": "已更新关键词：{keyword}",
+      "editFailed": "更新失败",
+      "editErrKeyword": "请输入关键词",
+      "editErrKeywordTooLong": "关键词不能超过 200 个字符",
+      "editErrDuplicate": "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）",
+      "editErrNotFound": "该关键词不存在或已无权访问",
+      "editErrInvalidLocation": "请选择有效的地区",
+      "domainImmutable": "所属域名不可修改"
     },
     "keywords": {
       "overview": {
@@ -3833,7 +3857,22 @@
       "gapColLinks": "查看",
       "gapTrackView": "在排名追踪中查看",
       "gapExportCsv": "导出 CSV",
-      "gapExportCsvTitle": "导出当前筛选结果（缺失值为空，不写 0）"
+      "gapExportCsvTitle": "导出当前筛选结果（缺失值为空，不写 0）",
+      "editAction": "编辑",
+      "editAria": "编辑 {domain}",
+      "editTitle": "编辑竞品",
+      "editNameLabel": "名称（可选）",
+      "save": "保存修改",
+      "saving": "保存中…",
+      "updated": "已更新竞品：{domain}",
+      "editFailed": "更新失败",
+      "errInvalidDomain": "请输入有效的竞品域名，如 example.com",
+      "errDuplicate": "该竞品域名已存在",
+      "errSelf": "不能把项目自身域名设为竞品",
+      "errNameTooLong": "名称不能超过 100 个字符",
+      "errNotFound": "该竞品不存在或已无权访问",
+      "errProjectImmutable": "竞品所属项目不可修改",
+      "editDomainHint": "修改域名会清除该竞品已缓存的排名对比数据；已保存的报告不受影响。"
     },
     "backlinks": {
       "title": "外链分析",
@@ -4907,7 +4946,16 @@
     "SERVICE_UNAVAILABLE": "身份服务暂不可用。",
     "CLAIM_FAILED": "申请提交失败。",
     "CANCEL_FAILED": "取消申请失败。",
-    "INVALID_ACTION": "未知操作。"
+    "INVALID_ACTION": "未知操作。",
+    "INVALID_NAME": "名称格式无效。",
+    "NO_CHANGES": "没有可更新的内容。",
+    "PROJECT_IMMUTABLE": "所属项目不可修改。",
+    "DOMAIN_IMMUTABLE": "域名创建后不可修改。",
+    "PROJECT_UPDATE_FAILED": "项目更新失败，请重试。",
+    "KEYWORD_TOO_LONG": "关键词不能超过 200 个字符。",
+    "INVALID_LOCATION": "请选择有效的地区。",
+    "INVALID_DEVICE": "设备类型无效。",
+    "KEYWORD_DUPLICATE": "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）。"
   },
   "keywordResearch": {
     "meta": {

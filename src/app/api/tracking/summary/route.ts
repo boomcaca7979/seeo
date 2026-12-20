@@ -5,7 +5,7 @@
 //   - 纯 DB 聚合，零 provider 成本；项目归属校验同 competitors 路由
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { getProjectById } from "@/lib/db";
 import { getProjectRankSummary } from "@/lib/seo/rank-tracking-service";
 import { peekUsage } from "@/lib/seo/cache";
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
   if (!projectRef) {
     return NextResponse.json({ error: "project_id 参数无效", code: "INVALID_PROJECT_ID" }, { status: 400 });
   }
-  const projectId = await resolveSqliteProjectId(userId, projectRef);
+  const projectId = await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth));
   if (projectId === null) {
     return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }

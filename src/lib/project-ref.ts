@@ -10,8 +10,17 @@ import { isAuthEnabled } from "@/lib/auth-config";
 
 /**
  * 解析失败（UUID 不存在 / SQLite 无对应记录 / 不属于当前用户）返回 null。
+ *
+ * 双身份域（2026-12 修复）：`userId` 是 Turso 业务域（tursoUserId，SQLite projects.user_id）；
+ * `authUserId` 是 Supabase Auth 域（Supabase projects.user_id）。新身份系统下两者不同，
+ * 旧实现拿 tursoUserId 去查 Supabase `projects.user_id`，导致所有带项目 UUID 的接口 404。
+ * 鉴权模式下缺少 authUserId 直接 fail-closed 返回 null，不做跨域回退。
  */
-export async function resolveSqliteProjectId(userId: string, ref: string): Promise<number | null> {
+export async function resolveSqliteProjectId(
+  userId: string,
+  ref: string,
+  authUserId?: string | null
+): Promise<number | null> {
   const trimmed = ref.trim();
   if (!trimmed) return null;
   // 纯数字 → SQLite 整数 id：必须确认该 id 属于当前用户
@@ -21,15 +30,16 @@ export async function resolveSqliteProjectId(userId: string, ref: string): Promi
     const owned = await getProjectById(userId, id);
     return owned ? owned.id : null;
   }
-  // 鉴权模式：Supabase UUID → 查 domain → SQLite 反查整数 id
+  // 鉴权模式：Supabase UUID → 按 authUserId 查 domain → 按 tursoUserId 反查整数 id
   if (!isAuthEnabled) return null;
+  if (!authUserId) return null;
   const { createServer } = await import("@/lib/supabase/server");
   const supabase = await createServer();
   const { data: project } = await supabase
     .from("projects")
     .select("domain")
     .eq("id", trimmed)
-    .eq("user_id", userId)
+    .eq("user_id", authUserId)
     .single();
   if (!project?.domain) return null;
   const sqliteProject = await getProjectByDomain(userId, project.domain);
@@ -51,7 +61,8 @@ export type OptionalProjectRefResult =
  */
 export async function resolveOptionalProjectRef(
   userId: string,
-  raw: unknown
+  raw: unknown,
+  authUserId?: string | null
 ): Promise<OptionalProjectRefResult> {
   if (raw === undefined || raw === null) return { status: "none" };
   if (typeof raw === "number") {
@@ -69,7 +80,7 @@ export async function resolveOptionalProjectRef(
     return project ? { status: "owned", project } : { status: "not_found" };
   }
   if (!isAuthEnabled) return { status: "not_found" };
-  const projectId = await resolveSqliteProjectId(userId, trimmed);
+  const projectId = await resolveSqliteProjectId(userId, trimmed, authUserId);
   if (projectId === null) return { status: "not_found" };
   const project = await getProjectById(userId, projectId);
   return project ? { status: "owned", project } : { status: "not_found" };

@@ -104,7 +104,10 @@ export default function DomainSelect({ value, onChange, placeholder, className, 
         setProjects(json.data as Project[]);
         // 无值时优先用「顶部的当前项目」，没有才回落第一个项目。
         // 只回落第一个项目正是"顶部选 B、页面显示最早项目 A"的根因。
-        const fallback = ctxRef.current?.activeDomain ?? (json.data[0] as Project | undefined)?.domain ?? "";
+        // activeDomain 在「未选中任何项目」时是空字符串而不是 null/undefined：
+        // 用 ?? 会把它当成有效值，fallback 变成 ""，默认值永远不回调（实测
+        // /app/position-tracking 添加关键词弹窗会停在「Enter manually」并报 Please enter a domain）。
+        const fallback = (ctxRef.current?.activeDomain || "") || (json.data[0] as Project | undefined)?.domain || "";
         if (!valueRef.current && fallback) {
           onChangeRef.current(fallback);
         }

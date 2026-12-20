@@ -136,6 +136,14 @@ describe("演示模式：/app/projects/<id> 文档请求", () => {
     expect(res.headers.get("x-middleware-override-headers")).toContain("x-seeo-pathname");
   });
 
+  it("越权/不存在项目改写后的响应状态码是 404（不是 200 + 404 页面）", async () => {
+    getProjectByIdMock.mockResolvedValue(null);
+    const res = await updateSession(request("/app/projects/999"));
+    expect(rewriteTarget(res)).toBe("http://localhost:3300/_not-found");
+    expect(res.status).toBe(404);
+    expect(res.statusText).toBe("Not Found");
+  });
+
   it("项目存在 → 原样放行，不碰 404", async () => {
     getProjectByIdMock.mockResolvedValue({
       id: 17,

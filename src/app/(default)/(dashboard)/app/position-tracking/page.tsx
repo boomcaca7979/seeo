@@ -185,6 +185,14 @@ function PositionTrackingInner() {
   const [addKeyword, setAddKeyword] = useState("");
   const [addDomain, setAddDomain] = useState("");
   const [adding, setAdding] = useState(false);
+  // 编辑追踪关键词（keyword / location / device；所属域名不可改）
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editKeyword, setEditKeyword] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editDevice, setEditDevice] = useState<Device>("PC");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const editInFlightRef = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("rank");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -654,6 +662,75 @@ function PositionTrackingInner() {
     }
   };
 
+  const openEditModal = (row: TrackedKeyword) => {
+    setEditId(row.id);
+    setEditKeyword(row.keyword);
+    setEditLocation(row.location);
+    setEditDevice(row.device);
+    setEditError(null);
+  };
+
+  const closeEditModal = () => {
+    if (editInFlightRef.current) return;
+    setEditId(null);
+    setEditError(null);
+  };
+
+  const handleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editId === null || editInFlightRef.current) return;
+    const kw = editKeyword.trim();
+    const loc = editLocation.trim();
+    if (!kw) { setEditError(t("editErrKeyword")); return; }
+    if (!loc) { setEditError(t("editErrInvalidLocation")); return; }
+    const original = tracked.find((r) => r.id === editId);
+    if (original && kw === original.keyword && loc === original.location && editDevice === original.device) {
+      setEditId(null);
+      setEditError(null);
+      return;
+    }
+    editInFlightRef.current = true;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/tracking?id=${editId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keyword: kw, location: loc, device: editDevice }),
+      });
+      let json: Record<string, unknown> | null = null;
+      try { json = (await res.json()) as Record<string, unknown>; } catch { /* 非 JSON 错误响应 */ }
+      if (!res.ok) {
+        const code = typeof json?.code === "string" ? json.code : "";
+        const byCode: Record<string, string> = {
+          KEYWORD_REQUIRED: t("editErrKeyword"),
+          KEYWORD_TOO_LONG: t("editErrKeywordTooLong"),
+          KEYWORD_DUPLICATE: t("editErrDuplicate"),
+          KEYWORD_NOT_FOUND: t("editErrNotFound"),
+          INVALID_LOCATION: t("editErrInvalidLocation"),
+          DOMAIN_IMMUTABLE: t("domainImmutable"),
+        };
+        const message = byCode[code] ?? handleBillingError(json ?? {}, t("editFailed")).message;
+        setEditError(message);
+        show(message, "error");
+        return;
+      }
+      const updated = json?.data as TrackedKeyword | undefined;
+      show(t("updatedToast", { keyword: updated?.keyword ?? kw }), "success");
+      if (json?.usage) setUsage(json.usage as UsageInfo);
+      setEditId(null);
+      setEditError(null);
+      await loadList();
+    } catch (err) {
+      const message = `${tc("networkError")} ${(err as Error).message}`;
+      setEditError(message);
+      show(message, "error");
+    } finally {
+      editInFlightRef.current = false;
+      setEditSaving(false);
+    }
+  };
+
   const handleDelete = async (id: number) => {
     try {
       const res = await fetch(`/api/tracking?id=${id}`, { method: "DELETE" });
@@ -864,6 +941,12 @@ function PositionTrackingInner() {
           </div>
         )}
       </div>
+      <button
+        onClick={(e) => { e.stopPropagation(); openEditModal(row); }}
+        className="font-sans text-xs font-medium text-ink-60 hover:text-ink"
+      >
+        {t("editAction")}
+      </button>
       <button
         onClick={(e) => { e.stopPropagation(); setDeleteId(row.id); }}
         className="font-sans text-xs font-medium text-ink-60 hover:text-neg"
@@ -1536,6 +1619,76 @@ function PositionTrackingInner() {
           {trackingLimit !== null && (
             <p className="text-xs text-ink-40">{t("addModalHint", { limit: trackingLimit, plan: planLabel(currentPlan, locale) })}</p>
           )}
+        </form>
+      </Modal>
+
+      {/* 编辑追踪关键词模态框 */}
+      <Modal
+        open={editId !== null}
+        onClose={closeEditModal}
+        title={t("editModalTitle")}
+        footer={
+          <>
+            <button type="button" onClick={closeEditModal} disabled={editSaving} className="btn-secondary disabled:opacity-60">{tc("cancel")}</button>
+            <button type="submit" form="edit-keyword-form" disabled={editSaving} className="btn-primary disabled:opacity-60">{editSaving ? t("saving") : t("save")}</button>
+          </>
+        }
+      >
+        <form id="edit-keyword-form" onSubmit={handleEdit} className="space-y-4">
+          <div>
+            <label htmlFor="pt-edit-keyword" className="text-xs text-ink-40">{t("keyword")}</label>
+            <input
+              type="text"
+              id="pt-edit-keyword"
+              value={editKeyword}
+              onChange={(e) => { setEditKeyword(e.target.value); setEditError(null); }}
+              required
+              maxLength={200}
+              placeholder={t("keywordPlaceholder")}
+              className="mt-2 w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-40 focus:border-ink-25 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-ink-40">{t("targetDomain")}</label>
+            <input
+              type="text"
+              value={tracked.find((r) => r.id === editId)?.domain ?? ""}
+              readOnly
+              disabled
+              aria-label={t("targetDomain")}
+              className="mt-2 w-full rounded-md border border-line bg-line-soft px-3 py-2 font-mono text-sm text-ink-60 opacity-70"
+            />
+            <p className="mt-1 font-sans text-xs text-ink-40">{t("editDomainHint")}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="pt-edit-region" className="text-xs text-ink-40">{t("region")}</label>
+              <select
+                id="pt-edit-region"
+                value={editLocation}
+                onChange={(e) => { setEditLocation(e.target.value); setEditError(null); }}
+                className="mt-2 w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-ink-25 focus:outline-none"
+              >
+                {editLocation && !RANK_LOCATIONS.includes(editLocation) && (
+                  <option value={editLocation}>{display(editLocation)}</option>
+                )}
+                {RANK_LOCATIONS.map((c) => (<option key={c} value={c}>{display(c)}</option>))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="pt-edit-device" className="text-xs text-ink-40">{t("device")}</label>
+              <select
+                id="pt-edit-device"
+                value={editDevice}
+                onChange={(e) => { setEditDevice(e.target.value as Device); setEditError(null); }}
+                className="mt-2 w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-ink-25 focus:outline-none"
+              >
+                <option value="PC">PC</option>
+                <option value="移动端">{t("deviceMobile")}</option>
+              </select>
+            </div>
+          </div>
+          {editError && <p role="alert" className="font-sans text-sm text-neg">{editError}</p>}
         </form>
       </Modal>
 

@@ -21,6 +21,7 @@ import MetricCard from "@/components/viz/MetricCard";
 import { StatusBadge } from "@/components/viz/StatusBadge";
 import { priorityTone, scoreTone, unifiedStatusTone, type VizTone } from "@/components/viz/tokens";
 import ProjectActionLinks from "@/components/dashboard/ProjectActionLinks";
+import EditProjectButton from "@/components/dashboard/EditProjectButton";
 import NotFoundPanel from "@/components/dashboard/NotFoundPanel";
 
 // 服务端读 Supabase/Turso，避免静态预渲染
@@ -209,7 +210,12 @@ function renderDetail(data: ProjectData, { t, ta, tv, locale, relT }: DetailTran
       <PageHeader
         crumbs={[{ label: t("breadcrumbHome"), href: "/app" }, { label: t("crumbCurrent") }]}
         title={project.name}
-        actions={<StatusBadge label={headerStatus.label} tone={headerStatus.tone} />}
+        actions={
+          <>
+            <EditProjectButton projectId={String(project.id)} name={project.name} domain={project.domain} />
+            <StatusBadge label={headerStatus.label} tone={headerStatus.tone} />
+          </>
+        }
         meta={
           <>
             <span className="font-mono text-ink-60">{domain}</span>

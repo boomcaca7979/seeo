@@ -53,6 +53,13 @@ export async function addProject(userId: string, name: string, domain: string): 
   return rowToProject(row);
 }
 
+/** 重命名项目（必须同时命中 id 与 user_id，归属不成立返回 false） */
+export async function renameProject(userId: string, id: number, name: string): Promise<boolean> {
+  const db = await getAdapter();
+  const info = await db.run(`UPDATE projects SET name = ? WHERE id = ? AND user_id = ?`, [name, id, userId]);
+  return info.changes > 0;
+}
+
 export async function removeProject(userId: string, id: number): Promise<boolean> {
   const db = await getAdapter();
 
@@ -408,6 +415,40 @@ export async function deleteCompetitor(userId: string, id: number): Promise<bool
   const db = await getAdapter();
   const info = await db.run(`DELETE FROM competitors WHERE id = ? AND user_id = ?`, [id, userId]);
   return info.changes > 0;
+}
+
+/**
+ * 修改竞品（域名 / 名称）。归属校验写在 UPDATE 的 WHERE 中（id + user_id + 原 project_id），
+ * 不能把竞品转移到其他项目或用户。域名变更时清除该竞品的旧域名排名缓存
+ * （competitor_ranks 以 competitor_id 关联，若不清理会把旧域名排名错误归到新域名）；
+ * 已保存的报告快照不受影响，也不改写历史行本身。
+ */
+export async function updateCompetitor(
+  userId: string,
+  id: number,
+  patch: { domain?: string; name?: string | null }
+): Promise<Competitor | null> {
+  const db = await getAdapter();
+  const existing = await getCompetitorById(userId, id);
+  if (!existing) return null;
+  const nextDomain = patch.domain ?? existing.domain;
+  const nextName = patch.name !== undefined ? patch.name : existing.name;
+  const info = await db.run(
+    `UPDATE competitors SET domain = ?, name = ? WHERE id = ? AND user_id = ? AND project_id = ?`,
+    [nextDomain, nextName, id, userId, existing.project_id]
+  );
+  if (info.changes === 0) return null;
+  if (nextDomain.toLowerCase() !== existing.domain.toLowerCase()) {
+    await db.run(
+      `DELETE FROM competitor_ranks WHERE competitor_id = ? AND user_id = ?`,
+      [id, userId]
+    );
+  }
+  const row = await db.get(
+    `SELECT * FROM competitors WHERE id = ? AND user_id = ?`,
+    [id, userId]
+  ) as Record<string, unknown> | undefined;
+  return row ? rowToCompetitor(row) : null;
 }
 
 export async function getCompetitorById(userId: string, id: number): Promise<Competitor | null> {

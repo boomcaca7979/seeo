@@ -7,7 +7,7 @@
 // **绝不**用占位数字填充队列。
 
 import { NextResponse } from "next/server";
-import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { requireTursoIdentity, authUserIdFromAuth } from "@/lib/identity/require-turso";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 import { buildWorkQueue } from "@/lib/seo/work-queue";
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
   const projectRef = (searchParams.get("project_id") ?? "").trim();
   let projectId: number | null = null;
   if (projectRef) {
-    projectId = await resolveSqliteProjectId(userId, projectRef);
+    projectId = await resolveSqliteProjectId(userId, projectRef, authUserIdFromAuth(auth));
     if (projectId === null) {
       return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
     }

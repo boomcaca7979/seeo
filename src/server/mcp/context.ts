@@ -3,7 +3,16 @@ import { isAuthEnabled } from "@/lib/auth-config";
 import { authenticateApiKey } from "./api-key-auth";
 import { McpNormalizedError } from "./errors";
 
-export interface ToolAuthContext { userId: string; plan: PlanTier; scopes: string[]; baseUrl: string; authMode: "session" | "api-key" | "demo"; }
+export interface ToolAuthContext {
+  /** Turso 业务数据归属键（tursoUserId）——MCP 工具用它访问本地业务表 */
+  userId: string;
+  /** Supabase Auth 域用户 id（authUserId）——Supabase projects/profiles 查询必须用它 */
+  authUserId?: string | null;
+  plan: PlanTier;
+  scopes: string[];
+  baseUrl: string;
+  authMode: "session" | "api-key" | "demo";
+}
 
 export async function createMcpContext(request: Request): Promise<ToolAuthContext> {
   const authHeader = request.headers.get("authorization");
@@ -11,14 +20,53 @@ export async function createMcpContext(request: Request): Promise<ToolAuthContex
   if (bearer) {
     const key = await authenticateApiKey(bearer);
     if (!key) throw new McpNormalizedError("AUTH_REQUIRED", "A valid SeeO API key is required.");
-    // API keys carry their own identity; plan is still read from SeeO billing for that identity.
+    // API key 记录的 user_id 属 Turso 身份域；查 Supabase profiles/项目归属需要反查 authUserId
+    const { resolveAuthUserIdFromTurso } = await import("@/lib/identity/context");
+    let authUserId: string | null = null;
+    try {
+      authUserId = await resolveAuthUserIdFromTurso(key.userId);
+    } catch {
+      authUserId = null;
+    }
     const { getUserPlan } = await import("@/lib/billing");
-    const plan = (await getUserPlan(key.userId)).effectivePlan;
-    return { userId: key.userId, plan, scopes: key.scopes, baseUrl: new URL(request.url).origin, authMode: "api-key" };
+    const plan = authUserId ? (await getUserPlan(authUserId)).effectivePlan : "free";
+    return {
+      userId: key.userId,
+      authUserId,
+      plan,
+      scopes: key.scopes,
+      baseUrl: new URL(request.url).origin,
+      authMode: "api-key",
+    };
   }
   const auth = await requireAuthOrDemo();
   if (!auth.allowed) throw new McpNormalizedError("AUTH_REQUIRED", "A SeeO session or API key is required.");
-  return { userId: auth.user?.id ?? "demo-user", plan: auth.plan, scopes: ["mcp:read"], baseUrl: new URL(request.url).origin, authMode: isAuthEnabled ? "session" : "demo" };
+  if (isAuthEnabled) {
+    const { requireTursoIdentity } = await import("@/lib/identity/require-turso");
+    const turso = requireTursoIdentity(auth);
+    if (!turso.ok) {
+      throw new McpNormalizedError(
+        "NOT_CONFIGURED",
+        "Turso identity is temporarily unavailable for this account.",
+      );
+    }
+    return {
+      userId: turso.userId,
+      authUserId: auth.user?.id ?? null,
+      plan: auth.plan,
+      scopes: ["mcp:read"],
+      baseUrl: new URL(request.url).origin,
+      authMode: "session",
+    };
+  }
+  return {
+    userId: auth.user?.id ?? "demo-user",
+    authUserId: auth.user?.id ?? "demo-user",
+    plan: auth.plan,
+    scopes: ["mcp:read"],
+    baseUrl: new URL(request.url).origin,
+    authMode: "demo",
+  };
 }
 
 /** Enforce the scope attached to an API key (session callers receive mcp:read). */

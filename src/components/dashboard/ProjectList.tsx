@@ -8,6 +8,7 @@ import type { ProjectWithMetrics, AlertRow } from "@/lib/db";
 import Modal from "@/components/dashboard/Modal";
 import { useToast } from "@/components/dashboard/Toast";
 import { useCreateProject } from "@/components/dashboard/CreateProjectContext";
+import EditProjectButton from "@/components/dashboard/EditProjectButton";
 import { canSubmitDelete } from "@/lib/delete-guard";
 import { alertText } from "@/lib/alert-text";
 import { formatRelativeTime } from "@/lib/relative-time";
@@ -151,6 +152,14 @@ export default function ProjectList({ projects, alerts }: ProjectListProps) {
                     key={p.id}
                     className="group relative flex flex-col card-a p-5 hover:border-ink-25"
                   >
+                    {/* 编辑按钮（与删除并列；不嵌在 Link 内） */}
+                    <EditProjectButton
+                      projectId={String(p.id)}
+                      name={p.name}
+                      domain={p.domain}
+                      variant="icon"
+                    />
+
                     {/* 删除按钮（常显，不依赖 hover） */}
                     <button
                       onClick={() => setDeleteTarget(p)}
