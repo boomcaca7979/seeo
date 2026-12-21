@@ -51,9 +51,15 @@ export default async function KeywordResearchFeaturePage() {
 
       <div className="doc-shell px-6 py-16">
         <span className="font-mono text-xs text-brand">{s("eyebrow")}</span>
-        <h1 className="mt-3 mb-12 font-display text-3xl font-semibold text-ink">
+        <h1 className="mt-3 mb-4 font-display text-3xl font-semibold text-ink">
           {t("title")}
         </h1>
+        <p
+          role="status"
+          className="mb-10 rounded-md border border-line bg-card px-4 py-3 font-sans text-xs leading-5 text-ink-60"
+        >
+          {t("how.providerNotice")}
+        </p>
 
         {/* What it does */}
         <section className="mb-14">

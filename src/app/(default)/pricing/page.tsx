@@ -311,6 +311,16 @@ function PricingContent({ initialPlans }: { initialPlans: PlanInfo[] | null }) {
         </div>
       )}
 
+      {/* 外部数据源说明：排名追踪/竞品 SERP/市场指标依赖 SerpApi / DataForSEO，未配置时不返回数据 */}
+      <div className="wide-shell mx-auto px-6 pb-6">
+        <p
+          role="status"
+          className="mx-auto max-w-3xl rounded-md border border-line bg-card px-4 py-3 text-center font-sans text-xs leading-5 text-ink-60"
+        >
+          {t("pricing.providerNotice")}
+        </p>
+      </div>
+
       {/* 定价卡 */}
       <div className="pb-0">
         {loading ? (

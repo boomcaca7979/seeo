@@ -335,3 +335,14 @@ SELECT COUNT(*) FROM public.product_feedback WHERE content LIKE '%seeo-r29%' OR 
 | 普通用户访问 `/api/admin/*` 得 503 | Production 未配置 `ADMIN_USER_IDS`（fail-closed 预期） | 不需要修复；仅 Owner 在对应环境配置受控白名单后才会返回 401/403 区分 |
 | Cron 清理未执行 | `/api/automation/run` 未带有效 `CRON_SECRET` 或调度未运行 | 查 Cron 日志与 `data.productCleanup`；手工触发需带 `CRON_SECRET`（仅服务端）；表内过期行也可在下一轮 Cron/惰性清理中删除 |
 | 管理端反馈筛选页码/数量 | 固定最多显示最近 100 条（`limit` ≤200） | 用 `GET /api/admin/feedback?limit=200` 或缩小筛选条件；不做全量导出（PII 保护） |
+
+---
+
+## 14. R30 真实运营状态与文档索引（2026-12-21）
+
+- 当前 Production 真实运营基线：Supabase 认证用户 0、`profiles` 0、`projects` 0、`product_feedback` 0、`orders` 0；Turso `product_events` 0、`product_error_events` 0。所有真实用户指标 DATA INSUFFICIENT；历史遗留 Turso 业务行（12 projects / 51 audits，2026-08 ~ 11）无现行账号，不作真实用户统计。
+- 公开页面数据源说明（R30 文案）：`FeatureCards` 下方 `features.providerNote`；`/features/rank-tracking`、`/features/keyword-research`、`/features/competitor-analysis` 标题下 `how.providerNotice`；`/pricing` 顶部 `pricing.providerNotice`（中英文同步）。仅说明 SerpApi / DataForSEO 依赖与未配置时的「未配置 / —」行为，不改变任何权益或 Provider 开关。
+- 数据通道提醒：`supabase/.temp/linked-project.json` 与 `.env.development.local` 的 `SUPABASE_SERVICE_ROLE_KEY` 属于旧项目 `vivtpitzyaegnzpekawt`（已非当前生产/Staging），不得用于生产读写；生产 Supabase 只读查询用 `supabase db query --project-ref vlmlgbyfphcxubtqfdiw --linked`（聚合输出，不导出邮箱/UUID）；生产 Turso 只读用 `TURSO_READONLY_DATABASE_URL` / `TURSO_READONLY_AUTH_TOKEN`，仍无生产写凭据。
+- Provider 状态：SerpApi 未启用（`SERPAPI_ENABLED !== "true"`）；DataForSEO 未配置；GSC 未接入；AI Search 依赖 DataForSEO 未配置；`PAYMENTS_ENABLED` 默认关闭；`orders` = 0。
+- 周度流程、周报模板、故障处理、免费体验检查、成本检查、商业化门槛、零付费获客计划见 `docs/operations/R30_GROWTH_PLAYBOOK.md`。
+- 已知历史遗留：生产 Turso `audit_usage_per_user` 1 行（2026-12-21）、`analytics_events` 69 行（12 月，含 R29 合成 3 行）、`provider_usage_events` 10 行（12 月）为 R29 清理未覆盖的旧版遥测表残留；无生产 Turso 写凭据，本轮不清理，不用于运营指标。

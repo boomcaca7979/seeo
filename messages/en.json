@@ -39,6 +39,7 @@
   "features": {
     "sectionTitle": "Five core SEO tools",
     "sectionSubtitle": "Keyword research, rank tracking, technical audits, competitor analysis and content optimization — each solves a specific job, and they connect.",
+    "providerNote": "Availability: technical audits, content checks and keyword/competitor management work without external data providers. Keyword expansion and rank tracking / live-SERP competitor discovery require SerpApi; market metrics (volume, difficulty, CPC) require DataForSEO — all must be configured and enabled server-side. When a provider is not configured, those features show \"not configured\" or \"—\"; SeeO never estimates or invents data.",
     "cardLink": "Learn more",
     "cards": [
       {
@@ -72,7 +73,8 @@
         "bullets": [
           "Daily refresh, top 100 results",
           "Location and device dimensions",
-          "Trend direction once history accrues"
+          "Trend direction once history accrues",
+          "Requires SerpApi configured and enabled server-side"
         ],
         "href": "/features/rank-tracking",
         "link": "Explore rank tracking"
@@ -84,7 +86,8 @@
         "bullets": [
           "Competitor domains found in live SERPs",
           "Keyword gap and shared keywords",
-          "Platforms and aggregators excluded"
+          "Platforms and aggregators excluded",
+          "SERP discovery requires SerpApi configured and enabled server-side"
         ],
         "href": "/features/competitor-analysis",
         "link": "Explore competitor analysis"
@@ -405,7 +408,8 @@
     "expandDetails": "Expand details",
     "collapseDetails": "Collapse details",
     "checkoutUnavailable": "Checkout is not open yet",
-    "checkoutClosedNotice": "Paid checkout is not open yet. Everything on the Free plan is available now; Lite and Pro limits and prices are shown for reference only."
+    "checkoutClosedNotice": "Paid checkout is not open yet. Everything on the Free plan is available now; Lite and Pro limits and prices are shown for reference only.",
+    "providerNotice": "Data source note: rank tracking, competitor SERP data and keyword market metrics (search volume, difficulty, CPC) depend on external providers (SerpApi / DataForSEO) and only return data after those providers are configured and enabled server-side. When not configured, the related features return no data or show \"—\". The SerpApi / DataForSEO call quotas in the plan table are upper-bound references for when those providers are enabled."
   },
   "paymentResult": {
     "metaTitle": "Payment Result — SeeO",
@@ -641,7 +645,8 @@
         "A summarised trend direction per keyword once there is enough history",
         "Rank reports (exportable for sharing with clients or stakeholders)"
       ],
-      "dataSource": "SerpApi (Google SERP data, billed per call; SeeO adds usage counting and circuit-breaker protection)"
+      "dataSource": "SerpApi (Google SERP data, billed per call; SeeO adds usage counting and circuit-breaker protection)",
+      "providerNotice": "Data source note: rank tracking depends on SerpApi and only returns real positions after SerpApi is configured and enabled server-side. When it is not enabled, no ranking data is shown or generated — no estimated positions."
     },
     "sections": {
       "tracks": "What SeeO tracks",
@@ -5115,7 +5120,8 @@
         "Saved keyword groups you can reuse across modules",
         "A ready-to-track list for rank monitoring"
       ],
-      "dataSource": "SerpApi (Google keyword ideas) plus DataForSEO metrics when configured — both billed per call, with usage counting and a circuit breaker"
+      "dataSource": "SerpApi (Google keyword ideas) plus DataForSEO metrics when configured — both billed per call, with usage counting and a circuit breaker",
+      "providerNotice": "Data source note: keyword expansion and related SERP data depend on SerpApi; market metrics such as search volume, difficulty (KD) and CPC depend on DataForSEO. Both must be configured server-side. When not configured, those fields show \"—\" or \"not configured\" — SeeO never estimates or fills in mock values."
     },
     "capabilities": [
       {
@@ -5221,7 +5227,8 @@
         "Per-keyword side-by-side ranking comparison",
         "A prioritized shortlist to feed into content and rank tracking"
       ],
-      "dataSource": "SeeO's own rank data plus SerpApi SERP lookups, with usage counting and a circuit breaker"
+      "dataSource": "SeeO's own rank data plus SerpApi SERP lookups, with usage counting and a circuit breaker",
+      "providerNotice": "Data source note: competitor discovery, rank comparison, share of voice and keyword gap depend on SerpApi SERP lookups (market-metric enrichment additionally requires DataForSEO) and only work after those providers are configured and enabled server-side. Without them you can still manage competitor domains manually, but no SERP discovery or rank comparison data is returned."
     },
     "capabilities": [
       {

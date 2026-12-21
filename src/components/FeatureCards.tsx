@@ -79,6 +79,9 @@ export default function FeatureCards() {
             </article>
           ))}
         </div>
+        <p className="mx-auto mt-8 max-w-3xl text-center font-sans text-xs leading-5 text-ink-60">
+          {t("providerNote")}
+        </p>
       </div>
     </section>
   );

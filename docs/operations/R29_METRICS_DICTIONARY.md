@@ -220,3 +220,15 @@
 6. **`auditToReportRate`** 中 `report_viewed` 不限时间窗口，只要与窗口内 `audit_completed` 的 `ref_id` 匹配即算（打开历史报告也算，但事件本身按首次打开幂等）。
 7. **测试/合成数据**：自动化测试、Staging 验收产生的合成事件不会自动从生产统计中「排除」——生产环境验收后必须按 `R29_PRODUCT_OPERATIONS.md` 第 10 节清理合成账号及其事件，清理后以实际保留数据为准。
 8. **时区**：管理端未做本地时区转换，全部 UTC；跨时区用户在 UTC 日界附近可能被归到不同日。
+
+---
+
+## 11. R30 真实运营基线（2026-12-21 只读核验）
+
+> 本节只记录生产真实数据状态，不改变上述任何口径。数据获取：Supabase `db query --linked/--project-ref` 只读；Turso `TURSO_READONLY_*` 只读；不写生产。
+
+- Production `auth.users` = 0、`profiles` = 0、`projects` = 0、`product_feedback` = 0、`orders` = 0：近 7/30/90 天新增注册为 0，漏斗各阶段人数均为 0，`/admin/product` 7/30/90 均显示「数据积累中」。
+- `product_events` = 0、`product_error_events` = 0：所有比率（激活率、回访率、失败率、重复审计比例、首次价值时间）分母为 0 → **DATA INSUFFICIENT（`null`）**，不得写成 0%。
+- 历史遗留 Turso 业务数据（12 projects / 51 audits / 46 completed / 5 failed（均为 2026-08-06 旧 SQLite 参数错误）/ 7 条 `startpage-unparsed` completed / 2079 audit_issues；时间 2026-08-06 ~ 11-05）没有对应的现行认证账号（当前 Supabase 创建于 2026-12-18），**不得归入真实用户指标或用作当前审计成功率结论**。
+- 12 月分析/遥测表残留：`analytics_events` 69 行（含 12-21 R29 合成 3 行）、`provider_usage_events` 10 行（8 次 SerpApi `unconfigured`、2 次 self-crawl，成本 0）、`audit_usage_per_user` 1 行（2026-12-21）。这些是旧版归因/遥测数据或 R29 合成残留，不属于 `product_events` 口径；生产数据清理不在 R30 授权内，按原样记录。
+- 解读规则：真实用户数据恢复前，运营周报须将「用户获取 / 激活 / 留存 / 付费需求」标为 DATA INSUFFICIENT，不得以注册测试账号或历史遗留数据充当真实运营结果。

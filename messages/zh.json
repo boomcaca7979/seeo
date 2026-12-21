@@ -39,6 +39,7 @@
   "features": {
     "sectionTitle": "SEO 的五个核心工具",
     "sectionSubtitle": "关键词研究、排名追踪、技术审计、竞品分析、内容优化——每个工具解决一类具体问题，彼此衔接。",
+    "providerNote": "可用性说明：技术审计、内容检查与关键词/竞品的管理功能不依赖外部数据源；关键词扩词需要 SerpApi，搜索量/难度等市场指标需要 DataForSEO，排名追踪与实时 SERP 竞品发现需要 SerpApi——均须服务端配置并启用。未配置时相关功能显示「未配置」或「—」，SeeO 不估算、不编造数据。",
     "cardLink": "了解详情",
     "cards": [
       {
@@ -72,7 +73,8 @@
         "bullets": [
           "每日自动刷新，读取前 100 名",
           "地区与设备维度",
-          "历史足够后给出趋势方向"
+          "历史足够后给出趋势方向",
+          "需服务端配置并启用 SerpApi"
         ],
         "href": "/features/rank-tracking",
         "link": "了解排名追踪"
@@ -84,7 +86,8 @@
         "bullets": [
           "从实时 SERP 发现竞品域名",
           "关键词差距与共同词",
-          "平台与聚合站不进入竞品集合"
+          "平台与聚合站不进入竞品集合",
+          "SERP 竞品发现需配置并启用 SerpApi"
         ],
         "href": "/features/competitor-analysis",
         "link": "了解竞品分析"
@@ -405,7 +408,8 @@
     "expandDetails": "展开详情",
     "collapseDetails": "收起详情",
     "checkoutUnavailable": "暂未开放购买",
-    "checkoutClosedNotice": "付费购买暂未开放。免费版功能当前可正常使用；Lite 与 Pro 的额度与价格仅作展示参考，暂不可购买。"
+    "checkoutClosedNotice": "付费购买暂未开放。免费版功能当前可正常使用；Lite 与 Pro 的额度与价格仅作展示参考，暂不可购买。",
+    "providerNotice": "数据源说明：排名追踪、竞品 SERP 数据与关键词市场指标（搜索量、难度、CPC）依赖外部数据源（SerpApi / DataForSEO），需服务端配置并启用后才会返回数据；未配置时相关功能不返回数据或显示「—」。套餐表中的 SerpApi / DataForSEO 调用额度为启用后的上限参考。"
   },
   "paymentResult": {
     "metaTitle": "支付结果 · SeeO",
@@ -634,7 +638,8 @@
         "历史足够长之后给出的趋势方向判断",
         "可导出的排名报表，便于与客户或相关方共享"
       ],
-      "dataSource": "SerpApi（Google SERP 数据，按次计费；SeeO 额外做了用量统计与熔断保护）"
+      "dataSource": "SerpApi（Google SERP 数据，按次计费；SeeO 额外做了用量统计与熔断保护）",
+      "providerNotice": "数据源说明：排名追踪依赖 SerpApi，需在服务端配置并启用后才会返回真实排名。未启用时不会展示或生成任何排名数据，也不显示估算排名。"
     },
     "sections": {
       "tracks": "SeeO 追踪哪些维度",
@@ -5108,7 +5113,8 @@
         "可跨模块复用的已保存关键词分组",
         "一份可直接用于排名监控的关键词清单"
       ],
-      "dataSource": "SerpApi（Google 关键词建议）＋ DataForSEO 指标（配置并可用时），均按调用计费，内置用量计数与熔断保护"
+      "dataSource": "SerpApi（Google 关键词建议）＋ DataForSEO 指标（配置并可用时），均按调用计费，内置用量计数与熔断保护",
+      "providerNotice": "数据源说明：关键词扩词与 SERP 相关数据依赖 SerpApi，搜索量、难度（KD）、CPC 等市场指标依赖 DataForSEO，均需在服务端配置后可用。未配置时这些字段显示「—」或「未配置」，SeeO 不估算、不用模拟值填充。"
     },
     "capabilities": [
       {
@@ -5214,7 +5220,8 @@
         "逐关键词的并排排名对比",
         "一份可送入内容与排名追踪的优先清单"
       ],
-      "dataSource": "SeeO 自有排名数据 + SerpApi 的 SERP 查询，内置用量计数与熔断保护"
+      "dataSource": "SeeO 自有排名数据 + SerpApi 的 SERP 查询，内置用量计数与熔断保护",
+      "providerNotice": "数据源说明：竞品发现、排名对比、声量份额与关键词差距依赖 SerpApi 的 SERP 查询（市场指标补全另需 DataForSEO），需在服务端配置并启用后可用。未配置时可手动管理竞品域名，但不会返回 SERP 竞品发现或排名对比数据。"
     },
     "capabilities": [
       {
