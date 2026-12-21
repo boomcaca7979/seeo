@@ -13,6 +13,24 @@
 
 import { getAnalyticsReadAdapter, type ReadonlyDBAdapter } from "@/lib/analytics/readonly";
 
+/**
+ * R31 上线验证内部错误事件：白名单校验 POST 非法事件 `project_created` 产生的
+ * PRODUCT_EVENT_INGEST_FAILED（精确指纹 = id + 时间 + 错误码 + 类别 + 模块）。
+ * 仅在统计查询中排除，不删除原始记录，也不排除任何其他错误事件。
+ */
+export const INTERNAL_VALIDATION_ERROR_EVENTS = [
+  {
+    id: 1,
+    errorCode: "PRODUCT_EVENT_INGEST_FAILED",
+    category: "validation",
+    module: "product_events",
+    createdAt: "2026-12-21 09:13:25",
+  },
+] as const;
+
+const INTERNAL_VALIDATION_ERROR_MATCH_SQL =
+  "(id = 1 AND error_code = 'PRODUCT_EVENT_INGEST_FAILED' AND category = 'validation' AND module = 'product_events' AND created_at = '2026-12-21 09:13:25')";
+
 export const PRODUCT_METRIC_WINDOWS = [7, 30, 90] as const;
 export type ProductMetricWindow = (typeof PRODUCT_METRIC_WINDOWS)[number];
 
@@ -129,6 +147,8 @@ export interface ProductOpsMetrics {
     topErrorCodes: Array<{ code: string; count: number }>;
     /** 产品错误事件按日（含 0） */
     errorsDaily: Array<{ day: string; count: number }>;
+    /** 窗口内已排除的 R31 上线验证内部错误事件条数（原始记录保留） */
+    internalValidationErrorsExcluded: number;
   };
 }
 
@@ -218,6 +238,7 @@ export async function getProductOpsMetrics(
     dailyEventRows,
     errorDailyRows,
     errorCodeRows,
+    internalErrorExcludedRow,
   ] = (await Promise.all([
     db.query(
       `SELECT event_name, COUNT(*) AS events, COUNT(DISTINCT user_id) AS users
@@ -314,15 +335,24 @@ export async function getProductOpsMetrics(
     db.query(
       `SELECT date(created_at) AS d, COUNT(*) AS c
          FROM product_error_events
-        WHERE created_at >= ? AND created_at <= ?
+        WHERE NOT ${INTERNAL_VALIDATION_ERROR_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?
         GROUP BY date(created_at)`,
       [since, nowSql]
     ),
     db.query(
       `SELECT error_code AS code, COUNT(*) AS c
          FROM product_error_events
-        WHERE created_at >= ? AND created_at <= ?
+        WHERE NOT ${INTERNAL_VALIDATION_ERROR_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?
         GROUP BY error_code ORDER BY c DESC LIMIT 10`,
+      [since, nowSql]
+    ),
+    db.get(
+      `SELECT COUNT(*) AS c
+         FROM product_error_events
+        WHERE ${INTERNAL_VALIDATION_ERROR_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?`,
       [since, nowSql]
     ),
   ])) as [
@@ -337,6 +367,7 @@ export async function getProductOpsMetrics(
     DailyEventRow[],
     Array<{ d: string; c: number | bigint }>,
     Array<{ code: string; c: number | bigint }>,
+    { c?: number | bigint } | undefined,
   ];
 
   // ---- 事件摘要 ----
@@ -573,6 +604,7 @@ export async function getProductOpsMetrics(
         count: Number(r.c ?? 0),
       })),
       errorsDaily,
+      internalValidationErrorsExcluded: Number(internalErrorExcludedRow?.c ?? 0),
     },
   };
 }

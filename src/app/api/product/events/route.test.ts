@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const authState = {
   allowed: true,
   skip: false,
-  user: { id: "auth-user-1" } as { id: string } | null,
+  user: { id: "auth-user-1", createdAt: "" } as { id: string; createdAt?: string | null } | null,
   tursoOk: true,
   tursoUserId: "turso-user-1" as string | null,
 };
@@ -23,22 +23,6 @@ vi.mock("@/lib/auth", () => ({
     plan: "free",
     subscriptionStatus: "inactive",
     limits: {},
-  })),
-}));
-
-const profileState: { createdAt: string | null } = { createdAt: "2026-06-01T08:00:00.000Z" };
-vi.mock("@/lib/supabase/server", () => ({
-  createServer: vi.fn(async () => ({
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({
-            data: profileState.createdAt ? { created_at: profileState.createdAt } : null,
-            error: null,
-          }),
-        }),
-      }),
-    }),
   })),
 }));
 
@@ -108,10 +92,9 @@ function req(body: unknown, headers?: Record<string, string>): Request {
 beforeEach(() => {
   authState.allowed = true;
   authState.skip = false;
-  authState.user = { id: "auth-user-1" };
+  authState.user = { id: "auth-user-1", createdAt: new Date(Date.now() - 60_000).toISOString() };
   authState.tursoOk = true;
   authState.tursoUserId = "turso-user-1";
-  profileState.createdAt = "2026-06-01T08:00:00.000Z";
   rateState.allowed = true;
   signupSpy.mockReset().mockResolvedValue(true);
   loginSpy.mockReset().mockResolvedValue(true);
@@ -144,13 +127,45 @@ describe("POST /api/product/events", () => {
     expect(loginSpy).not.toHaveBeenCalled();
   });
 
-  it("signup_completed：用会话解析的 Turso 身份 + 服务端真实注册时间（忽略客户端 userId/occurredAt）", async () => {
+  it("signup_completed：用会话解析的 Turso 身份 + Supabase Auth 可信创建时间（忽略客户端 userId/occurredAt）", async () => {
+    const createdAt = authState.user!.createdAt!;
     const res = await POST(
       req({ type: "event", event: "signup_completed", userId: "attacker", occurredAt: "1999-01-01" })
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, recorded: true });
-    expect(signupSpy).toHaveBeenCalledWith("turso-user-1", new Date("2026-06-01T08:00:00.000Z"));
+    expect(signupSpy).toHaveBeenCalledWith("turso-user-1", new Date(createdAt));
+  });
+
+  it("老账号（Auth 创建时间超过 24 小时）伪造 signup_completed → 拒绝且不关联匿名身份", async () => {
+    authState.user!.createdAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    anonState.existingAnonId = "anon:" + "c".repeat(64);
+    const res = await POST(req({ type: "event", event: "signup_completed" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recorded: false, reason: "not_new_signup" });
+    expect(signupSpy).not.toHaveBeenCalled();
+    expect(linkSpy).not.toHaveBeenCalled();
+  });
+
+  it("Auth 创建时间缺失 / 非法 / 未来超时钟漂移 → 拒绝（不回退当前时间）", async () => {
+    for (const bad of [null, "", "not-a-date", new Date(Date.now() + 60 * 60 * 1000).toISOString()]) {
+      authState.user!.createdAt = bad;
+      const res = await POST(req({ type: "event", event: "signup_completed" }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, recorded: false, reason: "not_new_signup" });
+    }
+    expect(signupSpy).not.toHaveBeenCalled();
+    expect(linkSpy).not.toHaveBeenCalled();
+  });
+
+  it("同一账号重复 signup_completed：写入层幂等返回 false 时不重复关联匿名身份", async () => {
+    signupSpy.mockResolvedValueOnce(false);
+    anonState.existingAnonId = "anon:" + "d".repeat(64);
+    const res = await POST(req({ type: "event", event: "signup_completed" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recorded: false });
+    expect(signupSpy).toHaveBeenCalledTimes(1);
+    expect(linkSpy).not.toHaveBeenCalled();
   });
 
   it("login_completed：调用 login_completed 幂等写入（不接收客户端时间）", async () => {
@@ -158,12 +173,6 @@ describe("POST /api/product/events", () => {
     expect(res.status).toBe(200);
     expect(loginSpy).toHaveBeenCalledWith("turso-user-1");
     expect(signupSpy).not.toHaveBeenCalled();
-  });
-
-  it("profile.created_at 缺失或为未来时间时回退 null（由写入层取服务端当前时间）", async () => {
-    profileState.createdAt = "2999-01-01T00:00:00.000Z";
-    await POST(req({ type: "event", event: "signup_completed" }));
-    expect(signupSpy).toHaveBeenCalledWith("turso-user-1", null);
   });
 
   it("客户端错误上报：仅接受 SIGNUP_FAILED / LOGIN_FAILED，其他 400", async () => {

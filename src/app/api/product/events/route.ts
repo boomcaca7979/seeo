@@ -6,8 +6,9 @@
 //         （匿名访客页面/CTA 事件；身份只来自服务端 HttpOnly 匿名 Cookie，忽略请求体中的任何 ID）
 //       { type: "error", code: SIGNUP_FAILED 或 LOGIN_FAILED }
 //   - 账号业务事件身份只来自已验证 Session（Auth UUID → Turso 业务身份），忽略客户端任何 user 字段；
-//   - signup_completed 发生时间取服务端 profiles.created_at（缺失时退回服务端当前时间），
-//     并在服务端把当前浏览器匿名分析身份关联到新账号（仅统计用途，不写 identity_map）；
+//   - signup_completed 只接受「Supabase Auth 可信账户创建时间（auth.users.created_at，经 getUser() 返回）在
+//     24 小时内」的会话请求（老账号伪造/补发一律拒绝）；发生时间取该 Auth 创建时间，
+//     并在写入成功后把当前浏览器匿名分析身份关联到该账号（仅统计用途，不写 identity_map）；
 //     login_completed 每用户每 UTC 日幂等（ref=login:<day>）；
 //   - 其他产品事件不接受客户端上报（由对应业务服务端成功后写入）；
 //   - 已登录用户不写入匿名事件（匿名漏斗只统计未登录访客）；
@@ -30,7 +31,6 @@ import {
   readExistingAnonymousId,
   resolveAnonymousIdentity,
 } from "@/lib/analytics/anonymous-identity";
-import { createServer } from "@/lib/supabase/server";
 import { checkSlidingWindowRateLimit } from "@/lib/rate-limit";
 import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
@@ -43,25 +43,26 @@ function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 }
 
-/** 服务端权威的注册发生时间：profiles.created_at（不可用则 null → 写入时用当前时间） */
-async function readProfileCreatedAt(authUserId: string): Promise<Date | null> {
-  try {
-    const supabase = await createServer();
-    const { data } = await supabase
-      .from("profiles")
-      .select("created_at")
-      .eq("id", authUserId)
-      .maybeSingle();
-    const raw = (data as { created_at?: unknown } | null)?.created_at;
-    if (typeof raw !== "string" || !raw) return null;
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) return null;
-    // 不接受未来时间（时钟漂移上限 5 分钟）
-    if (parsed.getTime() > Date.now() + 5 * 60_000) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+/** 新注册判定窗口：Auth 账户创建时间距今 ≤ 24 小时；允许 5 分钟时钟漂移 */
+export const SIGNUP_EVENT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const SIGNUP_EVENT_FUTURE_SKEW_MS = 5 * 60 * 1000;
+
+/**
+ * 只接受 Supabase Auth 可信的账户创建时间（auth.users.created_at）。
+ * 不再信任 profiles.created_at（该行对登录用户存在 RLS 可更新策略，不能作为注册真实性依据），
+ * 也不接受客户端传入的时间。
+ */
+export function resolveRecentSignupAt(
+  authCreatedAt: string | null | undefined,
+  nowMs: number = Date.now()
+): Date | null {
+  if (typeof authCreatedAt !== "string" || !authCreatedAt) return null;
+  const parsed = new Date(authCreatedAt);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const age = nowMs - parsed.getTime();
+  if (age < -SIGNUP_EVENT_FUTURE_SKEW_MS) return null;
+  if (age > SIGNUP_EVENT_MAX_AGE_MS) return null;
+  return parsed;
 }
 
 export async function POST(req: Request) {
@@ -185,12 +186,18 @@ export async function POST(req: Request) {
   try {
     let recorded: boolean;
     if (eventName === "signup_completed") {
-      const occurredAt = await readProfileCreatedAt(auth.user.id);
+      const occurredAt = resolveRecentSignupAt(auth.user.createdAt);
+      if (!occurredAt) {
+        // 老账号 / 缺失可信创建时间 / 未来时间：不写事件、不做匿名关联
+        return NextResponse.json({ ok: true, recorded: false, reason: "not_new_signup" });
+      }
       recorded = await recordSignupCompleted(userId, occurredAt);
-      // R31：注册成功后关联当前浏览器匿名分析身份（仅统计转化；Cookie 缺失则不关联、不生成）
-      const anonId = readExistingAnonymousId(req);
-      if (anonId) {
-        await linkAnonymousIdentityToAccount(anonId, userId);
+      // R31：仅当本次注册事件真实写入（首次且唯一）时关联当前浏览器匿名分析身份（仅统计转化；Cookie 缺失则不关联、不生成）
+      if (recorded) {
+        const anonId = readExistingAnonymousId(req);
+        if (anonId) {
+          await linkAnonymousIdentityToAccount(anonId, userId);
+        }
       }
     } else {
       recorded = await recordLoginCompleted(userId);

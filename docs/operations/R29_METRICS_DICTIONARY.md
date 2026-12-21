@@ -266,7 +266,7 @@
 | `audit_report_viewed` | 匿名访客打开本人有权限的成功审计报告 | 服务端 `GET /api/audit/latest` | 已按当前访客会话归属查到审计，且状态为 `completed`/`completed_with_warnings` 且 `error_code` 非 `STARTPAGE_UNPARSED`，且请求带合法匿名 Cookie 后；不存在/无权限/未完成/不可用不记 | `audit:<auditId>` | 每匿名访客每审计一次（刷新不重复） | `{ auditId }` |
 | `signup_cta_clicked` | 报告页注册 CTA 点击 | 客户端 `/app/audit` CTA `onClick` → `POST /api/product/events` | 结果页横幅 / 导出弹窗的注册链接被点击（仅访客 CTA 渲染时存在）；已登录用户不写入 | `cta:<UTC YYYY-MM-DD>` | 每匿名访客每 UTC 日最多一次 | `{ page:"audit_report", locale, device, placement:"banner"|"export" }` |
 
-**注册关联（`signup_completed` 仍是账号事件）**：`POST /api/product/events` 在验证登录会话并写入 `signup_completed` 后，读取请求中**已存在**的合法匿名 Cookie；若存在则写入 `product_identity_links(anon_id, user_id, linked_at)`（`INSERT OR IGNORE`）。没有匿名 Cookie 时不生成、不关联；不按邮箱匹配；不跨浏览器；不写 `identity_map`；不迁移 Turso 业务数据；不改 Guest 认领逻辑。关联只用于转化统计。
+**注册事件真实性（`signup_completed` 仍是账号事件）**：`POST /api/product/events` 只从服务端已验证的 Supabase 会话读取身份（忽略请求体中的任何 `userId` / `occurredAt` / `anonId`），并以 **Supabase Auth 可信账户创建时间**（`auth.users.created_at`，经 `auth.getUser()` 返回）判断是否为新注册：仅接受创建时间在 **24 小时内**（允许未来 5 分钟时钟漂移）的会话；老账号、缺失/非法/未来创建时间一律返回 `{ ok: true, recorded: false, reason: "not_new_signup" }`，不写事件、不建立匿名关联。不再使用 `profiles.created_at`（该表存在 owner 可更新策略，不能作为注册真实性依据）。`signup_completed` 以 `ref_id="signup"` + 唯一部分索引 `(event_name, user_id, ref_id)` 保证同一账号只记一次；仅在本次事件真实写入（`recorded=true`）后，才读取请求中**已存在**的合法 `seeo_anon_id` Cookie 并写入 `product_identity_links(anon_id, user_id, linked_at)`（`INSERT OR IGNORE`）。没有匿名 Cookie 时不生成、不关联；不按邮箱匹配；不跨浏览器；不写 `identity_map`；不迁移 Turso 业务数据；不改 Guest 认领逻辑。关联只用于转化统计。
 
 ### 12.3 匿名漏斗阶段与指标（`data.anonymousFunnel`）
 
@@ -316,6 +316,7 @@
 
 - **保留**：匿名事件与账号事件同在 `product_events`，`product_identity_links` 同受 90 天保留；由既有清理函数 `cleanupProductTables`（每 50 次成功写入触发一次有界惰性清理；既有自动化任务 `/api/automation/run` 如运行也复用同一清理）删除并返回 `linksDeleted`。**R31 不新增任何 Cron / 定时任务 / 自动周报**。匿名 Cookie 由浏览器按 `Max-Age` 30 天过期。
 - **账户删除**：`purgeProductEventsForDeletedAccount(userId)` 删除该账号的账号级事件，并删除 `product_identity_links WHERE user_id = ?`；匿名事件本身保留为不可再关联的匿名哈希（不删除其他匿名访客事件，不触碰 Guest 身份、`identity_map` 与历史 SEO 业务数据）。
+- **内部验证流量排除（仅统计层，不改原始记录）**：R31 上线验证产生的 2 条内部首页访问（`homepage_viewed`，`id=19/20`、`created_at=2026-12-21 09:13:14/09:13:24`、`ref_id=view:2026-12-21`）由 `INTERNAL_VALIDATION_HOMEPAGE_EVENTS` 精确指纹匹配，在 `anonymous-funnel.ts` 的全部匿名查询中排除，并通过 `data.anonymousFunnel.internalValidationEventsExcluded` 返回排除条数（看板标注）。只匹配 ID + 时间 + 事件名 + ref 的组合，不按 IP/指纹/时间窗口判断，同一秒内的其他访客不受影响；原始事件保留。R31 白名单验证产生的 1 条 `PRODUCT_EVENT_INGEST_FAILED`（`id=1`、`2026-12-21 09:13:25`、`validation/product_events`）同理在 `product-metrics.ts` 错误统计中按精确指纹排除，`data.metrics.failures.internalValidationErrorsExcluded` 返回条数；其他错误事件正常统计。
 - **已知限制**：
   1. 出于隐私，不记录 referrer / UTM / IP / 完整 UA，因此**无法按渠道归因匿名访客**；渠道效果只能结合整体漏斗与人工反馈记录判断。
   2. 不做 IP/指纹合并：同一人清 Cookie、换浏览器/设备会被计为新匿名访客；同一浏览器多标签共享同一匿名身份。

@@ -238,6 +238,11 @@ export default async function AdminProductPage({
                 数据积累中：当前窗口内还没有匿名访客事件。比率型指标在分母为 0 时显示「—」，不会显示为 0%。
               </div>
             )}
+            {anon.internalValidationEventsExcluded > 0 && (
+              <div className="mb-3 rounded-md border border-line bg-paper px-3 py-2 text-xs text-ink-60">
+                已从匿名统计中排除 R31 上线验证内部流量 {formatInt(anon.internalValidationEventsExcluded)} 条（2026-12-21 09:13:14Z / 09:13:24Z 的 homepage_viewed；按精确记录 ID + 时间指纹只在统计层排除，原始事件保留，不影响同一窗口内其他访客）。
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <MetricCard label="独立匿名访客" value={formatInt(anon.stages.uniqueVisitors)} hint="窗口内匿名事件去重访客" />
               <MetricCard label="首页访问" value={formatInt(anon.stages.homepageViewed)} hint="homepage_viewed" />
@@ -355,6 +360,11 @@ export default async function AdminProductPage({
       </Section>
 
       <Section title="错误与失败事件" meta="仅错误码 / 类别 / 模块 / requestId，不含令牌、密码、邮箱或用户输入">
+        {failures.internalValidationErrorsExcluded > 0 && (
+          <div className="mb-3 rounded-md border border-line bg-paper px-3 py-2 text-xs text-ink-60">
+            已从错误统计中排除 R31 上线白名单验证内部事件 {formatInt(failures.internalValidationErrorsExcluded)} 条（2026-12-21 09:13:25Z 的 PRODUCT_EVENT_INGEST_FAILED；按精确记录指纹只在统计层排除，原始记录与其他错误事件保留）。
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="窗口内错误事件" value={formatInt(failures.errorEvents)} hint="product_error_events" tone={failures.errorEvents > 0 ? "warn" : "default"} />
           <MetricCard label="审计失败事件" value={formatInt(features.auditFailed.events)} hint="audit_failed" />

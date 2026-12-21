@@ -27,7 +27,8 @@ export type SubscriptionStatus =
   | "inactive";
 
 export interface AuthResult {
-  user: { id: string } | null;
+  /** createdAt = Supabase Auth 用户创建时间（服务端可信，用于判断是否新注册） */
+  user: { id: string; createdAt?: string | null } | null;
   plan: PlanTier;
   subscriptionStatus: SubscriptionStatus;
   /** P1：套餐限制，避免 API 重复查询 */
@@ -92,7 +93,7 @@ export async function requireAuth(): Promise<AuthResult> {
     const identity = await resolveIdentityContext(user.id);
 
     return {
-      user: { id: user.id },
+      user: { id: user.id, createdAt: typeof user.created_at === "string" ? user.created_at : null },
       plan,
       subscriptionStatus,
       limits,
@@ -262,7 +263,7 @@ export async function requireAuthAllowGuest(): Promise<AuthResult> {
     const identity = await resolveIdentityContext(user.id);
 
     return {
-      user: { id: user.id },
+      user: { id: user.id, createdAt: typeof user.created_at === "string" ? user.created_at : null },
       plan,
       subscriptionStatus,
       limits,

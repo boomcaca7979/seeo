@@ -18,6 +18,19 @@ import { normalizeProductWindow, utcDayString, type ProductMetricWindow } from "
 /** 匿名访客完成审计并查看报告后的注册转化窗口（天） */
 export const ANONYMOUS_SIGNUP_CONVERSION_WINDOW_DAYS = 30;
 
+/**
+ * R31 上线验证内部流量（2026-12-21 09:13:14Z / 09:13:24Z 两条 homepage_viewed，
+ * 精确指纹 = 记录 ID + created_at + event_name + ref_id）。
+ * 仅在运营统计查询中排除，不修改/删除原始事件，也不排除同一时间窗口内其他访客。
+ */
+export const INTERNAL_VALIDATION_HOMEPAGE_EVENTS = [
+  { id: 19, createdAt: "2026-12-21 09:13:14" },
+  { id: 20, createdAt: "2026-12-21 09:13:24" },
+] as const;
+
+const INTERNAL_VALIDATION_MATCH_SQL =
+  "(event_name = 'homepage_viewed' AND ref_id = 'view:2026-12-21' AND ((id = 19 AND created_at = '2026-12-21 09:13:14') OR (id = 20 AND created_at = '2026-12-21 09:13:24')))";
+
 export interface AnonymousFunnelStageCounts {
   /** 窗口内有过任意匿名事件的独立匿名访客 */
   uniqueVisitors: number;
@@ -39,6 +52,8 @@ export interface AnonymousAuditFunnel {
   generatedAt: string;
   /** 窗口内是否存在匿名事件（false 时所有阶段人数为 0、比率全部 null） */
   hasAnonymousEvents: boolean;
+  /** 窗口内已从所有匿名统计中排除的 R31 上线验证内部事件条数（原始事件保留） */
+  internalValidationEventsExcluded: number;
   stages: AnonymousFunnelStageCounts;
   /** 审计归属区分：匿名 vs 登录用户；重复审计；报告后退化 cohort */
   audits: {
@@ -128,18 +143,23 @@ export async function getAnonymousAuditFunnel(
     dailyEventRows,
     dailyVisitorRows,
     dailySignupRows,
+    internalExcludedRow,
   ] = (await Promise.all([
     db.query(
       `SELECT event_name, COUNT(DISTINCT user_id) AS visitors
          FROM product_events
-        WHERE user_id LIKE 'anon:%' AND created_at >= ? AND created_at <= ?
+        WHERE user_id LIKE 'anon:%'
+          AND NOT ${INTERNAL_VALIDATION_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?
         GROUP BY event_name`,
       [since, nowSql]
     ),
     db.get(
       `SELECT COUNT(DISTINCT user_id) AS c
          FROM product_events
-        WHERE user_id LIKE 'anon:%' AND created_at >= ? AND created_at <= ?`,
+        WHERE user_id LIKE 'anon:%'
+          AND NOT ${INTERNAL_VALIDATION_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?`,
       [since, nowSql]
     ),
     db.query(
@@ -223,14 +243,18 @@ export async function getAnonymousAuditFunnel(
     db.query(
       `SELECT date(created_at) AS d, event_name, COUNT(DISTINCT user_id) AS visitors
          FROM product_events
-        WHERE user_id LIKE 'anon:%' AND created_at >= ? AND created_at <= ?
+        WHERE user_id LIKE 'anon:%'
+          AND NOT ${INTERNAL_VALIDATION_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?
         GROUP BY date(created_at), event_name`,
       [since, nowSql]
     ),
     db.query(
       `SELECT date(created_at) AS d, COUNT(DISTINCT user_id) AS visitors
          FROM product_events
-        WHERE user_id LIKE 'anon:%' AND created_at >= ? AND created_at <= ?
+        WHERE user_id LIKE 'anon:%'
+          AND NOT ${INTERNAL_VALIDATION_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?
         GROUP BY date(created_at)`,
       [since, nowSql]
     ),
@@ -246,6 +270,13 @@ export async function getAnonymousAuditFunnel(
         GROUP BY date(s.created_at)`,
       [since, nowSql]
     ),
+    db.get(
+      `SELECT COUNT(*) AS c
+         FROM product_events
+        WHERE ${INTERNAL_VALIDATION_MATCH_SQL}
+          AND created_at >= ? AND created_at <= ?`,
+      [since, nowSql]
+    ),
   ])) as [
     Array<{ event_name: string; visitors: number | bigint }>,
     CountRow,
@@ -258,6 +289,7 @@ export async function getAnonymousAuditFunnel(
     Array<{ d: string; event_name: string; visitors: number | bigint }>,
     Array<{ d: string; visitors: number | bigint }>,
     Array<{ d: string; c: number | bigint }>,
+    CountRow,
   ];
 
   const stageMap = new Map<string, number>();
@@ -335,6 +367,7 @@ export async function getAnonymousAuditFunnel(
     toDay,
     generatedAt: now.toISOString(),
     hasAnonymousEvents,
+    internalValidationEventsExcluded: num(internalExcludedRow?.c),
     stages: {
       uniqueVisitors,
       homepageViewed,

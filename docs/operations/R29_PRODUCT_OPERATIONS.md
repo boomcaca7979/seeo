@@ -365,9 +365,10 @@ SELECT COUNT(*) FROM public.product_feedback WHERE content LIKE '%seeo-r29%' OR 
   - `free_audit_submitted` / 匿名 `audit_started`：`src/app/api/audit/start/route.ts`（域名服务端校验通过后 / `createAudit()` 成功后）；
   - 匿名 `audit_completed` / `audit_failed`：`src/lib/audit.ts` `runAudit()`（按 `options.analyticsAnonId` 分派，仅在 `finishAudit()` 落库成功后写入；与持久化状态一致）；
   - `audit_report_viewed`：`src/app/api/audit/latest/route.ts`（归属校验后、成功审计且非 `STARTPAGE_UNPARSED`、带合法匿名 Cookie）；
-  - 匿名→账号关联：`POST /api/product/events` 在 `signup_completed` 成功后读取**已有**匿名 Cookie 写 `product_identity_links`（无 Cookie 不生成、不关联；不按邮箱匹配）。
+  - 匿名→账号关联：`POST /api/product/events` 只在 `signup_completed` **真实写入成功**（`recorded=true`）后读取**已有**匿名 Cookie 写 `product_identity_links`（无 Cookie 不生成、不关联；不按邮箱匹配）。`signup_completed` 只接受 Supabase Auth 可信创建时间（`auth.users.created_at`）在 24 小时内的登录会话，老账号/缺失时间/未来时间被拒绝（`reason:"not_new_signup"`），不以 `profiles.created_at` 或客户端时间作为依据；同一账号 `ref="signup"` 唯一幂等。
 - **指标查询**：`/admin/product` 新增「匿名免费审计转化漏斗（未登录访客）」区块（7/30/90 天），登录用户区块保留原有注册/激活/回访指标；`GET /api/admin/product-metrics` 返回 `anonymousFunnel`（读取失败为 `null`）。口径详见 `R29_METRICS_DICTIONARY.md` 第 12 节。
 - **保留清理**：`cleanupProductTables()` 增加删除过期 `product_identity_links`（返回 `{ eventsDeleted, errorsDeleted, linksDeleted }`）；账户删除 `purgeProductEventsForDeletedAccount(userId)` 删除该账号事件并解除其匿名关联，不删除匿名访客事件本身、不触碰 Guest 身份/`identity_map`/历史业务数据。
 - **隐私/费用边界**：无 IP 画像、无浏览器指纹、无完整 UA（仅粗粒度设备类别）、无第三方追踪、无 GA/GSC API/DataForSEO/SerpApi 新调用、无新增付费基础设施、无新增依赖。
 - **合成数据清理（R31 补充）**：除按既有手册清理合成账号的 `product_events` 外，还需清理 `product_identity_links` 中对应 `user_id` 行，以及合成匿名访客的 `anon:<sha256>` 事件（先只读查询确认集合与计数，按精确 `anon_id`/`user_id` 删除，禁止全表清理）。
+- **内部验证流量排除**：R31 上线验证的 2 条 `homepage_viewed`（`id=19/20`、`2026-12-21 09:13:14/09:13:24`）与 1 条 `PRODUCT_EVENT_INGEST_FAILED`（`id=1`、`2026-12-21 09:13:25`，白名单校验 POST `project_created` 产生）按精确记录指纹只在统计层排除（原始记录保留、不误伤同窗口其他访客/错误事件），看板与接口分别返回 `internalValidationEventsExcluded` / `internalValidationErrorsExcluded`；不得把这两条首页事件当作真实外部访客，也不得把该错误事件当作真实系统故障。
 - **运营准备**：`docs/operations/R31_FIRST_USERS_LAUNCH.md`（目标画像、卖点、渠道方案、指标边界、反馈收集、上线前核对；仅方案，未执行发布/发邮件/广告）。
