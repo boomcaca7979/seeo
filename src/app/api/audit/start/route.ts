@@ -18,6 +18,8 @@ import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { checkAuditRateLimit, buildRateLimitKey } from "@/lib/rate-limit";
 import { FeatureNotAllowedError, PlanLimitError, billingErrorToResponse } from "@/lib/guards";
 import { requireFeature } from "@/lib/guards";
+import { recordAppActive, recordAuditStarted } from "@/lib/analytics/product-events";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -159,7 +161,27 @@ export async function POST(req: Request) {
 
   // 创建审计记录（status=running）；若该域名已归属当前用户的项目，记录 project_id
   const project = await getProjectByDomain(userId, domain).catch(() => null);
-  const audit = await createAudit(userId, domain, depth, project?.id ?? null);
+  let audit: Awaited<ReturnType<typeof createAudit>>;
+  try {
+    audit = await createAudit(userId, domain, depth, project?.id ?? null);
+  } catch (err) {
+    const requestId = await reportProductError({
+      code: "AUDIT_START_FAILED",
+      requestId: resolveRequestId(req),
+      error: err,
+    });
+    return NextResponse.json(
+      errorBody("审计任务创建失败，请稍后重试", "AUDIT_START_FAILED", requestId),
+      { status: 500 }
+    );
+  }
+
+  // R29 第一方产品事件：审计行已真实持久化（running）后才记 audit_started；
+  // 仅真实注册账号（guest:/demo 由事件层过滤），不记域名/URL。
+  await Promise.all([
+    recordAuditStarted(userId, audit.id, { depth, projectId: project?.id ?? null }),
+    recordAppActive(userId),
+  ]);
 
   // 免费/套餐配额使用埋点（仅记录资源名与深度；guest 不记；失败不影响审计）
   try {
@@ -177,6 +199,12 @@ export async function POST(req: Request) {
       result = await runAudit(userId, audit.id, domain, { depth });
     } catch (err) {
       console.error(`[audit ${audit.id}] async failed:`, err);
+      await reportProductError({
+        code: "AUDIT_EXECUTION_FAILED",
+        requestId: `audit:${audit.id}`,
+        error: err,
+        meta: { auditId: audit.id, stage: "after_hook" },
+      });
       return;
     }
     // 审计成功完成 → 自动生成机会（复用现有 scanner；fire-and-forget，失败不影响审计结果）。

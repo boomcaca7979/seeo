@@ -29,3 +29,4 @@ export * from "./reports";
 export * from "./backlinks";
 export * from "./usage";
 export * from "./users";
+export * from "./product";

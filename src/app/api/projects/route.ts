@@ -21,11 +21,13 @@ import { isAuthEnabled } from "@/lib/auth-config";
 import { createServer } from "@/lib/supabase/server";
 import { PlanLimitError, billingErrorToResponse } from "@/lib/guards";
 import { isValidDomainHostname } from "@/lib/seo/domain";
+import { recordAppActive, recordProjectCreated } from "@/lib/analytics/product-events";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireAuthOrDemo();
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.error, code: "AUTH_REQUIRED" }, { status: 401 });
@@ -53,7 +55,12 @@ export async function GET() {
     .select("id, name, domain, created_at")
     .order("created_at", { ascending: true });
   if (error) {
-    return NextResponse.json({ error: "查询项目失败", code: "PROJECT_QUERY_FAILED" }, { status: 500 });
+    const requestId = await reportProductError({
+      code: "PROJECT_QUERY_FAILED",
+      requestId: resolveRequestId(req),
+      error: error.message,
+    });
+    return NextResponse.json(errorBody("查询项目失败", "PROJECT_QUERY_FAILED", requestId), { status: 500 });
   }
   const projects = await listProjectsWithMetricsForUser(userId, userProjects ?? []);
   return NextResponse.json({ data: projects });
@@ -128,15 +135,29 @@ export async function POST(req: Request) {
       .select("id, name, domain, created_at, updated_at")
       .single();
     if (supaErr || !supaProject) {
-      return NextResponse.json({ error: "创建项目失败（Supabase）", code: "PROJECT_CREATE_FAILED" }, { status: 500 });
+      const requestId = await reportProductError({
+        code: "PROJECT_CREATE_FAILED",
+        requestId: resolveRequestId(req),
+        error: supaErr?.message ?? "missing project row",
+      });
+      return NextResponse.json(
+        errorBody("创建项目失败（Supabase）", "PROJECT_CREATE_FAILED", requestId),
+        { status: 500 }
+      );
     }
     // 同步写 SQLite（存 domain 用于指标关联，user_id 隔离）
     await addProject(userId, name, domain);
+    // R29 第一方产品事件：真实创建成功后才记录（不记域名/名称）
+    await Promise.all([
+      recordProjectCreated(userId, String(supaProject.id)),
+      recordAppActive(userId),
+    ]);
     return NextResponse.json({ data: supaProject });
   }
 
   // 演示模式：只写 SQLite
   const created = await addProject(userId, name, domain);
+  await Promise.all([recordProjectCreated(userId, created.id), recordAppActive(userId)]);
   return NextResponse.json({ data: created });
 }
 
@@ -183,7 +204,12 @@ export async function DELETE(req: Request) {
       .eq("id", idParam)
       .eq("user_id", authUserId);
     if (delErr) {
-      return NextResponse.json({ error: "删除项目失败", code: "PROJECT_DELETE_FAILED" }, { status: 500 });
+      const requestId = await reportProductError({
+        code: "PROJECT_DELETE_FAILED",
+        requestId: resolveRequestId(req),
+        error: delErr.message,
+      });
+      return NextResponse.json(errorBody("删除项目失败", "PROJECT_DELETE_FAILED", requestId), { status: 500 });
     }
     // 删 SQLite（按 domain + user_id）
     const sqliteProject = await getProjectByDomain(userId, project.domain);
@@ -266,7 +292,12 @@ export async function PATCH(req: Request) {
       .eq("user_id", authUserId)
       .maybeSingle();
     if (readErr) {
-      return NextResponse.json({ error: "查询项目失败", code: "PROJECT_QUERY_FAILED" }, { status: 500 });
+      const requestId = await reportProductError({
+        code: "PROJECT_QUERY_FAILED",
+        requestId: resolveRequestId(req),
+        error: readErr.message,
+      });
+      return NextResponse.json(errorBody("查询项目失败", "PROJECT_QUERY_FAILED", requestId), { status: 500 });
     }
     if (!existing?.domain) {
       return NextResponse.json({ error: "未找到该项目", code: "PROJECT_NOT_FOUND" }, { status: 404 });
@@ -287,7 +318,12 @@ export async function PATCH(req: Request) {
       if (sqliteProject) {
         await renameProject(userId, sqliteProject.id, sqliteProject.name);
       }
-      return NextResponse.json({ error: "更新项目失败", code: "PROJECT_UPDATE_FAILED" }, { status: 500 });
+      const requestId = await reportProductError({
+        code: "PROJECT_UPDATE_FAILED",
+        requestId: resolveRequestId(req),
+        error: updErr?.message ?? "missing updated row",
+      });
+      return NextResponse.json(errorBody("更新项目失败", "PROJECT_UPDATE_FAILED", requestId), { status: 500 });
     }
     return NextResponse.json({ data: updated });
   }

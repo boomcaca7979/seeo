@@ -21,6 +21,7 @@ import { requireAuth } from "@/lib/auth";
 import { resolveIdentityContext } from "@/lib/identity/context";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createServer } from "@/lib/supabase/server";
+import { purgeProductEventsForDeletedAccount } from "@/lib/analytics/product-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,6 +107,13 @@ export async function POST(req: Request) {
   const { error: delErr } = await admin.auth.admin.deleteUser(authUserId);
   if (delErr) {
     return jsonError("delete_failed", 503);
+  }
+
+  // R29：账户删除后清理可关联到该用户的第一方产品行为事件（best-effort，绝不回滚已完成的删除）。
+  // Supabase 侧 product_feedback 随 auth.users 外键 ON DELETE CASCADE 一并删除。
+  // 说明：R22 既定边界不变——Turso 历史业务数据本体（项目/审计等）不在此流程擦除。
+  if (identity.tursoAvailable && identity.tursoUserId) {
+    await purgeProductEventsForDeletedAccount(identity.tursoUserId);
   }
 
   return NextResponse.json({ ok: true, mappingArchived });

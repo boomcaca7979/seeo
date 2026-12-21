@@ -10,8 +10,18 @@ import ScopedOverview from "@/components/dashboard/ScopedOverview";
 import { getWorkspaceDashboard, type WorkspaceDashboardData, type OverviewScope } from "@/lib/seo/workspace-overview";
 import type { WorkspaceActionSummary } from "@/lib/seo/work-queue";
 import Onboarding from "@/components/dashboard/Onboarding";
-import { listProjectsWithMetrics, listProjectsWithMetricsForUser, listAlerts, countUnreadAlerts } from "@/lib/db";
+import {
+  listProjectsWithMetrics,
+  listProjectsWithMetricsForUser,
+  listAlerts,
+  countUnreadAlerts,
+  getOnboardingFacts,
+  type OnboardingFacts,
+} from "@/lib/db";
 import { OVERVIEW_SCOPE_COOKIE } from "@/lib/project-selector";
+import { computeOnboardingGuide } from "@/lib/onboarding/guide";
+import { recordOnboardingStarted } from "@/lib/analytics/product-events";
+import { FeedbackLauncher } from "@/components/feedback/FeedbackForm";
 
 // 演示模式下读 Turso/SQLite，避免 Vercel 构建期静态预渲染导致 router.refresh() 拿到旧快照
 export const dynamic = "force-dynamic";
@@ -87,6 +97,15 @@ function resolveInitialScope(
   return { scope: { kind: "all" }, scopedProjects: projects };
 }
 
+/** 首次使用引导的真实业务事实；读取失败返回 null（不伪造进度、不阻塞页面） */
+async function loadOnboardingFactsSafe(userId: string): Promise<OnboardingFacts | null> {
+  try {
+    return await getOnboardingFacts(userId);
+  } catch {
+    return null;
+  }
+}
+
 /** 工作台首屏：范围边界（头部 + 可视化概览 + 增长机会面板）→ 项目与预警明细（跨项目列表） */
 function WorkbenchBody({
   displayName,
@@ -114,6 +133,9 @@ function WorkbenchBody({
         unreadAlertCount={unread}
       />
       <ProjectList projects={projects} alerts={alerts} />
+      <section className="dash-container px-6 pb-10 sm:px-8">
+        <FeedbackLauncher module="dashboard" variant="card" />
+      </section>
     </>
   );
 }
@@ -182,9 +204,47 @@ export default async function WorkbenchPage() {
   // 用 domain 关联本地 SQLite/Turso 获取指标
   const projects = await listProjectsWithMetricsForUser(userId, userProjects ?? []);
 
+  // R29 首次使用动态引导：进度只来自真实业务事实（项目数 + 审计/报告/处理/复测记录）
+  const onboardingFacts = await loadOnboardingFactsSafe(userId);
+
   // 无项目时显示首次使用 Onboarding
   if (projects.length === 0) {
-    return <Onboarding displayName={displayName} mode="live" />;
+    await recordOnboardingStarted(userId);
+    return (
+      <>
+        <Onboarding
+          displayName={displayName}
+          mode="live"
+          projectCount={0}
+          facts={onboardingFacts}
+        />
+        <section className="dash-container px-6 pb-10 sm:px-8">
+          <FeedbackLauncher module="dashboard" variant="card" />
+        </section>
+      </>
+    );
+  }
+
+  // 已有项目但尚未达成首次价值（成功审计 + 真实打开对应报告）：继续按真实状态引导下一步；
+  // 事实读取失败时不拦截用户，按正常工作台渲染（不拿故障状态冒充「未完成」）。
+  if (onboardingFacts) {
+    const guide = computeOnboardingGuide(onboardingFacts, projects.length);
+    if (!guide.firstValueReached) {
+      await recordOnboardingStarted(userId);
+      return (
+        <>
+          <Onboarding
+            displayName={displayName}
+            mode="live"
+            projectCount={projects.length}
+            facts={onboardingFacts}
+          />
+          <section className="dash-container px-6 pb-10 sm:px-8">
+            <FeedbackLauncher module="dashboard" variant="card" />
+          </section>
+        </>
+      );
+    }
   }
 
   const scopedAll = projects.map((p) => ({ id: Number(p.id), domain: p.domain }));

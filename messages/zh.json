@@ -1309,18 +1309,23 @@
       "cookies": "04 Cookie",
       "contact": "05 联系方式"
     },
-    "collectIntro": "SeeO 收集以下信息以提供服务：",
+    "collectIntro": "SeeO 收集以下信息以提供服务、保障安全并改进产品：",
     "collectItems": [
-      "邮箱地址（用于账号注册和登录）",
-      "您输入的域名和关键词（用于 SEO 分析）",
-      "SerpApi 调用记录（用于用量监控）"
+      "邮箱地址（用于账号注册、登录与必要的账号通知）",
+      "您输入的域名、关键词与竞品信息（用于 SEO 分析与排名追踪）",
+      "审计与报告记录（用于向您展示结果与历史对比）",
+      "第一方产品使用事件：注册、登录、创建项目、启动/完成审计、打开报告、添加关键词/竞品、提交反馈等操作的类型、时间与账号标识（不含关键词原文、竞品名称、完整 URL、查询参数、IP 地址或您填写的自由文本）",
+      "您主动提交的产品反馈（类型、内容、可选满意度评分与固定模块标识）",
+      "SerpApi / DataForSEO 等查询服务的调用记录（用于用量监控与套餐配额）"
     ],
-    "use": "您的数据仅用于提供 SEO 分析服务，不会出售给第三方。",
-    "storage": "用户认证数据由 Supabase 托管，业务数据存储于 Turso 云数据库，两者均为第三方基础设施服务。",
-    "cookies": "我们使用必要的 Cookie 来维持登录状态。使用第三方分析工具时会征求您的同意。",
-    "contact": "如有隐私相关问题，请通过 support@seeo.asia 联系我们。",
+    "use": "您的数据仅用于提供 SEO 分析服务、保障账号安全与改进产品体验，不会出售给第三方，也不用于广告投放。",
+    "storage": "用户认证数据与产品反馈存储于 Supabase，SEO 业务数据与第一方产品事件存储于 Turso 云数据库，两者均为受托的基础设施服务商。产品反馈仅您本人与经授权的产品管理员可读取，其他用户无法访问。",
+    "cookies": "我们仅使用维持登录状态所必需的 Cookie。站内访问统计与营销归因仅在您通过 Cookie 提示同意后记录；第一方产品使用事件不依赖第三方 Cookie，也不会写入您的关键词、域名或自由文本内容。",
+    "contact": "如有隐私相关问题，或希望查询、删除您的数据，请通过 support@seeo.asia 联系我们。",
     "contactNote": "",
-    "lastUpdated": "最后更新：2026年8月"
+    "lastUpdated": "最后更新：2026年12月",
+    "analytics": "产品使用数据采用第一方、服务端权威方式记录：身份只来自您的登录会话，仅用于统计激活、留存、功能使用与错误处理等产品运营指标。这些事件不发送给 Google Analytics 等第三方分析平台。站内访问与营销归因统计仅在您同意后记录，且同样保存在我们自己的数据库中。",
+    "retention": "第一方产品事件与错误事件的原始记录最多保留 90 天，并会通过每日任务及写入过程中的惰性清理自动删除过期数据。您删除账户后，与账号关联的产品事件会被清理，您提交的产品反馈会随账号一并删除（Turso 中历史 SEO 业务数据本体按既定删除流程保留但与身份映射解除、不再可访问）。"
   },
   "termsPage": {
     "meta": {
@@ -2046,7 +2051,10 @@
       "authUnavailableNotice": "登录服务一时没有响应，已把你送回登录页。这不是密码输错了，请直接重试一次。",
       "slowHint": "正在进入工作区，请稍候，不要重复点击。",
       "stallNotice": "仍在等待工作区加载。登录已经成功，刷新页面会直接进入工作区。",
-      "stallAction": "刷新页面"
+      "stallAction": "刷新页面",
+      "legalNoticePrefix": "继续即表示你已阅读并同意",
+      "termsLink": "服务条款",
+      "privacyLink": "隐私政策"
     },
     "projectList": {
       "dataUpdatedAt": "数据更新时间",
@@ -4210,7 +4218,10 @@
       "deleteInvalidCredentials": "密码不正确，账户未删除。",
       "deleteFailed": "删除失败，账户仍然存在。请稍后重试或联系支持。",
       "deleteNetworkError": "网络错误，删除请求未完成，账户仍然存在。",
-      "deleteSuccess": "账户已删除。正在退出登录…"
+      "deleteSuccess": "账户已删除。正在退出登录…",
+      "tabFeedback": "产品反馈",
+      "feedbackTitle": "产品反馈",
+      "feedbackDesc": "提交问题、功能建议或使用体验。反馈仅你本人与产品管理员可见，不会公开展示。"
     },
     "pdf": {
       "ranking": {
@@ -4412,7 +4423,7 @@
         "eyebrowUpdated": "数据更新时间 · 演示模式",
         "eyebrowUpdatedLive": "数据每日自动更新 · 正式账号",
         "greeting": "你好，{name}",
-        "subtitle": "还没有项目。按下面 3 步完成首次 SEO 审计，看看你的网站表现如何。",
+        "subtitle": "按下面 6 步完成首次 SEO 审计并打开报告，拿到健康分与可执行的修复清单。",
         "sectionTitle": "开始使用",
         "step1Title": "输入网站域名",
         "step1Desc": "添加你要分析的网站，建立第一个 SEO 监控项目。",
@@ -4424,7 +4435,64 @@
         "ctaNote": "无需信用卡 · 免费套餐每日 3 次审计",
         "auditReadyTitle": "继续你的审计",
         "auditReadyDesc": "保留了你最近对 {domain} 的审计记录——从上次继续即可，无需重新开始。",
-        "auditReadyCta": "查看审计结果"
+        "auditReadyCta": "查看审计结果",
+        "subtitleContinue": "欢迎回来，已按真实记录保留你的进度——从当前这一步继续即可。",
+        "subtitleDone": "你已完成首次 SEO 审计并查看报告，可以继续在工作台优化网站。",
+        "resumeBadge": "继续上次进度",
+        "progressLabel": "首次使用进度",
+        "progressCount": "已完成 {done} / {total} 步",
+        "stateDone": "已完成",
+        "stateCurrent": "当前步骤",
+        "stateUpcoming": "待完成",
+        "steps": {
+          "account": {
+            "title": "创建账号",
+            "desc": "账号已创建并登录，进度会随账号保存。"
+          },
+          "project": {
+            "title": "添加你的网站",
+            "desc": "创建一个项目并填入要分析的域名，后续审计、关键词与竞品都会关联到这个项目。"
+          },
+          "audit": {
+            "title": "完成首次技术审计",
+            "desc": "对网站运行免费技术审计，约几秒内得到健康分与 20+ 项检查结果。"
+          },
+          "report": {
+            "title": "打开审计报告",
+            "desc": "在报告里查看按严重程度排序的问题与修复建议——这是你从 SeeO 获得的首次价值。"
+          },
+          "act": {
+            "title": "处理一个优先问题",
+            "desc": "按建议修复一个高优先级问题，并标记处理状态，让后续验证有据可查。"
+          },
+          "reaudit": {
+            "title": "再次审计并对比变化",
+            "desc": "对同一域名再次审计，报告会自动对比上次结果：新增、已解决与未变化的问题。"
+          }
+        },
+        "firstValueTitle": "什么是首次价值",
+        "firstValueDesc": "完成一次成功审计并打开对应报告后，你会得到健康分、按严重程度排序的问题清单与可执行的修复建议。看到这份报告即完成首次价值，之后不再显示本引导。",
+        "runningTitle": "审计正在进行中",
+        "runningDesc": "首次审计通常只需几秒到几十秒。你可以前往审计页查看进度，完成后回来打开报告。",
+        "failedTitle": "最近一次审计没有成功",
+        "failedDesc": "对 {domain} 的审计未成功完成（{reason}）。你可以直接重试，无需重新输入域名。",
+        "reportReadyTitle": "你的审计报告已就绪",
+        "reportReadyDesc": "打开报告即可查看问题清单与修复建议，完成首次价值。",
+        "reportReadyDescScore": "健康分 {score} / 100。打开报告即可查看问题清单与修复建议，完成首次价值。",
+        "ctaCreateProject": "创建第一个项目 →",
+        "ctaRetry": "重新审计 →",
+        "ctaWatch": "查看审计进度 →",
+        "ctaViewReport": "打开审计报告 →",
+        "ctaDone": "进入工作台 →",
+        "failureReason": {
+          "INVALID_URL": "网址格式无法解析，请检查域名是否正确",
+          "STARTPAGE_UNPARSED": "首页内容无法解析（可能是站点暂时不可访问或阻止了抓取）",
+          "PAGES_FAILED": "页面抓取失败（站点响应异常或超时）",
+          "PARTIAL_CRAWL": "部分页面抓取失败，结果不完整",
+          "TIMEOUT": "抓取超时",
+          "NETWORK": "网络连接失败",
+          "default": "审计过程出现异常，请稍后重试"
+        }
       },
       "placeholder": {
         "plannedTitle": "计划交付的能力",
@@ -4780,6 +4848,41 @@
       "errorOldIdRequired": "请填写旧身份 UUID。",
       "errorNoteRequired": "请填写审查理由。",
       "errorLoad": "加载失败。"
+    },
+    "feedback": {
+      "title": "提交产品反馈",
+      "subtitle": "告诉我们你遇到的问题或希望改进的地方。请勿填写密码、令牌等敏感信息。",
+      "entryCta": "提交反馈",
+      "dashboardEntryTitle": "遇到问题或有建议？",
+      "dashboardEntryDesc": "反馈会直接进入我们的产品处理清单，帮助我们改进 SeeO。",
+      "typeLabel": "反馈类型",
+      "typeOptions": {
+        "bug": "问题（Bug）",
+        "feature": "功能建议",
+        "experience": "使用体验",
+        "other": "其他"
+      },
+      "ratingLabel": "满意度评分（可选）",
+      "ratingNone": "不评分",
+      "ratingOption": "{n} 分",
+      "contentLabel": "反馈内容",
+      "contentPlaceholder": "请描述发生了什么、在哪个页面，以及你期望的结果。",
+      "contentHint": "{min}–{max} 个字符，请勿包含密码、令牌等敏感信息",
+      "submit": "提交反馈",
+      "submitting": "提交中…",
+      "successTitle": "感谢你的反馈",
+      "successDesc": "我们已收到你的反馈，会在产品迭代中统一评估处理。",
+      "submitAnother": "再提交一条",
+      "requestIdLabel": "参考编号：{id}",
+      "errShort": "反馈内容至少需要 5 个字符。",
+      "errLong": "反馈内容不能超过 2000 个字符。",
+      "errInvalid": "反馈类型、模块或评分无效，请重新选择。",
+      "errDuplicate": "你刚刚已提交过相同内容的反馈，请勿重复提交。",
+      "errRateLimited": "提交过于频繁，请稍后再试。",
+      "errAuth": "请先登录后再提交反馈。",
+      "errDemo": "演示模式不支持提交反馈。",
+      "errGeneric": "提交失败，请稍后重试。",
+      "errNetwork": "网络异常，请检查连接后重试。"
     }
   },
   "apiErrors": {
@@ -4955,7 +5058,32 @@
     "KEYWORD_TOO_LONG": "关键词不能超过 200 个字符。",
     "INVALID_LOCATION": "请选择有效的地区。",
     "INVALID_DEVICE": "设备类型无效。",
-    "KEYWORD_DUPLICATE": "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）。"
+    "KEYWORD_DUPLICATE": "该关键词已在追踪中（同关键词+地区+设备+域名视为重复）。",
+    "RATE_LIMITED": "操作过于频繁，请稍后再试。",
+    "DEMO_MODE": "演示模式不支持此操作。",
+    "IDENTITY_UNAVAILABLE": "账号身份服务暂不可用，请稍后重试。",
+    "EVENT_NOT_ALLOWED": "不支持的事件类型。",
+    "INVALID_ERROR_CODE": "不支持的错误码。",
+    "INVALID_TYPE": "请求或反馈类型无效。",
+    "INVALID_MODULE": "产品模块标识无效。",
+    "INVALID_RATING": "评分必须是 1–5 的整数。",
+    "INVALID_STATUS": "状态参数无效。",
+    "CONTENT_TOO_SHORT": "反馈内容过短（至少 5 个字符）。",
+    "CONTENT_TOO_LONG": "反馈内容过长（最多 2000 个字符）。",
+    "NOTE_TOO_LONG": "管理员备注过长（最多 1000 个字符）。",
+    "DUPLICATE_FEEDBACK": "你刚刚已提交过相同反馈，请勿重复提交。",
+    "FEEDBACK_SUBMIT_FAILED": "反馈提交失败，请稍后重试。",
+    "FEEDBACK_NOT_FOUND": "未找到该反馈。",
+    "FEEDBACK_UNAVAILABLE": "反馈服务暂不可用。",
+    "FEEDBACK_UPDATE_FAILED": "反馈更新失败，请稍后重试。",
+    "KEYWORD_OP_FAILED": "关键词操作失败，请稍后重试。",
+    "COMPETITOR_OP_FAILED": "竞品操作失败，请稍后重试。",
+    "REPORT_READ_FAILED": "报告读取失败，请稍后重试。",
+    "REPORT_SAVE_FAILED": "报告保存失败，请稍后重试。",
+    "REPORT_DELETE_FAILED": "报告删除失败，请稍后重试。",
+    "AUDIT_START_FAILED": "审计任务创建失败，请稍后重试。",
+    "AUDIT_EXECUTION_FAILED": "审计执行失败，请稍后重试。",
+    "PRODUCT_EVENT_INGEST_FAILED": "产品事件写入失败。"
   },
   "keywordResearch": {
     "meta": {

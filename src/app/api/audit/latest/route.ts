@@ -10,6 +10,7 @@ import type { AuditHistoryComparison } from "@/lib/seo/audit-history";
 import { normalizeDomain } from "@/lib/seo/domain";
 import { requireAuthAllowGuest, guestUserId } from "@/lib/auth";
 import { requireTursoIdentity } from "@/lib/identity/require-turso";
+import { recordAppActive, recordReportViewed } from "@/lib/analytics/product-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -287,6 +288,18 @@ export async function GET(req: Request) {
     } catch {
       dashboard = null;
     }
+  }
+
+  // R29 report_viewed：只有真实登录用户、且命中的是「成功审计」（排除 STARTPAGE_UNPARSED
+  // 这类不可用结果）才记；归属已在上面按当前 userId 查询，非本人审计不会走到这里。
+  // 事件写入失败不影响报告返回（recordProductEvent 永不抛错）；同一次审计按 ref 幂等去重。
+  const reportViewed =
+    !!auth.user && auditCompleted && (audit.error_code ?? "") !== "STARTPAGE_UNPARSED";
+  if (reportViewed) {
+    await Promise.all([
+      recordReportViewed(userId, audit.id),
+      recordAppActive(userId),
+    ]);
   }
 
   return NextResponse.json({

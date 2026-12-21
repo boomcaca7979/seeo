@@ -17,6 +17,19 @@ import type { ReactElement } from "react";
 
 vi.mock("@/lib/auth-config", () => ({ isAuthEnabled: true }));
 
+// R29 双身份：鉴权模式页面必须用解析后的 tursoUserId 访问 Turso 业务数据
+// （项目归属仍走 Supabase Auth 身份）。这里返回与 authUserId 不同的 turso 身份，
+// 让「误用 user.id 查 Turso」的回归会直接体现在参数断言上。
+vi.mock("@/lib/identity/context", () => ({
+  resolveIdentityContext: vi.fn(async (authUserId: string) => ({
+    authUserId,
+    legacyUserId: null,
+    tursoUserId: "turso-user-1",
+    mappingStatus: "native",
+    tursoAvailable: true,
+  })),
+}));
+
 // i18n：详情页为 server component，使用 next-intl/server 的 getTranslations/getLocale；
 // 单测环境无 Next.js 请求上下文，mock 为返回 key 的最简实现。
 vi.mock("next-intl/server", () => ({
@@ -97,6 +110,9 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import ProjectDetailPage from "./page";
+import { getProjectByDomain, getProjectWithMetrics, countCompetitors } from "@/lib/db";
+import { buildWorkQueue } from "@/lib/seo/work-queue";
+import { resolveIdentityContext } from "@/lib/identity/context";
 import { ProjectDataUnavailableError } from "@/lib/project-access";
 import NotFoundPanel from "@/components/dashboard/NotFoundPanel";
 import ProjectActionLinks from "@/components/dashboard/ProjectActionLinks";
@@ -342,6 +358,44 @@ describe("项目详情页（鉴权模式，UUID 路由）", () => {
     state2.user = null;
     await ProjectDetailPage(props(UUID));
     expect(state2.filters).toEqual([]);
+  });
+});
+
+describe("R29 双身份：Turso 业务数据用 tursoUserId，项目归属用 authUserId", () => {
+  it("指标/竞品/队列/项目回查全部按 tursoUserId 调用，不用 authUserId", async () => {
+    vi.mocked(getProjectByDomain).mockClear();
+    vi.mocked(getProjectWithMetrics).mockClear();
+    vi.mocked(countCompetitors).mockClear();
+    vi.mocked(buildWorkQueue).mockClear();
+    await ProjectDetailPage(props(UUID));
+    expect(getProjectByDomain).toHaveBeenCalledWith("turso-user-1", "toolstep.xyz");
+    expect(vi.mocked(getProjectWithMetrics).mock.calls[0]?.[0]).toBe("turso-user-1");
+    expect(vi.mocked(countCompetitors).mock.calls[0]?.[0]).toBe("turso-user-1");
+    expect(vi.mocked(buildWorkQueue).mock.calls[0]?.[0]?.userId).toBe("turso-user-1");
+    // Supabase 项目行归属仍必须是 Auth 身份（RLS user_id）
+    expect(state2.filters).toEqual([
+      ["id", UUID],
+      ["user_id", "user-1"],
+    ]);
+  });
+
+  it("身份解析不可用（fail-closed）：仍按 Auth 身份判定归属，但不拿 authUserId 去查 Turso", async () => {
+    vi.mocked(resolveIdentityContext).mockResolvedValueOnce({
+      authUserId: "user-1",
+      legacyUserId: null,
+      tursoUserId: null,
+      mappingStatus: "unavailable",
+      tursoAvailable: false,
+      unavailableReason: "mapping_unavailable",
+    });
+    vi.mocked(getProjectByDomain).mockClear();
+    vi.mocked(getProjectWithMetrics).mockClear();
+    vi.mocked(buildWorkQueue).mockClear();
+    const el = (await ProjectDetailPage(props(UUID))) as ReactElement;
+    expect(el).toBeTruthy();
+    expect(getProjectByDomain).not.toHaveBeenCalled();
+    expect(getProjectWithMetrics).not.toHaveBeenCalled();
+    expect(buildWorkQueue).not.toHaveBeenCalled();
   });
 });
 

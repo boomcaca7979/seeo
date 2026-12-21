@@ -11,6 +11,7 @@ import {
 } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { resolveOptionalProjectRef } from "@/lib/project-ref";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,8 +47,18 @@ export async function GET(req: Request) {
     if (resolved.status === "owned") projectId = resolved.project.id;
   }
 
-  const reports = await listReports(userId, projectId);
-  return NextResponse.json({ data: reports });
+  try {
+    const reports = await listReports(userId, projectId);
+    return NextResponse.json({ data: reports });
+  } catch (e) {
+    const requestId = await reportProductError({
+      code: "REPORT_READ_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "list" },
+    });
+    return NextResponse.json(errorBody("报告读取失败，请稍后重试", "REPORT_READ_FAILED", requestId), { status: 500 });
+  }
 }
 
 /** POST /api/reports — 创建报告记录 */
@@ -102,6 +113,15 @@ export async function POST(req: Request) {
     if (e instanceof ReportOwnershipError) {
       return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
     }
-    return NextResponse.json({ error: "创建报告失败", code: "REPORT_CREATE_FAILED" }, { status: 500 });
+    const requestId = await reportProductError({
+      code: "REPORT_SAVE_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "create" },
+    });
+    return NextResponse.json(
+      errorBody("创建报告失败", "REPORT_CREATE_FAILED", requestId),
+      { status: 500 }
+    );
   }
 }

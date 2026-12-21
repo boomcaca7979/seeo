@@ -11,8 +11,9 @@ import { formatNumber, intlLocale, type Locale } from "@/lib/ui-locale";
 import { PLAN_LABELS, planLabel, FEATURE_LABELS, featureLabel, subscriptionStatusLabel } from "@/lib/plan-labels";
 import PageHeader from "@/components/viz/PageHeader";
 import IdentityRecoveryPanel from "@/components/dashboard/IdentityRecoveryPanel";
+import { FeedbackForm } from "@/components/feedback/FeedbackForm";
 
-type TabKey = "account" | "plan" | "usage" | "automation" | "recovery";
+type TabKey = "account" | "plan" | "usage" | "automation" | "recovery" | "feedback";
 
 // 套餐展示数据（从 /api/plans 获取，不再前端硬编码）
 interface PlanDisplayInfo {
@@ -348,6 +349,7 @@ function SettingsContent() {
     { key: "usage", label: t("tabUsage") },
     { key: "automation", label: t("tabAutomation") },
     { key: "recovery", label: t("tabRecovery") },
+    { key: "feedback", label: t("tabFeedback") },
   ];
 
   return (
@@ -648,6 +650,17 @@ function SettingsContent() {
           {tab === "recovery" && <IdentityRecoveryPanel />}
           {tab === "automation" && (
             <AutomationPanel showToast={show} />
+          )}
+
+          {/* 产品反馈：登录用户提交类型/内容/可选评分，服务端落 Supabase product_feedback */}
+          {tab === "feedback" && (
+            <div className="card-a p-6">
+              <h2 className="font-display text-lg font-semibold text-ink">{t("feedbackTitle")}</h2>
+              <p className="mt-1 font-sans text-xs leading-5 text-ink-60">{t("feedbackDesc")}</p>
+              <div className="mt-5 max-w-xl">
+                <FeedbackForm module="settings" />
+              </div>
+            </div>
           )}
         </div>
       </div>

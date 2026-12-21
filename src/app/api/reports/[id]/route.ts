@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { deleteReport, getReport } from "@/lib/db";
 import { requireAuthOrDemo } from "@/lib/auth";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,11 +32,21 @@ export async function DELETE(
     );
   }
   const userId = tursoIdentity.userId;
-  const existing = await getReport(userId, id);
-  if (!existing) {
-    return NextResponse.json({ error: "报告不存在", code: "REPORT_NOT_FOUND" }, { status: 404 });
-  }
+  try {
+    const existing = await getReport(userId, id);
+    if (!existing) {
+      return NextResponse.json({ error: "报告不存在", code: "REPORT_NOT_FOUND" }, { status: 404 });
+    }
 
-  await deleteReport(userId, id);
-  return NextResponse.json({ data: { deleted: true, id } });
+    await deleteReport(userId, id);
+    return NextResponse.json({ data: { deleted: true, id } });
+  } catch (e) {
+    const requestId = await reportProductError({
+      code: "REPORT_READ_FAILED",
+      requestId: resolveRequestId(_req),
+      error: e,
+      meta: { op: "delete" },
+    });
+    return NextResponse.json(errorBody("报告操作失败，请稍后重试", "REPORT_DELETE_FAILED", requestId), { status: 500 });
+  }
 }

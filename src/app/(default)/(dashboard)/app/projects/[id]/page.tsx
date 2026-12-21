@@ -3,6 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { createServer } from "@/lib/supabase/server";
 import { isAuthEnabled } from "@/lib/auth-config";
+import { resolveIdentityContext } from "@/lib/identity/context";
 import type { DatabaseProject } from "@/lib/types";
 import { getProjectByDomain, getProjectWithMetrics, countCompetitors } from "@/lib/db";
 import {
@@ -55,7 +56,10 @@ function toIso(raw: string): string {
 }
 
 interface ProjectIdentity {
-  userId: string;
+  /** Auth 身份（Supabase 项目行归属 / RLS）；与 Turso 业务身份不同 */
+  authUserId: string;
+  /** Turso 业务身份（指标/竞品/队列）；身份解析不可用时为 null（fail-closed，不降级用 authUserId） */
+  tursoUserId: string | null;
   project: DatabaseProject;
   /** SQLite 内部整数项目 id（竞品表按它关联）；无对应记录 = null（不猜） */
   sqliteProjectId: number | null;
@@ -69,21 +73,30 @@ interface ProjectIdentity {
  */
 async function loadProjectIdentity(id: string): Promise<ProjectIdentity | null> {
   let ownership: ProjectOwnership;
-  let userId: string;
+  let authUserId: string;
+  let tursoUserId: string | null;
 
   if (!isAuthEnabled) {
     // 演示模式：从 Turso/SQLite 按 id 查询真实项目
     const source: ProjectSource = { mode: "demo" };
     ownership = await readOwnedProject(id, source);
-    userId = DEMO_USER_ID;
+    authUserId = DEMO_USER_ID;
+    tursoUserId = DEMO_USER_ID;
   } else {
     const supabase = await createServer();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return null;
-    userId = user.id;
-    ownership = await readOwnedProject(id, { mode: "supabase", client: supabase, userId });
+    authUserId = user.id;
+    // 项目行归属走 Auth 身份（Supabase RLS + 显式 user_id 过滤）
+    ownership = await readOwnedProject(id, { mode: "supabase", client: supabase, userId: authUserId });
+    if (ownership.status === "missing") return null;
+    // Turso 业务数据必须用双身份解析后的 tursoUserId（native 用户 ≠ authUserId）。
+    // 此前直接用 authUserId 查 Turso：新用户项目详情指标/竞品/队列全部落空。
+    const identity = await resolveIdentityContext(authUserId);
+    tursoUserId =
+      identity.tursoAvailable && identity.tursoUserId ? identity.tursoUserId : null;
   }
 
   if (ownership.status === "missing") return null;
@@ -91,17 +104,23 @@ async function loadProjectIdentity(id: string): Promise<ProjectIdentity | null> 
 
   // 指标 / 竞品 / 队列按 domain 或 SQLite 整数 id 关联本地库，先解析。
   // demo 库的项目行本身就带整数主键；鉴权模式的项目主键在 Supabase，需按 domain 回查。
-  const sqliteProjectId = isAuthEnabled
-    ? (await getProjectByDomain(userId, project.domain).catch(() => null))?.id ?? null
-    : Number(project.id);
-  return { userId, project, sqliteProjectId };
+  const sqliteProjectId = !isAuthEnabled
+    ? Number(project.id)
+    : tursoUserId
+      ? (await getProjectByDomain(tursoUserId, project.domain).catch(() => null))?.id ?? null
+      : null;
+  return { authUserId, tursoUserId, project, sqliteProjectId };
 }
 
 async function loadProjectData(id: string): Promise<ProjectData | null> {
   const identity = await loadProjectIdentity(id);
   if (!identity) return null;
-  const { userId, project, sqliteProjectId } = identity;
-  return collectData(userId, project, sqliteProjectId);
+  const { tursoUserId, project, sqliteProjectId } = identity;
+  // 身份解析不可用（fail-closed）：不拿 authUserId 冒充 Turso 归属，业务数据按「不可用」呈现
+  if (!tursoUserId) {
+    return { project, sqliteProjectId: null, metrics: null, competitorCount: null, queue: null };
+  }
+  return collectData(tursoUserId, project, sqliteProjectId);
 }
 
 async function collectData(

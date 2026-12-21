@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { localePath } from "@/i18n/seo";
 import { createBrowser } from "@/lib/supabase/browser";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { track } from "@/lib/analytics/client";
+import { recordClientProductEvent, reportClientAuthFailure } from "@/lib/analytics/product-client";
 import { useToast } from "@/components/dashboard/Toast";
 import { startGuestAuditClaim } from "@/components/auth/claim-guest-audits";
 import { safeRedirectTarget } from "@/lib/auth-redirect";
@@ -52,6 +54,7 @@ const STALL_RECOVERY_MS = 20000;
 export default function AuthForm({ mode }: AuthFormProps) {
   const t = useTranslations("dashboard.authForm");
   const tc = useTranslations("dashboard.common");
+  const locale = useLocale() as "en" | "zh";
   const router = useRouter();
   const searchParams = useSearchParams();
   const { show, Toast } = useToast();
@@ -171,6 +174,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
           password,
         });
         if (signUpError) {
+          // R29 错误可观测：仅上报错误码（不携带邮箱/密码/原文）
+          reportClientAuthFailure("SIGNUP_FAILED");
           // 「邮箱已注册」指向邮箱字段；其余服务端原文（限流、网络等）保持表单级；
           // BUG-15：网络失败 / 上游 5xx / 限流不再透出英文原文，改用可重试的本地化文案
           setError(
@@ -187,6 +192,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         // 注册成功后直接跳转（已关闭邮箱验证）。
         // 认领只做后台触发，绝不进入等待链（此前 await 认领导致按钮长时间停留在「注册中」）。
         track("signup_completed");
+        recordClientProductEvent("signup_completed");
         startGuestAuditClaim({ redirectTarget });
         navigating = true;
         enterOpening();
@@ -200,6 +206,8 @@ export default function AuthForm({ mode }: AuthFormProps) {
         password,
       });
       if (signInError) {
+        // R29 错误可观测：仅上报错误码（不携带邮箱/密码/原文）
+        reportClientAuthFailure("LOGIN_FAILED");
         // 凭据错误可能来自邮箱也可能来自密码：不绑定单个字段，只作表单级提示。
         // BUG-15：但「请求没到认证服务 / 上游 5xx / 限流」不是凭据错误，
         // 说成「邮箱或密码不正确」会让用户反复改正确的密码且不重试。
@@ -215,6 +223,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
       // 认证成功 ≠ 已进入后台：这里绝不能 setPhase("idle")。
       // 登录页会在整个 /app 首屏加载期间继续挂载，loading 就是用户唯一的反馈面。
       track("login_completed");
+      recordClientProductEvent("login_completed");
       startGuestAuditClaim({ redirectTarget });
       navigating = true;
       enterOpening();
@@ -407,6 +416,23 @@ export default function AuthForm({ mode }: AuthFormProps) {
                 </Link>
               </>
             )}
+          </p>
+          {/* R29：登录/注册必要提示（与实际隐私说明一致） */}
+          <p className="mt-4 text-center font-sans text-xs leading-5 text-ink-40">
+            {t("legalNoticePrefix")}{" "}
+            <Link
+              href={localePath(locale, "/terms")}
+              className="underline decoration-line underline-offset-2 hover:text-ink-60"
+            >
+              {t("termsLink")}
+            </Link>
+            {" · "}
+            <Link
+              href={localePath(locale, "/privacy")}
+              className="underline decoration-line underline-offset-2 hover:text-ink-60"
+            >
+              {t("privacyLink")}
+            </Link>
           </p>
         </div>
 

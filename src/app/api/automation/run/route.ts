@@ -23,6 +23,7 @@ import {
 import { requireAuthOrDemo } from "@/lib/auth";
 import { listDistinctUserIds } from "@/lib/db";
 import { peekQuota, QuotaExceededError, billingErrorToResponse } from "@/lib/guards";
+import { runProductRetentionCleanup } from "@/lib/analytics/product-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -139,6 +140,9 @@ export async function GET(request: Request) {
   }
 
   try {
+    // R29：每日有界清理超过 90 天保留期的产品事件/错误事件（单批上限 500，永不抛错，不阻塞主任务）
+    const productCleanup = await runProductRetentionCleanup();
+
     const allUserIds = await listDistinctUserIds();
     if (allUserIds.length === 0) allUserIds.push("demo-user");
 
@@ -192,6 +196,7 @@ export async function GET(request: Request) {
         stoppedByTimeLimit: cronCtx.stoppedByTimeLimit,
         runtimeMs: Date.now() - cronCtx.startTime,
         errors,
+        productCleanup,
       },
     });
   } catch (err) {

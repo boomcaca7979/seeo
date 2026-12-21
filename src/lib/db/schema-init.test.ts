@@ -1061,7 +1061,7 @@ describe("SCHEMA_VERSION 升级契约", () => {
    * 要么把它连同版本号一起提交。
    */
   // v9：新增 provider_usage_events（Provider 用量与成本可观测性），SCHEMA_VERSION 已同步 8→9
-  const MIGRATE_BODY_SHA256 = "4dec28f5ad9cbc5359ae947585c8423fdfc8eae7a6f85d8b2efcfb9dd7383d34";
+  const MIGRATE_BODY_SHA256 = "88f2ece95856deb66179cf4c48fabaad650d3fcead61ef75fe476541b5f26be5";
 
   function migrateBody(): string {
     const source = fs.readFileSync(path.join(HERE, "migrations.ts"), "utf8");

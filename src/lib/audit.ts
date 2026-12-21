@@ -61,6 +61,8 @@ import { buildDashboardSnapshot } from "@/lib/seo/audit-dashboard";
 import { reverifyClaimedIssues } from "@/lib/seo/issue-verification";
 import { observeAfterAudit } from "@/lib/seo/task-observations";
 import { withProviderContext } from "@/lib/observability/provider-usage";
+import { recordAuditCompleted, recordAuditFailed } from "@/lib/analytics/product-events";
+import { reportProductError } from "@/lib/observability/errors";
 
 /** full 深度抓取上限（唯一上限入口；未来按套餐映射 100/500） */
 export const DEFAULT_CRAWL_LIMIT = 50;
@@ -327,6 +329,7 @@ export async function runAudit(
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,
     });
+    await recordAuditFailed(userId, auditId, { errorCode: "INVALID_URL", depth });
     return {
       auditId,
       domain,
@@ -496,6 +499,16 @@ export async function runAudit(
         rule_set_version: RULE_SET_VERSION,
       });
 
+      // R29 产品事件：起始页未能解析 = 审计结果不可用，计入 audit_failed（不计入 audit_completed/激活）；
+      // 同时记录可观测错误事件（只含审计 ID 与错误码，无域名/堆栈）。
+      await recordAuditFailed(userId, auditId, { errorCode: "STARTPAGE_UNPARSED", depth });
+      await reportProductError({
+        code: "AUDIT_EXECUTION_FAILED",
+        requestId: `audit:${auditId}`,
+        error: "STARTPAGE_UNPARSED",
+        meta: { auditId, errorCode: "STARTPAGE_UNPARSED", pages: pagesCrawled },
+      });
+
       // 起始页未能解析 = 本次审计未真正检查页面：仍写入验证记录（全部 unable_to_verify），
       // 保持原 Finding / 行动状态，绝不因抓取失败而把旧问题判为已解决。
       try {
@@ -652,6 +665,15 @@ export async function runAudit(
       dashboard_json: dashboardJson,
     });
 
+    // R29 产品事件：审计结果已真实持久化（completed / completed_with_warnings）后记录成功
+    await recordAuditCompleted(userId, auditId, {
+      status: finalStatus,
+      healthScore,
+      errors,
+      warnings,
+      depth,
+    });
+
     await generateAuditAlerts(
       userId,
       auditId,
@@ -717,6 +739,14 @@ export async function runAudit(
       pages_detail: JSON.stringify(pagesDetail),
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,
+    });
+    const failedCode = typeof errCode === "string" && errCode ? errCode : "AUDIT_FAILED";
+    await recordAuditFailed(userId, auditId, { errorCode: failedCode, depth });
+    await reportProductError({
+      code: "AUDIT_EXECUTION_FAILED",
+      requestId: `audit:${auditId}`,
+      error: err,
+      meta: { auditId, errorCode: failedCode },
     });
     return {
       auditId,

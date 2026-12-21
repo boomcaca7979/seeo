@@ -41,10 +41,12 @@ export default async function PrivacyPage() {
           <section>
             <h2 className="font-mono text-lg font-semibold text-ink mb-2">{t("sections.use")}</h2>
             <p>{t("use")}</p>
+            <p className="mt-2">{t("analytics")}</p>
           </section>
           <section>
             <h2 className="font-mono text-lg font-semibold text-ink mb-2">{t("sections.storage")}</h2>
             <p>{t("storage")}</p>
+            <p className="mt-2">{t("retention")}</p>
           </section>
           <section>
             <h2 className="font-mono text-lg font-semibold text-ink mb-2">{t("sections.cookies")}</h2>

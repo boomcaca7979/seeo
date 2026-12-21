@@ -62,7 +62,7 @@ function localPathFromDbUrl(url: string): string | null {
  * 增删迁移步骤时把 SCHEMA_VERSION +1；读到比它更大的值说明代码比库旧（回滚部署），
  * 此时只做观测、不覆写、不报错——绝不能把新库的版本号倒退回旧版本。
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export type SchemaInitReason = "applied" | "current" | "ahead";
 
@@ -1596,6 +1596,46 @@ async function migrate(db: DBAdapter): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_payment_notifications_status
       ON payment_notifications(status, created_at DESC);
+
+    -- ===== R29 第一方产品行为事件（服务端权威写入；仅服务端可访问）=====
+    -- 与 analytics_events（营销归因/页面访问）语义分离：这里只记录账号级真实业务事件，
+    -- 不存域名/关键词/URL/自由文本，用户标识一律来自已验证会话解析出的 tursoUserId。
+    -- 去重：同一 (event_name, user_id, ref_id) 只记一次（部分唯一索引）。
+    -- 保留：90 天（惰性有界清理 + 每日自动化任务批量清理，禁止无限增长）。
+    CREATE TABLE IF NOT EXISTS product_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_name TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      ref_id TEXT,
+      props TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_events_name_time
+      ON product_events(event_name, created_at);
+    CREATE INDEX IF NOT EXISTS idx_product_events_user_time
+      ON product_events(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_product_events_time
+      ON product_events(created_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_product_events_dedupe
+      ON product_events(event_name, user_id, ref_id)
+      WHERE ref_id IS NOT NULL;
+
+    -- ===== R29 产品错误事件（可观测性；不含用户内容/IP/令牌）=====
+    -- 只存错误码/类别/模块/请求关联 ID，具体错误摘要仅进服务端结构化日志。
+    CREATE TABLE IF NOT EXISTS product_error_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      error_code TEXT NOT NULL,
+      category TEXT NOT NULL,
+      module TEXT NOT NULL,
+      request_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_error_events_time
+      ON product_error_events(created_at);
+    CREATE INDEX IF NOT EXISTS idx_product_error_events_code
+      ON product_error_events(error_code, created_at);
   `);
 
   // Owner Console：analytics_events 补 content / term 列（归因完整性，附加式、旧数据不动）

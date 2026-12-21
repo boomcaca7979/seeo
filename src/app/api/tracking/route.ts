@@ -16,6 +16,8 @@ import { peekUsage } from "@/lib/seo/cache";
 import type { SeoApiError } from "@/lib/seo/types";
 import { requireAuthOrDemo } from "@/lib/auth";
 import { PlanLimitError, billingErrorToResponse } from "@/lib/guards";
+import { recordAppActive, recordKeywordCreated } from "@/lib/analytics/product-events";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -123,6 +125,8 @@ export async function POST(req: Request) {
   try {
     const created = await addTrackedKeyword(userId, { keyword, location, device, domain });
     const newCount = await countTrackedKeywords(userId);
+    // R29：创建成功后才记（不记关键词原文，仅 ref=keyword:<id>）；事件失败不影响响应
+    await Promise.all([recordKeywordCreated(userId, created.id), recordAppActive(userId)]);
     return await withUsage({ created, limit: trackingLimit, remaining: trackingLimit - newCount }, userId, plan);
   } catch (e) {
     const msg = (e as Error).message;
@@ -132,7 +136,13 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    throw e;
+    const requestId = await reportProductError({
+      code: "KEYWORD_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "create" },
+    });
+    return NextResponse.json(errorBody("关键词操作失败，请稍后重试", "KEYWORD_OP_FAILED", requestId), { status: 500 });
   }
 }
 
@@ -262,7 +272,13 @@ export async function PATCH(req: Request) {
         { status: 400 }
       );
     }
-    throw e;
+    const requestId = await reportProductError({
+      code: "KEYWORD_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "update" },
+    });
+    return NextResponse.json(errorBody("关键词操作失败，请稍后重试", "KEYWORD_OP_FAILED", requestId), { status: 500 });
   }
 }
 
@@ -290,7 +306,18 @@ export async function DELETE(req: Request) {
   const userId = tursoIdentity.userId;
   const plan = auth.plan;
   const trackingLimit = auth.limits.max_tracked_keywords;
-  const ok = await removeTrackedKeyword(userId, id);
+  let ok: boolean;
+  try {
+    ok = await removeTrackedKeyword(userId, id);
+  } catch (e) {
+    const requestId = await reportProductError({
+      code: "KEYWORD_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "delete" },
+    });
+    return NextResponse.json(errorBody("关键词操作失败，请稍后重试", "KEYWORD_OP_FAILED", requestId), { status: 500 });
+  }
   if (!ok) {
     return NextResponse.json<SeoApiError>(
       { error: "未找到该追踪词", code: "BAD_REQUEST" },

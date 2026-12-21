@@ -1316,18 +1316,23 @@
       "cookies": "04 Cookies",
       "contact": "05 Contact"
     },
-    "collectIntro": "SeeO collects the following information to provide the service:",
+    "collectIntro": "SeeO collects the following information to provide the service, keep accounts secure and improve the product:",
     "collectItems": [
-      "Email address (for account registration and login)",
-      "Domains and keywords you enter (for SEO analysis)",
-      "SerpApi call records (for usage monitoring)"
+      "Email address (for account registration, sign-in and essential account notices)",
+      "Domains, keywords and competitor domains you enter (for SEO analysis and rank tracking)",
+      "Audit and report records (to show results and historical comparisons)",
+      "First-party product usage events: account-level actions such as signup, login, project creation, audit start/completion, report views, keyword/competitor creation and feedback submission, stored as event type, time and account identifier (never keyword text, competitor names, full URLs, query strings, IP addresses or free-text content)",
+      "Product feedback you choose to submit (type, content, optional satisfaction rating and a fixed module identifier)",
+      "Query-service call records (SerpApi / DataForSEO) for usage monitoring and plan quotas"
     ],
-    "use": "Your data is used only to provide the SEO analysis service and is never sold to third parties.",
-    "storage": "User authentication data is hosted by Supabase; business data is stored in the Turso cloud database. Both are third-party infrastructure services.",
-    "cookies": "We use essential cookies to keep you signed in. When third-party analytics tools are used, we ask for your consent first.",
-    "contact": "For privacy questions, contact us at support@seeo.asia.",
+    "use": "Your data is used only to provide the SEO analysis service, keep your account secure and improve the product experience. We never sell it to third parties or use it for advertising.",
+    "storage": "Authentication data and product feedback are stored in Supabase; SEO business data and first-party product events are stored in the Turso cloud database. Both are vetted infrastructure providers. Product feedback can be read only by you and authorized product admins; other users cannot access it.",
+    "cookies": "We use only essential cookies to keep you signed in. On-site visit statistics and marketing attribution are recorded only after you accept the cookie notice; first-party product events do not rely on third-party cookies and never store your keywords, domains or free-text content.",
+    "contact": "For privacy questions or to request access to or deletion of your data, contact us at support@seeo.asia.",
     "contactNote": "",
-    "lastUpdated": "Last updated: August 2026"
+    "lastUpdated": "Last updated: December 2026",
+    "analytics": "Product usage data is recorded first-party and server-authoritatively: identity comes only from your signed-in session, and events are used solely for aggregate product operations metrics such as activation, retention, feature usage and error handling. These events are not sent to Google Analytics or any other third-party analytics platform. On-site visit and marketing attribution statistics are recorded only after you consent and are also stored in our own database.",
+    "retention": "Raw first-party product events and error events are kept for at most 90 days and are deleted automatically by a daily job and bounded lazy cleanup. When you delete your account, product events linked to it are purged and feedback you submitted is deleted with the account (historical SEO business data in Turso is retained per the existing deletion flow but is detached from your identity mapping and no longer accessible)."
   },
   "termsPage": {
     "meta": {
@@ -2053,7 +2058,10 @@
       "authUnavailableNotice": "We couldn't reach the sign-in service, so you were returned to the login page. Your password was not rejected — please try again.",
       "slowHint": "Still opening your workspace. Please wait and don't click again.",
       "stallNotice": "Still waiting for your workspace. Your sign-in already succeeded, so reloading the page will take you straight in.",
-      "stallAction": "Reload page"
+      "stallAction": "Reload page",
+      "legalNoticePrefix": "By continuing, you agree to our",
+      "termsLink": "Terms of Service",
+      "privacyLink": "Privacy Policy"
     },
     "projectList": {
       "dataUpdatedAt": "Data updated",
@@ -4217,7 +4225,10 @@
       "deleteInvalidCredentials": "Incorrect password. Account not deleted.",
       "deleteFailed": "Deletion failed, the account still exists. Please retry later or contact support.",
       "deleteNetworkError": "Network error, deletion request not completed, the account still exists.",
-      "deleteSuccess": "Account deleted. Signing out…"
+      "deleteSuccess": "Account deleted. Signing out…",
+      "tabFeedback": "Feedback",
+      "feedbackTitle": "Product feedback",
+      "feedbackDesc": "Send a bug report, feature request or experience note. Feedback is visible only to you and product admins and is never shown publicly."
     },
     "pdf": {
       "ranking": {
@@ -4419,7 +4430,7 @@
         "eyebrowUpdated": "Data updated · Demo mode",
         "eyebrowUpdatedLive": "Data updates daily · Real account",
         "greeting": "Hi, {name}",
-        "subtitle": "No projects yet. Follow these 3 steps to run your first SEO audit and see how your site performs.",
+        "subtitle": "Follow these 6 steps to complete your first SEO audit and open the report — you'll get a health score and an actionable fix list.",
         "sectionTitle": "Get started",
         "step1Title": "Enter your site domain",
         "step1Desc": "Add the site you want to analyze and set up your first SEO monitoring project.",
@@ -4431,7 +4442,64 @@
         "ctaNote": "No credit card required · 3 audits per day on the free plan",
         "auditReadyTitle": "Continue with your audit",
         "auditReadyDesc": "We kept your recent audit of {domain} — pick up where you left off; no need to start over.",
-        "auditReadyCta": "View the audit result"
+        "auditReadyCta": "View the audit result",
+        "subtitleContinue": "Welcome back. Your progress is based on real account records — pick up from the current step.",
+        "subtitleDone": "You've completed your first SEO audit and viewed the report. Continue optimizing from the dashboard.",
+        "resumeBadge": "Continue where you left off",
+        "progressLabel": "First-run progress",
+        "progressCount": "{done} of {total} steps completed",
+        "stateDone": "Done",
+        "stateCurrent": "Current step",
+        "stateUpcoming": "Upcoming",
+        "steps": {
+          "account": {
+            "title": "Create an account",
+            "desc": "Your account is active and signed in; progress is saved to it."
+          },
+          "project": {
+            "title": "Add your website",
+            "desc": "Create a project with the domain you want to analyze. Audits, keywords and competitors attach to it."
+          },
+          "audit": {
+            "title": "Run your first technical audit",
+            "desc": "Run a free technical audit and get a health score plus 20+ checks in seconds."
+          },
+          "report": {
+            "title": "Open the audit report",
+            "desc": "Review severity-sorted issues and fix suggestions — this is the first value you get from SeeO."
+          },
+          "act": {
+            "title": "Fix one priority issue",
+            "desc": "Apply a suggested fix to a high-priority issue and mark its status so verification is traceable."
+          },
+          "reaudit": {
+            "title": "Re-audit and compare",
+            "desc": "Audit the same domain again to compare new, resolved and unchanged issues automatically."
+          }
+        },
+        "firstValueTitle": "What is first value",
+        "firstValueDesc": "Once an audit succeeds and you open its report, you get a health score, a severity-sorted issue list and actionable fix suggestions. Opening that report completes first value and this guide stops appearing.",
+        "runningTitle": "Your audit is running",
+        "runningDesc": "A first audit usually takes seconds. Open the audit page to watch progress, then come back to open the report.",
+        "failedTitle": "Your latest audit did not succeed",
+        "failedDesc": "The audit for {domain} did not complete ({reason}). Retry directly — no need to re-enter the domain.",
+        "reportReadyTitle": "Your audit report is ready",
+        "reportReadyDesc": "Open the report to see issues and fix suggestions and complete first value.",
+        "reportReadyDescScore": "Health score {score} / 100. Open the report to see issues and fix suggestions and complete first value.",
+        "ctaCreateProject": "Create your first project →",
+        "ctaRetry": "Retry audit →",
+        "ctaWatch": "View audit progress →",
+        "ctaViewReport": "Open audit report →",
+        "ctaDone": "Go to dashboard →",
+        "failureReason": {
+          "INVALID_URL": "the URL could not be parsed — check the domain",
+          "STARTPAGE_UNPARSED": "the homepage could not be parsed (the site may be unreachable or blocking crawlers)",
+          "PAGES_FAILED": "pages could not be fetched (the site errored or timed out)",
+          "PARTIAL_CRAWL": "some pages failed to load, so results are incomplete",
+          "TIMEOUT": "the crawl timed out",
+          "NETWORK": "network connection failed",
+          "default": "an unexpected error occurred during the audit — please retry later"
+        }
       },
       "placeholder": {
         "plannedTitle": "Planned capabilities",
@@ -4787,6 +4855,41 @@
       "errorOldIdRequired": "Please enter the legacy user UUID.",
       "errorNoteRequired": "Please enter a review note.",
       "errorLoad": "Failed to load."
+    },
+    "feedback": {
+      "title": "Send product feedback",
+      "subtitle": "Tell us what broke or what could be better. Please do not include passwords, tokens or other sensitive data.",
+      "entryCta": "Send feedback",
+      "dashboardEntryTitle": "Found an issue or have an idea?",
+      "dashboardEntryDesc": "Feedback goes straight to our product backlog and helps us improve SeeO.",
+      "typeLabel": "Feedback type",
+      "typeOptions": {
+        "bug": "Bug",
+        "feature": "Feature request",
+        "experience": "Experience",
+        "other": "Other"
+      },
+      "ratingLabel": "Satisfaction rating (optional)",
+      "ratingNone": "No rating",
+      "ratingOption": "{n} / 5",
+      "contentLabel": "Feedback",
+      "contentPlaceholder": "Describe what happened, on which page, and what you expected instead.",
+      "contentHint": "{min}–{max} characters. Do not include passwords, tokens or other sensitive data",
+      "submit": "Submit feedback",
+      "submitting": "Submitting…",
+      "successTitle": "Thanks for your feedback",
+      "successDesc": "We received your feedback and will review it as part of product planning.",
+      "submitAnother": "Send another",
+      "requestIdLabel": "Reference: {id}",
+      "errShort": "Feedback must be at least 5 characters.",
+      "errLong": "Feedback must be 2000 characters or fewer.",
+      "errInvalid": "Invalid feedback type, module or rating. Please check and try again.",
+      "errDuplicate": "You already submitted the same feedback moments ago.",
+      "errRateLimited": "Too many submissions. Please try again later.",
+      "errAuth": "Please sign in before sending feedback.",
+      "errDemo": "Feedback is not available in demo mode.",
+      "errGeneric": "Submission failed. Please try again later.",
+      "errNetwork": "Network error. Check your connection and try again."
     }
   },
   "apiErrors": {
@@ -4962,7 +5065,32 @@
     "KEYWORD_TOO_LONG": "Keyword must be 200 characters or fewer.",
     "INVALID_LOCATION": "Please select a valid region.",
     "INVALID_DEVICE": "Invalid device type.",
-    "KEYWORD_DUPLICATE": "This keyword already exists for the same region, device and domain."
+    "KEYWORD_DUPLICATE": "This keyword already exists for the same region, device and domain.",
+    "RATE_LIMITED": "Too many requests. Please try again later.",
+    "DEMO_MODE": "This action is not available in demo mode.",
+    "IDENTITY_UNAVAILABLE": "Account identity service is temporarily unavailable. Please try again later.",
+    "EVENT_NOT_ALLOWED": "Unsupported event type.",
+    "INVALID_ERROR_CODE": "Unsupported error code.",
+    "INVALID_TYPE": "Invalid request or feedback type.",
+    "INVALID_MODULE": "Invalid product module identifier.",
+    "INVALID_RATING": "Rating must be an integer between 1 and 5.",
+    "INVALID_STATUS": "Invalid status value.",
+    "CONTENT_TOO_SHORT": "Feedback is too short (at least 5 characters).",
+    "CONTENT_TOO_LONG": "Feedback is too long (at most 2000 characters).",
+    "NOTE_TOO_LONG": "Admin note is too long (at most 1000 characters).",
+    "DUPLICATE_FEEDBACK": "You already submitted the same feedback moments ago.",
+    "FEEDBACK_SUBMIT_FAILED": "Failed to submit feedback. Please try again later.",
+    "FEEDBACK_NOT_FOUND": "Feedback not found.",
+    "FEEDBACK_UNAVAILABLE": "Feedback service is temporarily unavailable.",
+    "FEEDBACK_UPDATE_FAILED": "Failed to update feedback. Please try again later.",
+    "KEYWORD_OP_FAILED": "Keyword operation failed. Please try again later.",
+    "COMPETITOR_OP_FAILED": "Competitor operation failed. Please try again later.",
+    "REPORT_READ_FAILED": "Failed to load reports. Please try again later.",
+    "REPORT_SAVE_FAILED": "Failed to save the report. Please try again later.",
+    "REPORT_DELETE_FAILED": "Failed to delete the report. Please try again later.",
+    "AUDIT_START_FAILED": "Failed to start the audit. Please try again later.",
+    "AUDIT_EXECUTION_FAILED": "Audit execution failed. Please try again later.",
+    "PRODUCT_EVENT_INGEST_FAILED": "Failed to record product event."
   },
   "keywordResearch": {
     "meta": {

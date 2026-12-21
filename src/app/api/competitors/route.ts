@@ -19,6 +19,8 @@ import { requireAuthOrDemo } from "@/lib/auth";
 import { PlanLimitError, billingErrorToResponse } from "@/lib/guards";
 import { resolveSqliteProjectId } from "@/lib/project-ref";
 import { normalizeCompetitorDomain } from "@/lib/competitor-domain";
+import { recordAppActive, recordCompetitorCreated } from "@/lib/analytics/product-events";
+import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -119,13 +121,21 @@ export async function POST(req: Request) {
   try {
     const created = await createCompetitor(userId, { project_id: projectId, domain, name: name ?? null });
     const usage = await peekUsage(userId, "serpapi", plan);
+    // R29：创建成功后才记（不记竞品域名/名称，仅 ref=competitor:<id>）；事件失败不影响响应
+    await Promise.all([recordCompetitorCreated(userId, created.id), recordAppActive(userId)]);
     return NextResponse.json({ data: created, usage }, { status: 201 });
   } catch (e) {
     const msg = (e as Error).message;
     if (msg.includes("UNIQUE")) {
       return NextResponse.json({ error: "该竞品域名已存在", code: "COMPETITOR_EXISTS" }, { status: 400 });
     }
-    throw e;
+    const requestId = await reportProductError({
+      code: "COMPETITOR_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "create" },
+    });
+    return NextResponse.json(errorBody("竞品操作失败，请稍后重试", "COMPETITOR_OP_FAILED", requestId), { status: 500 });
   }
 }
 
@@ -230,7 +240,13 @@ export async function PATCH(req: Request) {
     if (msg.includes("UNIQUE")) {
       return NextResponse.json({ error: "该竞品域名已存在", code: "COMPETITOR_EXISTS" }, { status: 400 });
     }
-    throw e;
+    const requestId = await reportProductError({
+      code: "COMPETITOR_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "update" },
+    });
+    return NextResponse.json(errorBody("竞品操作失败，请稍后重试", "COMPETITOR_OP_FAILED", requestId), { status: 500 });
   }
 }
 
@@ -256,7 +272,18 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "id 参数无效", code: "INVALID_ID" }, { status: 400 });
   }
 
-  const ok = await deleteCompetitor(userId, id);
+  let ok: boolean;
+  try {
+    ok = await deleteCompetitor(userId, id);
+  } catch (e) {
+    const requestId = await reportProductError({
+      code: "COMPETITOR_OP_FAILED",
+      requestId: resolveRequestId(req),
+      error: e,
+      meta: { op: "delete" },
+    });
+    return NextResponse.json(errorBody("竞品操作失败，请稍后重试", "COMPETITOR_OP_FAILED", requestId), { status: 500 });
+  }
   if (!ok) {
     return NextResponse.json({ error: "未找到该竞品", code: "COMPETITOR_NOT_FOUND" }, { status: 404 });
   }
