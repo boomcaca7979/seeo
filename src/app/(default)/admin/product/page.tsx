@@ -28,6 +28,7 @@ import {
   PRODUCT_METRIC_WINDOWS,
   PRODUCT_WINDOW_LABELS,
 } from "@/lib/analytics/product-metrics";
+import { getAnonymousAuditFunnel } from "@/lib/analytics/anonymous-funnel";
 import { getFeedbackStats } from "@/lib/feedback/service";
 
 export const dynamic = "force-dynamic";
@@ -66,9 +67,13 @@ export default async function AdminProductPage({
   const sp = await searchParams;
   const days = normalizeProductWindow(sp.days);
 
-  const metrics = await getProductOpsMetrics(days);
+  const [metrics, anonymousFunnel] = await Promise.all([
+    getProductOpsMetrics(days),
+    getAnonymousAuditFunnel(days).catch(() => null),
+  ]);
   const feedback = await getFeedbackStats(`${metrics.fromDay}T00:00:00.000Z`);
   const { funnel, activation, usage, features, daily, failures } = metrics;
+  const anon = anonymousFunnel;
 
   const funnelRows = [
     { key: "signups", label: "注册用户（signup_completed）", value: funnel.signups, note: "窗口内完成注册的去重用户；账号维度，不含访客与演示" },
@@ -101,6 +106,54 @@ export default async function AdminProductPage({
     { key: "value", title: "数值", align: "right", render: (r) => <span className="font-mono text-ink">{r.value}</span> },
     { key: "note", title: "口径 / 说明", render: (r) => <span className="text-ink-60">{r.note}</span> },
   ];
+
+  // ---- R31 匿名免费审计漏斗（未登录访客；与上方登录用户指标严格隔离）----
+  const anonStageRows = anon
+    ? [
+        { key: "uniqueVisitors", label: "独立匿名访客", value: formatInt(anon.stages.uniqueVisitors), note: "窗口内有过任一匿名事件的去重匿名访客；清除 Cookie 视为新访客，不做 IP/指纹重识别" },
+        { key: "homepageViewed", label: "首页访问", value: formatInt(anon.stages.homepageViewed), note: "homepage_viewed：首页实际加载（客户端挂载），同一访客每日幂等" },
+        { key: "freeAuditPageViewed", label: "免费审计入口访问", value: formatInt(anon.stages.freeAuditPageViewed), note: "free_audit_page_viewed：真实打开审计页（预取不触发），同一访客每日幂等" },
+        { key: "freeAuditSubmitted", label: "提交审计域名", value: formatInt(anon.stages.freeAuditSubmitted), note: "free_audit_submitted：域名通过服务端基础校验（不记域名/URL）" },
+        { key: "auditStarted", label: "匿名审计启动", value: formatInt(anon.stages.auditStarted), note: "audit_started：审计任务创建成功之后（同一访客多次审计去重为人）" },
+        { key: "auditCompleted", label: "匿名审计完成", value: formatInt(anon.stages.auditCompleted), note: "audit_completed：completed / completed_with_warnings 结果落库成功" },
+        { key: "auditFailed", label: "匿名审计失败", value: formatInt(anon.stages.auditFailed), note: "audit_failed：超时/不可访问/SSRF/解析失败/Provider 未配置/内部错误（不计成功）" },
+        { key: "reportViewed", label: "查看报告", value: formatInt(anon.stages.reportViewed), note: "audit_report_viewed：服务端校验归属后打开本人成功审计报告（每审计幂等）" },
+        { key: "signupCtaClicked", label: "注册 CTA 点击", value: formatInt(anon.stages.signupCtaClicked), note: "signup_cta_clicked：结果页横幅 / 导出弹窗（每日幂等）" },
+        { key: "signupCompleted", label: "注册成功人数", value: formatInt(anon.stages.signupCompleted), note: "匿名访客在成功注册后由服务端关联到账号（仅统计用途，不写 identity_map）" },
+      ]
+    : [];
+  const anonConversionRows: RateRow[] = anon
+    ? [
+        { key: "homepageToAuditPage", label: "审计入口 / 首页", value: pct(anon.conversion.homepageToAuditPage), note: "free_audit_page_viewed / homepage_viewed" },
+        { key: "auditPageToSubmitted", label: "提交 / 审计入口", value: pct(anon.conversion.auditPageToSubmitted), note: "free_audit_submitted / free_audit_page_viewed" },
+        { key: "submittedToStarted", label: "启动 / 提交", value: pct(anon.conversion.submittedToStarted), note: "audit_started / free_audit_submitted" },
+        { key: "startedToCompleted", label: "完成 / 启动", value: pct(anon.conversion.startedToCompleted), note: "audit_completed / audit_started" },
+        { key: "completedToReportViewed", label: "查看报告 / 完成", value: pct(anon.conversion.completedToReportViewed), note: "audit_report_viewed / audit_completed" },
+        { key: "reportToSignup", label: "注册 / 查看报告", value: pct(anon.conversion.reportToSignup), note: "已关联注册的匿名访客 / audit_report_viewed 去重访客" },
+        {
+          key: "overallSignupConversion",
+          label: "整体注册转化（30 天窗口）",
+          value: pct(anon.conversion.overallSignupConversion),
+          note:
+            anon.audits.reportCohortVisitors === 0
+              ? "分母为 0（数据积累中）：窗口内暂无「完成匿名审计且查看报告」的访客"
+              : `完成匿名审计并查看报告后 30 天内注册的独立访客 / 完成匿名审计并查看报告的独立访客（${formatInt(anon.audits.postReportSignupVisitors)} / ${formatInt(anon.audits.reportCohortVisitors)}）`,
+        },
+      ]
+    : [];
+  const anonAuditRows: RateRow[] = anon
+    ? [
+        { key: "anonymousStarted", label: "匿名访客审计 · 启动（去重审计数）", value: formatInt(anon.audits.anonymousStarted), note: "anon: 身份 audit_started 的不同 ref_id 数（同访客同审计只计 1）" },
+        { key: "anonymousCompleted", label: "匿名访客审计 · 完成（去重审计数）", value: formatInt(anon.audits.anonymousCompleted), note: "anon: 身份 audit_completed 的不同 ref_id 数" },
+        { key: "anonymousFailed", label: "匿名访客审计 · 失败（去重审计数）", value: formatInt(anon.audits.anonymousFailed), note: "anon: 身份 audit_failed 的不同 ref_id 数" },
+        { key: "anonymousReportViewed", label: "匿名访客报告查看（去重审计数）", value: formatInt(anon.audits.anonymousReportViewed), note: "anon: 身份 audit_report_viewed 的不同 ref_id 数" },
+        { key: "authenticatedStarted", label: "登录用户审计 · 启动（去重审计数）", value: formatInt(anon.audits.authenticatedStarted), note: "账号级 audit_started 的不同 ref_id 数（不含 anon: 匿名事件）" },
+        { key: "authenticatedCompleted", label: "登录用户审计 · 完成（去重审计数）", value: formatInt(anon.audits.authenticatedCompleted), note: "账号级 audit_completed 的不同 ref_id 数" },
+        { key: "authenticatedFailed", label: "登录用户审计 · 失败（去重审计数）", value: formatInt(anon.audits.authenticatedFailed), note: "账号级 audit_failed 的不同 ref_id 数" },
+        { key: "authenticatedReportViewed", label: "登录用户报告查看（去重审计数）", value: formatInt(anon.audits.authenticatedReportViewed), note: "账号级 report_viewed 的不同 ref_id 数" },
+        { key: "repeatAnonymousVisitors", label: "游客重复审计（≥2 次）", value: formatInt(anon.audits.repeatAnonymousVisitors), note: "窗口内发起 ≥2 次不同匿名审计（distinct ref_id ≥2）的匿名访客数" },
+      ]
+    : [];
 
   const usageRows: RateRow[] = [
     { key: "activeUsers", label: "有效活跃用户（窗口内）", value: formatInt(usage.activeUsers), note: "app_active 去重用户（真实业务操作触发，不以页面访问冒充）" },
@@ -172,6 +225,77 @@ export default async function AdminProductPage({
         </Card>
       )}
 
+      <Section
+        title="匿名免费审计转化漏斗（未登录访客）"
+        meta={`近 ${days} 天 · 只统计未登录匿名访客（anon: 身份），与登录用户指标严格隔离`}
+      >
+        {!anon ? (
+          <Unavailable reason="匿名漏斗数据暂不可用（product_identity_links 迁移可能尚未应用，或只读通道异常）" />
+        ) : (
+          <>
+            {!anon.hasAnonymousEvents && (
+              <div className="mb-3 rounded-md border border-line bg-paper px-3 py-2 text-xs text-ink-60">
+                数据积累中：当前窗口内还没有匿名访客事件。比率型指标在分母为 0 时显示「—」，不会显示为 0%。
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard label="独立匿名访客" value={formatInt(anon.stages.uniqueVisitors)} hint="窗口内匿名事件去重访客" />
+              <MetricCard label="首页访问" value={formatInt(anon.stages.homepageViewed)} hint="homepage_viewed" />
+              <MetricCard label="免费审计入口访问" value={formatInt(anon.stages.freeAuditPageViewed)} hint="free_audit_page_viewed" />
+              <MetricCard label="提交审计域名" value={formatInt(anon.stages.freeAuditSubmitted)} hint="free_audit_submitted" />
+              <MetricCard label="匿名审计启动" value={formatInt(anon.stages.auditStarted)} hint="audit_started" />
+              <MetricCard label="匿名审计完成" value={formatInt(anon.stages.auditCompleted)} hint="audit_completed" />
+              <MetricCard
+                label="匿名审计失败"
+                value={formatInt(anon.stages.auditFailed)}
+                hint="audit_failed"
+                tone={anon.stages.auditFailed > 0 ? "warn" : "default"}
+              />
+              <MetricCard label="查看报告" value={formatInt(anon.stages.reportViewed)} hint="audit_report_viewed" />
+              <MetricCard label="注册 CTA 点击" value={formatInt(anon.stages.signupCtaClicked)} hint="signup_cta_clicked" />
+              <MetricCard label="注册成功人数" value={formatInt(anon.stages.signupCompleted)} hint="匿名访客 → 注册并关联" />
+              <MetricCard
+                label="匿名 → 注册转化率（30 天）"
+                value={pct(anon.conversion.overallSignupConversion)}
+                hint={anon.audits.reportCohortVisitors === 0 ? "数据积累中（分母为 0）" : "完成审计并查看报告 → 30 天内注册"}
+                tone={anon.conversion.overallSignupConversion === null ? "muted" : "default"}
+              />
+            </div>
+            <div className="mt-4">
+              <DataTable columns={activationColumns} rows={anonStageRows} rowKey={(r) => r.key} />
+            </div>
+            <div className="mt-4">
+              <DataTable columns={activationColumns} rows={anonConversionRows} rowKey={(r) => r.key} />
+            </div>
+            <div className="mt-4">
+              <DataTable columns={activationColumns} rows={anonAuditRows} rowKey={(r) => r.key} />
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div>
+                <div className="mb-1 text-xs font-medium text-ink-60">独立匿名访客（每日）</div>
+                <TrendBars values={anon.daily.map((d) => d.visitors)} labels={anon.daily.map((d) => d.day)} />
+              </div>
+              <div>
+                <div className="mb-1 text-xs font-medium text-ink-60">匿名审计完成（每日）</div>
+                <TrendBars values={anon.daily.map((d) => d.auditCompleted)} labels={anon.daily.map((d) => d.day)} />
+              </div>
+              <div>
+                <div className="mb-1 text-xs font-medium text-ink-60">匿名审计失败（每日）</div>
+                <TrendBars
+                  values={anon.daily.map((d) => d.auditFailed)}
+                  labels={anon.daily.map((d) => d.day)}
+                  color="var(--color-neg)"
+                />
+              </div>
+              <div>
+                <div className="mb-1 text-xs font-medium text-ink-60">注册成功（匿名 → 账号，每日）</div>
+                <TrendBars values={anon.daily.map((d) => d.signupCompleted)} labels={anon.daily.map((d) => d.day)} />
+              </div>
+            </div>
+          </>
+        )}
+      </Section>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <MetricCard label="窗口内注册用户" value={formatInt(funnel.signups)} hint="signup_completed 去重" />
         <MetricCard label="登录用户" value={formatInt(funnel.loginUsers)} hint="login_completed 去重" />
@@ -181,7 +305,7 @@ export default async function AdminProductPage({
         <MetricCard label="提交反馈用户" value={formatInt(funnel.feedbackUsers)} hint="feedback_submitted" />
       </div>
 
-      <Section title="注册与激活漏斗" meta={`近 ${days} 天 · 激活 = 注册 7 天内建项目 + 成功审计 + 打开对应报告`}>
+      <Section title="登录用户 · 注册与激活漏斗" meta={`近 ${days} 天 · 注册、首次建项目/首次审计/首次查看报告按窗口内去重用户计 · 激活 = 注册 7 天内建项目 + 成功审计 + 打开对应报告`}>
         <DataTable columns={funnelColumns} rows={funnelRows} rowKey={(r) => r.key} />
         <div className="mt-4">
           <DataTable columns={activationColumns} rows={activationRows} rowKey={(r) => r.key} />
@@ -298,7 +422,7 @@ export default async function AdminProductPage({
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-40">
         <Badge tone="neutral">第一方数据</Badge>
-        <span>口径文档：docs/operations/R29_METRICS_DICTIONARY.md · 运营手册：docs/operations/R29_PRODUCT_OPERATIONS.md · 原始事件保留 90 天</span>
+        <span>口径文档：docs/operations/R29_METRICS_DICTIONARY.md（第 12 节为 R31 匿名漏斗口径）· 运营手册：docs/operations/R29_PRODUCT_OPERATIONS.md · 原始事件保留 90 天</span>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { checkAdmin } from "@/lib/admin/auth";
 import { getProductOpsMetrics, normalizeProductWindow } from "@/lib/analytics/product-metrics";
+import { getAnonymousAuditFunnel } from "@/lib/analytics/anonymous-funnel";
 import { getFeedbackStats } from "@/lib/feedback/service";
 
 export const runtime = "nodejs";
@@ -17,7 +18,12 @@ export async function GET(req: Request) {
   }
   const { searchParams } = new URL(req.url);
   const days = normalizeProductWindow(searchParams.get("days"));
-  const metrics = await getProductOpsMetrics(days);
+  // 只读聚合：账号级指标与匿名免费审计漏斗严格分开；匿名漏斗读取失败（如迁移未应用）
+  // 不阻塞账号指标返回，按 null 返回并如实标记不可用。
+  const [metrics, anonymousFunnel] = await Promise.all([
+    getProductOpsMetrics(days),
+    getAnonymousAuditFunnel(days).catch(() => null),
+  ]);
   const sinceIso = `${metrics.fromDay}T00:00:00.000Z`;
   const feedback = await getFeedbackStats(sinceIso);
   return NextResponse.json({
@@ -28,6 +34,7 @@ export async function GET(req: Request) {
       generatedAt: metrics.generatedAt,
       hasEvents: metrics.hasEvents,
       metrics,
+      anonymousFunnel,
       feedback,
     },
   });

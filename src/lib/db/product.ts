@@ -59,7 +59,7 @@ export async function insertProductErrorEventRow(input: {
 export async function cleanupProductTables(
   retentionDays = PRODUCT_EVENT_RETENTION_DAYS,
   limit = PRODUCT_CLEANUP_BATCH_LIMIT
-): Promise<{ eventsDeleted: number; errorsDeleted: number }> {
+): Promise<{ eventsDeleted: number; errorsDeleted: number; linksDeleted: number }> {
   const db = await getAdapter();
   const days = Math.max(1, Math.trunc(retentionDays));
   const cap = Math.max(1, Math.min(5000, Math.trunc(limit)));
@@ -79,9 +79,18 @@ export async function cleanupProductTables(
      )`,
     [`-${days} days`, cap]
   );
+  const linksRes = await db.run(
+    `DELETE FROM product_identity_links WHERE id IN (
+       SELECT id FROM product_identity_links
+        WHERE linked_at < datetime('now', ?)
+        ORDER BY id ASC LIMIT ?
+     )`,
+    [`-${days} days`, cap]
+  );
   return {
     eventsDeleted: Number(eventsRes.changes ?? 0),
     errorsDeleted: Number(errorsRes.changes ?? 0),
+    linksDeleted: Number(linksRes.changes ?? 0),
   };
 }
 
@@ -89,6 +98,27 @@ export async function cleanupProductTables(
 export async function deleteProductEventsForUser(userId: string): Promise<number> {
   const db = await getAdapter();
   const res = await db.run(`DELETE FROM product_events WHERE user_id = ?`, [userId]);
+  return Number(res.changes ?? 0);
+}
+
+/** R31：匿名分析身份 → 账号（Turso 业务身份）的转化关联；仅统计用途，幂等 */
+export async function linkAnonymousIdentityRow(anonId: string, userId: string): Promise<boolean> {
+  const db = await getAdapter();
+  const res = await db.run(
+    `INSERT OR IGNORE INTO product_identity_links (anon_id, user_id, linked_at)
+     VALUES (?, ?, datetime('now'))`,
+    [anonId, userId]
+  );
+  return Number(res.changes ?? 0) > 0;
+}
+
+/**
+ * 账户删除：解除该账号的匿名转化关联（不删除匿名访客事件本身——
+ * 这些事件以匿名哈希标识保存、不再可直接关联到已删除账号，也不影响其他匿名访客）。
+ */
+export async function deleteProductIdentityLinksForUser(userId: string): Promise<number> {
+  const db = await getAdapter();
+  const res = await db.run(`DELETE FROM product_identity_links WHERE user_id = ?`, [userId]);
   return Number(res.changes ?? 0);
 }
 

@@ -6,6 +6,7 @@
 // passed/failed 与 issues 互补、name 按 locale 输出、comparison/history 正常返回。
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createHash } from "node:crypto";
 import type { AuditRow, AuditIssueRow } from "@/lib/db";
 
 // ---- mock auth：始终放行 ----
@@ -39,6 +40,15 @@ vi.mock("@/lib/db", () => ({
   getLatestAudit: vi.fn(async () => state.audit),
   getAuditIssues: vi.fn(async () => state.issues),
   getAuditHistory: vi.fn(async () => []),
+}));
+
+const reportViewedSpy = vi.fn();
+const appActiveSpy = vi.fn();
+const anonReportViewedSpy = vi.fn();
+vi.mock("@/lib/analytics/product-events", () => ({
+  recordReportViewed: (...a: unknown[]) => reportViewedSpy(...(a as [])),
+  recordAppActive: (...a: unknown[]) => appActiveSpy(...(a as [])),
+  recordAnonymousAuditReportViewed: (...a: unknown[]) => anonReportViewedSpy(...(a as [])),
 }));
 
 import { GET } from "./route";
@@ -89,6 +99,9 @@ function request(locale: "en" | "zh" = "en") {
 beforeEach(() => {
   state.audit = null;
   state.issues = [];
+  reportViewedSpy.mockReset().mockResolvedValue(true);
+  appActiveSpy.mockReset().mockResolvedValue(true);
+  anonReportViewedSpy.mockReset().mockResolvedValue(true);
 });
 
 interface CoverageEntry {
@@ -294,8 +307,94 @@ describe("latest 路由身份域：登录用户必须按 tursoUserId 读 Turso �
     } as never);
     state.audit = makeAudit({ domain: "example.com" });
 
-    const res = await GET(request());
+    const     res = await GET(request());
     expect(res.status).toBe(200);
     expect(vi.mocked(reapStaleRunningAudit)).toHaveBeenLastCalledWith("guest:0.0.0.0", "example.com");
+  });
+});
+
+describe("latest 路由：R31 匿名访客报告查看事件", () => {
+  const TOKEN = "A".repeat(43);
+  const ANON_ID = "anon:" + createHash("sha256").update(TOKEN, "utf8").digest("hex");
+
+  function guestRequest(headers?: Record<string, string>) {
+    return new Request("http://localhost/api/audit/latest?domain=example.com", {
+      headers: { ...(headers ?? {}) },
+    });
+  }
+
+  function asGuest() {
+    vi.mocked(requireAuthAllowGuest).mockResolvedValueOnce({
+      allowed: true,
+      skip: false,
+      user: null,
+      plan: "free",
+      subscriptionStatus: "inactive",
+      limits: {},
+    } as never);
+  }
+
+  it("未登录访客读取本人成功审计报告 → 记匿名 audit_report_viewed（ref 幂等由写入层保证）", async () => {
+    asGuest();
+    state.audit = makeAudit({ id: 77, status: "completed", error_code: null } as Partial<AuditRow>);
+    const res = await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(res.status).toBe(200);
+    expect(anonReportViewedSpy).toHaveBeenCalledWith(ANON_ID, 77);
+    expect(reportViewedSpy).not.toHaveBeenCalled();
+  });
+
+  it("无匿名 Cookie 或 Cookie 非法（篡改）→ 不记匿名报告查看", async () => {
+    asGuest();
+    state.audit = makeAudit({ id: 78, status: "completed" });
+    await GET(guestRequest());
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+
+    vi.mocked(requireAuthAllowGuest).mockResolvedValueOnce({
+      allowed: true,
+      skip: false,
+      user: null,
+      plan: "free",
+      subscriptionStatus: "inactive",
+      limits: {},
+    } as never);
+    await GET(guestRequest({ cookie: "seeo_anon_id=forged-short" }));
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+  });
+
+  it("失败审计 / STARTPAGE_UNPARSED / 无审计记录 → 不记匿名报告查看", async () => {
+    // 无审计记录
+    asGuest();
+    state.audit = null;
+    await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+
+    // running（未完成）
+    asGuest();
+    state.audit = makeAudit({ id: 79, status: "running" });
+    await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+
+    // failed
+    asGuest();
+    state.audit = makeAudit({ id: 80, status: "failed" });
+    await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+
+    // 起始页未解析（虽然 status=completed_with_warnings，但结果不可用）
+    asGuest();
+    state.audit = makeAudit({
+      id: 81,
+      status: "completed_with_warnings",
+      error_code: "STARTPAGE_UNPARSED",
+    } as Partial<AuditRow>);
+    await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
+  });
+
+  it("登录用户即使带匿名 Cookie 也只记账号 report_viewed，不写匿名事件", async () => {
+    state.audit = makeAudit({ id: 82, status: "completed" });
+    await GET(guestRequest({ cookie: `seeo_anon_id=${TOKEN}` }));
+    expect(reportViewedSpy).toHaveBeenCalledWith("turso-user-1", 82);
+    expect(anonReportViewedSpy).not.toHaveBeenCalled();
   });
 });

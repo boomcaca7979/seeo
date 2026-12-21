@@ -53,10 +53,34 @@ vi.mock("@/lib/rate-limit", () => ({
 
 const signupSpy = vi.fn();
 const loginSpy = vi.fn();
+const anonEventSpy = vi.fn();
+const linkSpy = vi.fn();
 vi.mock("@/lib/analytics/product-events", () => ({
   isClientProductEvent: (v: string) => v === "signup_completed" || v === "login_completed",
+  isClientAnonymousProductEvent: (v: string) =>
+    v === "homepage_viewed" || v === "free_audit_page_viewed" || v === "signup_cta_clicked",
   recordSignupCompleted: (...a: unknown[]) => signupSpy(...(a as [])),
   recordLoginCompleted: (...a: unknown[]) => loginSpy(...(a as [])),
+  recordAnonymousProductEvent: (...a: unknown[]) => anonEventSpy(...(a as [])),
+  linkAnonymousIdentityToAccount: (...a: unknown[]) => linkSpy(...(a as [])),
+  utcDayKey: () => "2026-12-21",
+}));
+
+const anonState = {
+  anonId: "anon:" + "a".repeat(64),
+  setCookie: "seeo_anon_id=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000" as string | null,
+  existingAnonId: null as string | null,
+};
+const resolveAnonSpy = vi.fn(() => ({
+  anonId: anonState.anonId,
+  token: "abc",
+  setCookie: anonState.setCookie,
+}));
+const readAnonSpy = vi.fn(() => anonState.existingAnonId);
+vi.mock("@/lib/analytics/anonymous-identity", () => ({
+  resolveAnonymousIdentity: (...a: unknown[]) => resolveAnonSpy(...(a as [])),
+  readExistingAnonymousId: (...a: unknown[]) => readAnonSpy(...(a as [])),
+  coarseDeviceClass: () => "desktop",
 }));
 
 const reportSpy = vi.fn();
@@ -91,7 +115,14 @@ beforeEach(() => {
   rateState.allowed = true;
   signupSpy.mockReset().mockResolvedValue(true);
   loginSpy.mockReset().mockResolvedValue(true);
+  anonEventSpy.mockReset().mockResolvedValue(true);
+  linkSpy.mockReset().mockResolvedValue(true);
   reportSpy.mockReset().mockResolvedValue("req-pe-1234");
+  anonState.anonId = "anon:" + "a".repeat(64);
+  anonState.setCookie = "seeo_anon_id=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000";
+  anonState.existingAnonId = null;
+  resolveAnonSpy.mockClear();
+  readAnonSpy.mockClear();
 });
 
 describe("POST /api/product/events", () => {
@@ -163,5 +194,65 @@ describe("POST /api/product/events", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).recorded).toBe(false);
     expect(loginSpy).not.toHaveBeenCalled();
+  });
+
+  it("未登录匿名事件：身份只取服务端匿名 Cookie（忽略请求体伪造身份），首次签发并回写 Cookie", async () => {
+    authState.allowed = false;
+    authState.user = null;
+    const res = await POST(
+      req(
+        {
+          type: "event",
+          event: "homepage_viewed",
+          locale: "zh",
+          anonId: "anon:forged",
+          anonymousId: "anon:forged",
+          userId: "forged-user",
+        },
+        { "User-Agent": "Mozilla/5.0 (iPhone) Mobile" }
+      )
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recorded: true });
+    expect(anonEventSpy).toHaveBeenCalledWith({
+      event: "homepage_viewed",
+      anonymousId: anonState.anonId,
+      refId: "view:2026-12-21",
+      props: { page: "home", locale: "zh", device: "desktop" },
+    });
+    expect(res.headers.get("set-cookie")).toContain("seeo_anon_id=abc");
+    expect(signupSpy).not.toHaveBeenCalled();
+  });
+
+  it("匿名 CTA 点击：区分 placement，ref 按 UTC 日幂等", async () => {
+    authState.allowed = false;
+    authState.user = null;
+    await POST(req({ type: "event", event: "signup_cta_clicked", placement: "export", locale: "en" }));
+    expect(anonEventSpy).toHaveBeenCalledWith({
+      event: "signup_cta_clicked",
+      anonymousId: anonState.anonId,
+      refId: "cta:2026-12-21",
+      props: { page: "audit_report", locale: "en", device: "desktop", placement: "export" },
+    });
+  });
+
+  it("已登录用户上报匿名事件：不写入匿名漏斗（recorded=false, reason=authenticated）", async () => {
+    const res = await POST(req({ type: "event", event: "free_audit_page_viewed" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, recorded: false, reason: "authenticated" });
+    expect(anonEventSpy).not.toHaveBeenCalled();
+    expect(resolveAnonSpy).not.toHaveBeenCalled();
+  });
+
+  it("signup_completed 成功后关联当前浏览器匿名身份（服务端执行）；无匿名 Cookie 不关联、不生成", async () => {
+    anonState.existingAnonId = "anon:" + "b".repeat(64);
+    const res = await POST(req({ type: "event", event: "signup_completed" }));
+    expect(res.status).toBe(200);
+    expect(linkSpy).toHaveBeenCalledWith(anonState.existingAnonId, "turso-user-1");
+
+    linkSpy.mockClear();
+    anonState.existingAnonId = null;
+    await POST(req({ type: "event", event: "signup_completed" }));
+    expect(linkSpy).not.toHaveBeenCalled();
   });
 });

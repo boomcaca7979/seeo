@@ -21,6 +21,11 @@ vi.mock("@/lib/feedback/service", () => ({
   getFeedbackStats: (...a: unknown[]) => fbSpy(...(a as [])),
 }));
 
+const anonSpy = vi.fn();
+vi.mock("@/lib/analytics/anonymous-funnel", () => ({
+  getAnonymousAuditFunnel: (...a: unknown[]) => anonSpy(...(a as [])),
+}));
+
 import { GET } from "./route";
 
 beforeEach(() => {
@@ -34,6 +39,11 @@ beforeEach(() => {
     funnel: { signups: 1 },
   });
   fbSpy.mockReset().mockResolvedValue({ available: true, total: 1 });
+  anonSpy.mockReset().mockResolvedValue({
+    windowDays: 30,
+    hasAnonymousEvents: true,
+    stages: { uniqueVisitors: 5 },
+  });
 });
 
 describe("GET /api/admin/product-metrics", () => {
@@ -49,13 +59,25 @@ describe("GET /api/admin/product-metrics", () => {
     const res = await GET(new Request("http://localhost/api/admin/product-metrics?days=30"));
     expect(res.status).toBe(200);
     expect(metricsSpy).toHaveBeenCalledWith(30);
+    expect(anonSpy).toHaveBeenCalledWith(30);
     expect(fbSpy).toHaveBeenCalledWith("2026-06-01T00:00:00.000Z");
     const body = await res.json();
     expect(body.data.windowDays).toBe(30);
     expect(body.data.metrics.funnel.signups).toBe(1);
+    expect(body.data.anonymousFunnel.stages.uniqueVisitors).toBe(5);
     expect(body.data.feedback.total).toBe(1);
 
     await GET(new Request("http://localhost/api/admin/product-metrics?days=999"));
     expect(metricsSpy).toHaveBeenLastCalledWith(7);
+    expect(anonSpy).toHaveBeenLastCalledWith(7);
+  });
+
+  it("匿名漏斗读取失败时账号指标仍返回 200，anonymousFunnel 为 null", async () => {
+    anonSpy.mockRejectedValueOnce(new Error("no such table: product_identity_links"));
+    const res = await GET(new Request("http://localhost/api/admin/product-metrics?days=7"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.anonymousFunnel).toBeNull();
+    expect(body.data.metrics.funnel.signups).toBe(1);
   });
 });

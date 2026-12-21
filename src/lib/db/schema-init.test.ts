@@ -1060,8 +1060,8 @@ describe("SCHEMA_VERSION 升级契约", () => {
    * 增删一条迁移语句必然触发。指纹变了只有两条出路——要么这条改动本就不该存在，
    * 要么把它连同版本号一起提交。
    */
-  // v9：新增 provider_usage_events（Provider 用量与成本可观测性），SCHEMA_VERSION 已同步 8→9
-  const MIGRATE_BODY_SHA256 = "88f2ece95856deb66179cf4c48fabaad650d3fcead61ef75fe476541b5f26be5";
+  // v10：新增 product_identity_links（R31 匿名访客分析身份关联表），SCHEMA_VERSION 已同步 10→11
+  const MIGRATE_BODY_SHA256 = "141b7c2f7cdac7771b0810556b7b25bf360840572632799b62b5f34ad27a9ea0";
 
   function migrateBody(): string {
     const source = fs.readFileSync(path.join(HERE, "migrations.ts"), "utf8");

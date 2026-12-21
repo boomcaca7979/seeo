@@ -12,7 +12,7 @@
 
 | 能力 | 入口 | 存储 | 访问控制 |
 | --- | --- | --- | --- |
-| 第一方产品事件（12 类） | 服务端业务成功后自动写入；客户端仅 `POST /api/product/events`（登录/注册会话事件 + 认证失败错误码） | Turso `product_events`、`product_error_events`（`SCHEMA_VERSION = 10`） | 身份来自 Session；访客/demo 不记；限流 |
+| 第一方产品事件（账号事件 12 类 + 匿名专属 5 类；R31 追加匿名审计漏斗） | 账号事件服务端业务成功后写入 + 客户端仅 `POST /api/product/events`（登录/注册会话事件 + 认证失败错误码）；匿名页面/CTA 事件客户端上报（身份只取服务端匿名 Cookie）；匿名审计生命周期事件由服务端写入 | Turso `product_events`、`product_identity_links`、`product_error_events`（`SCHEMA_VERSION = 11`） | 账号身份来自 Session；访客/demo 不记账号事件；匿名身份来自 `seeo_anon_id` HttpOnly Cookie；限流 |
 | 首次使用动态引导 | `/app`（`Onboarding.tsx` + `src/lib/onboarding/guide.ts`） | 读取 Turso 真实业务事实（`getOnboardingFacts`） | 登录用户本人 |
 | 用户反馈 | Dashboard 卡片入口（`FeedbackLauncher`）+ Settings「用户反馈」tab（`FeedbackForm`） | Supabase `public.product_feedback`（迁移 0020） | RLS：仅本人 insert/select；`POST /api/feedback` 限流 10 次/10 分钟/用户 |
 | 产品运营看板 | `/admin/product`（7/30/90 天切换） | 读取 `product_events` / `product_error_events` / `product_feedback` 聚合 | `checkAdmin()`（`ADMIN_USER_IDS`，未配置 503、未登录 401、非白名单 403） |
@@ -27,10 +27,14 @@
 
 ### 2.1 Turso（代码自动迁移，`src/lib/db/migrations.ts`）
 
-- `SCHEMA_VERSION = 10`；新增表：
+- `SCHEMA_VERSION = 11`（R31 由 10 升至 11）；新增表：
   - `product_events(id INTEGER PK AUTOINCREMENT, event_name TEXT NOT NULL, user_id TEXT NOT NULL, ref_id TEXT, props TEXT, created_at TEXT NOT NULL DEFAULT datetime('now'))`
     - 索引：`idx_product_events_name_time(event_name, created_at)`、`idx_product_events_user_time(user_id, created_at)`、`idx_product_events_time(created_at)`
     - 去重：部分唯一索引 `idx_product_events_dedupe ON product_events(event_name, user_id, ref_id) WHERE ref_id IS NOT NULL`；写入用 `INSERT OR IGNORE`
+    - `user_id` 取值：账号事件 = Turso 业务身份 `tursoUserId`；匿名访客事件 = `anon:` + SHA-256(匿名 Cookie 令牌) 的 64 位 hex（见第 15 节）
+  - `product_identity_links(id INTEGER PK AUTOINCREMENT, anon_id TEXT NOT NULL, user_id TEXT NOT NULL, linked_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(anon_id, user_id))`
+    - 索引：`idx_product_identity_links_user(user_id, linked_at)`、`idx_product_identity_links_anon(anon_id, linked_at)`
+    - R31 匿名→账号转化关联表（仅统计用途）；只在服务端验证注册会话成功后写入；不参与登录/权限/业务归属，不写 `identity_map`
   - `product_error_events(id INTEGER PK AUTOINCREMENT, error_code TEXT NOT NULL, category TEXT NOT NULL, module TEXT NOT NULL, request_id TEXT, created_at TEXT NOT NULL DEFAULT datetime('now'))`
     - 索引：`idx_product_error_events_time(created_at)`、`idx_product_error_events_code(error_code)`
 - **迁移指纹契约**：`src/lib/db/schema-init.test.ts` 的 `MIGRATE_BODY_SHA256` 与迁移体绑定。任何修改 `migrations.ts` 迁移体的提交都必须同步重算该常量，否则测试失败。
@@ -187,6 +191,7 @@ select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'p
 - 事件保留 90 天，到期自动清理；账户删除时清理该用户的产品事件（`product_events`），错误事件无用户关联、仅保留错误码/模块/时间（≤90 天）；
 - 反馈内容、类型、可选评分、固定模块标识存储于 Supabase，仅本人可读取（RLS）与管理员运营处理；删除账户随 `auth.users` 级联删除；
 - Cookie：仅使用维持登录会话与语言偏好所必需的 Cookie；
+- R31 补充：第一方匿名统计 Cookie `seeo_anon_id`（HttpOnly、SameSite=Lax、Path=/、30 天，HTTPS 时加 Secure；仅存随机令牌，库中只存哈希；不由 IP/浏览器指纹/邮箱/手机号生成；清除 Cookie 即新匿名访客）；匿名事件 90 天保留；无 GA / 无第三方分析 / 不向广告平台共享；账户删除时清理可关联的账号事件与匿名关联记录，匿名事件保留为不可关联的匿名哈希（其他匿名访客不受影响）。中英文 `privacyPage` 已同步；
 - 最后更新：2026 年 12 月（en: December 2026）。
 - 登录/注册页底部新增「条款 · 隐私」链接（`AuthForm.tsx`，使用既有 `legalNoticePrefix` / `termsLink` / `privacyLink` 文案键）。
 
@@ -346,3 +351,23 @@ SELECT COUNT(*) FROM public.product_feedback WHERE content LIKE '%seeo-r29%' OR 
 - Provider 状态：SerpApi 未启用（`SERPAPI_ENABLED !== "true"`）；DataForSEO 未配置；GSC 未接入；AI Search 依赖 DataForSEO 未配置；`PAYMENTS_ENABLED` 默认关闭；`orders` = 0。
 - 周度流程、周报模板、故障处理、免费体验检查、成本检查、商业化门槛、零付费获客计划见 `docs/operations/R30_GROWTH_PLAYBOOK.md`。
 - 已知历史遗留：生产 Turso `audit_usage_per_user` 1 行（2026-12-21）、`analytics_events` 69 行（12 月，含 R29 合成 3 行）、`provider_usage_events` 10 行（12 月）为 R29 清理未覆盖的旧版遥测表残留；无生产 Turso 写凭据，本轮不清理，不用于运营指标。
+
+---
+
+## 15. R31 匿名免费审计漏斗运维说明（2026-12）
+
+- **无新增定时任务**：R31 未新增任何 Cron、自动周报或后台轮询；匿名数据只在真实用户访问（页面/审计/报告/注册）或 Owner 主动打开 `/admin/product`、调用 `/api/admin/product-metrics` 时产生/计算。既有 `/api/automation/run` 中的 90 天清理逻辑保持不变（如运行会一并清理匿名事件与 `product_identity_links`），不新增调度。
+- **迁移**：`SCHEMA_VERSION 10 → 11`，`migrate()` 新增 `product_identity_links` 表与索引（仅新增表，不改既有表）；`MIGRATE_BODY_SHA256` 已同步（`src/lib/db/schema-init.test.ts`）。Staging 验证后，Production 部署完成后首个 DB 请求（如 `/api/health`）会自动执行迁移；可用只读查询确认表存在。若只读通道在迁移前查询匿名漏斗可能失败，管理接口会返回 `anonymousFunnel: null` 并显示 Unavailable，不阻塞账号指标。
+- **匿名 Cookie**：`seeo_anon_id`（HttpOnly、SameSite=Lax、Path=/、Max-Age 2592000、仅 HTTPS 加 Secure）。首次由 `POST /api/product/events` 匿名事件或 `POST /api/audit/start` 签发；`GET /api/audit/latest` 只读不签发。清 Cookie 即新访客。**不要**在日志、错误上报、数据库或客服流程中记录原始 Cookie 令牌。
+- **事件接线位置**：
+  - `homepage_viewed`：`src/components/analytics/HomeViewTracker.tsx`（挂载于 `src/app/[locale]/page.tsx`）→ `POST /api/product/events`（`CLIENT_ANONYMOUS_PRODUCT_EVENTS` 白名单）；
+  - `free_audit_page_viewed` / `signup_cta_clicked`：`src/app/(default)/(dashboard)/app/audit/page.tsx` 客户端挂载 effect / CTA onClick → 同一白名单接口；
+  - `free_audit_submitted` / 匿名 `audit_started`：`src/app/api/audit/start/route.ts`（域名服务端校验通过后 / `createAudit()` 成功后）；
+  - 匿名 `audit_completed` / `audit_failed`：`src/lib/audit.ts` `runAudit()`（按 `options.analyticsAnonId` 分派，仅在 `finishAudit()` 落库成功后写入；与持久化状态一致）；
+  - `audit_report_viewed`：`src/app/api/audit/latest/route.ts`（归属校验后、成功审计且非 `STARTPAGE_UNPARSED`、带合法匿名 Cookie）；
+  - 匿名→账号关联：`POST /api/product/events` 在 `signup_completed` 成功后读取**已有**匿名 Cookie 写 `product_identity_links`（无 Cookie 不生成、不关联；不按邮箱匹配）。
+- **指标查询**：`/admin/product` 新增「匿名免费审计转化漏斗（未登录访客）」区块（7/30/90 天），登录用户区块保留原有注册/激活/回访指标；`GET /api/admin/product-metrics` 返回 `anonymousFunnel`（读取失败为 `null`）。口径详见 `R29_METRICS_DICTIONARY.md` 第 12 节。
+- **保留清理**：`cleanupProductTables()` 增加删除过期 `product_identity_links`（返回 `{ eventsDeleted, errorsDeleted, linksDeleted }`）；账户删除 `purgeProductEventsForDeletedAccount(userId)` 删除该账号事件并解除其匿名关联，不删除匿名访客事件本身、不触碰 Guest 身份/`identity_map`/历史业务数据。
+- **隐私/费用边界**：无 IP 画像、无浏览器指纹、无完整 UA（仅粗粒度设备类别）、无第三方追踪、无 GA/GSC API/DataForSEO/SerpApi 新调用、无新增付费基础设施、无新增依赖。
+- **合成数据清理（R31 补充）**：除按既有手册清理合成账号的 `product_events` 外，还需清理 `product_identity_links` 中对应 `user_id` 行，以及合成匿名访客的 `anon:<sha256>` 事件（先只读查询确认集合与计数，按精确 `anon_id`/`user_id` 删除，禁止全表清理）。
+- **运营准备**：`docs/operations/R31_FIRST_USERS_LAUNCH.md`（目标画像、卖点、渠道方案、指标边界、反馈收集、上线前核对；仅方案，未执行发布/发邮件/广告）。

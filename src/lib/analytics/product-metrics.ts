@@ -6,6 +6,8 @@
 //   - 分母为 0 的比率一律返回 null（前端显示「数据积累中」），不伪造 0%；
 //   - 时间窗口按 UTC 自然日（含今日共 N 天，起点 = N-1 天前 00:00:00 UTC）；
 //   - 注册/登录/项目/审计/报告/关键词/竞品/反馈均按窗口内事件计算；
+//   - 只统计账号级事件：`anon:` 前缀的匿名访客事件（R31 匿名漏斗）一律排除，
+//     由 `anonymous-funnel.ts` 单独统计，两种口径绝不混用；
 //   - 不使用页面访问量冒充活跃，不把注册当激活，不把未完成审计算作激活；
 //   - 本函数不含用户明细输出（仅聚合计数），保护用户隐私。
 
@@ -219,12 +221,14 @@ export async function getProductOpsMetrics(
   ] = (await Promise.all([
     db.query(
       `SELECT event_name, COUNT(*) AS events, COUNT(DISTINCT user_id) AS users
-         FROM product_events WHERE created_at >= ? AND created_at <= ?
+         FROM product_events
+        WHERE user_id NOT LIKE 'anon:%' AND created_at >= ? AND created_at <= ?
         GROUP BY event_name`,
       [since, nowSql]
     ),
     db.get(
-      `SELECT COUNT(DISTINCT user_id) AS c FROM product_events WHERE event_name = 'signup_completed'`
+      `SELECT COUNT(DISTINCT user_id) AS c FROM product_events
+        WHERE event_name = 'signup_completed' AND user_id NOT LIKE 'anon:%'`
     ),
     db.query(
       `SELECT s.user_id AS user_id, s.t0 AS t0,
@@ -245,7 +249,8 @@ export async function getProductOpsMetrics(
                        THEN p.created_at END) AS first_report
          FROM (SELECT user_id, MIN(created_at) AS t0
                  FROM product_events
-                WHERE event_name = 'signup_completed' AND created_at >= ? AND created_at <= ?
+                WHERE event_name = 'signup_completed' AND user_id NOT LIKE 'anon:%'
+                  AND created_at >= ? AND created_at <= ?
                 GROUP BY user_id) s
          LEFT JOIN product_events p
            ON p.user_id = s.user_id AND p.created_at >= s.t0 AND p.created_at <= ?
@@ -257,7 +262,8 @@ export async function getProductOpsMetrics(
               MAX(CASE WHEN e.event_name = 'audit_completed' AND e.created_at >= x.first_project AND e.created_at <= datetime(x.first_project, '+7 days') THEN 1 ELSE 0 END) AS did_audit
          FROM (SELECT user_id, MIN(created_at) AS first_project
                  FROM product_events
-                WHERE event_name = 'project_created' AND created_at >= ? AND created_at <= ?
+                WHERE event_name = 'project_created' AND user_id NOT LIKE 'anon:%'
+                  AND created_at >= ? AND created_at <= ?
                 GROUP BY user_id) x
          LEFT JOIN product_events e
            ON e.user_id = x.user_id AND e.created_at >= x.first_project AND e.created_at <= ?
@@ -269,7 +275,8 @@ export async function getProductOpsMetrics(
               MAX(CASE WHEN r.id IS NOT NULL THEN 1 ELSE 0 END) AS viewed
          FROM (SELECT DISTINCT user_id, ref_id
                  FROM product_events
-                WHERE event_name = 'audit_completed' AND created_at >= ? AND created_at <= ?) a
+                WHERE event_name = 'audit_completed' AND user_id NOT LIKE 'anon:%'
+                  AND created_at >= ? AND created_at <= ?) a
          LEFT JOIN product_events r
            ON r.user_id = a.user_id AND r.event_name = 'report_viewed' AND r.ref_id = a.ref_id
         GROUP BY a.user_id`,
@@ -278,26 +285,29 @@ export async function getProductOpsMetrics(
     db.query(
       `SELECT user_id, date(created_at) AS d
          FROM product_events
-        WHERE event_name = 'app_active' AND created_at >= ? AND created_at <= ?
+        WHERE event_name = 'app_active' AND user_id NOT LIKE 'anon:%'
+          AND created_at >= ? AND created_at <= ?
         GROUP BY user_id, date(created_at)`,
       [since, nowSql]
     ),
     db.query(
       `SELECT user_id, COUNT(*) AS c
          FROM product_events
-        WHERE event_name = 'audit_completed' AND created_at >= ? AND created_at <= ?
+        WHERE event_name = 'audit_completed' AND user_id NOT LIKE 'anon:%'
+          AND created_at >= ? AND created_at <= ?
         GROUP BY user_id`,
       [since, nowSql]
     ),
     db.query(
       `SELECT props FROM product_events
-        WHERE event_name = 'audit_started' AND created_at >= ? AND created_at <= ?`,
+        WHERE event_name = 'audit_started' AND user_id NOT LIKE 'anon:%'
+          AND created_at >= ? AND created_at <= ?`,
       [since, nowSql]
     ),
     db.query(
       `SELECT date(created_at) AS d, event_name, COUNT(*) AS c
          FROM product_events
-        WHERE created_at >= ? AND created_at <= ?
+        WHERE user_id NOT LIKE 'anon:%' AND created_at >= ? AND created_at <= ?
         GROUP BY date(created_at), event_name`,
       [since, nowSql]
     ),

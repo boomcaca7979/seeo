@@ -25,6 +25,7 @@ import { PROJECT_CHANGED_EVENT, projectChangedDetail } from "@/lib/project-selec
 import AuditScoreTrend from "@/components/dashboard/charts/AuditScoreTrend";
 import { useEntitlements } from "@/components/billing/EntitlementsContext";
 import { track } from "@/lib/analytics/client";
+import { recordClientAnonymousProductEvent } from "@/lib/analytics/product-client";
 import AuditOverview, { type HistoryItem, type ComparisonData } from "@/components/audit/Overview";
 import IssuesCenter from "@/components/audit/IssuesCenter";
 import CrawledPages from "@/components/audit/CrawledPages";
@@ -177,6 +178,17 @@ function AuditPageInner() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // R31 匿名免费审计入口访问：客户端挂载后上报（真实打开页面；预取不执行 effect）。
+  // 身份只来自服务端 HttpOnly 匿名 Cookie；已登录用户由服务端忽略；每访客每日幂等。
+  const pageViewTrackedRef = useRef(false);
+  useEffect(() => {
+    if (pageViewTrackedRef.current) return;
+    pageViewTrackedRef.current = true;
+    recordClientAnonymousProductEvent("free_audit_page_viewed", {
+      locale: locale === "zh" ? "zh" : "en",
+    });
+  }, [locale]);
 
   // 请求序号：快速连续切项目（A→B）时，A 的慢响应不得覆盖 B 的结果。
   // 每次取数领一个号，回来时只有"最新号"才允许写状态。
@@ -663,6 +675,9 @@ function AuditPageInner() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between print:hidden">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("title")}</h1>
+          {isGuest && (
+            <p className="mt-1 max-w-2xl font-sans text-xs text-ink-60 sm:text-sm">{t("guestFreeHint")}</p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -705,7 +720,16 @@ function AuditPageInner() {
             <div className="font-sans text-sm font-medium text-ink">{t("guestCtaTitle")}</div>
             <p className="mt-0.5 font-sans text-xs text-ink-60">{t("guestCtaBody")}</p>
           </div>
-          <Link href={signupHref} className="btn-primary flex-none">
+          <Link
+            href={signupHref}
+            className="btn-primary flex-none"
+            onClick={() =>
+              recordClientAnonymousProductEvent("signup_cta_clicked", {
+                locale: locale === "zh" ? "zh" : "en",
+                placement: "banner",
+              })
+            }
+          >
             {t("guestCtaBtn")}
           </Link>
         </div>
@@ -1000,7 +1024,16 @@ function AuditPageInner() {
           <p className="font-sans text-xs text-ink-60">{t("exportMeta", { domain: audit?.domain ?? "", score: audit?.healthScore ?? 0 })}</p>
           {isGuest ? (
             <>
-              <Link href={signupHref} className="btn-primary flex items-center justify-center">
+              <Link
+                href={signupHref}
+                className="btn-primary flex items-center justify-center"
+                onClick={() =>
+                  recordClientAnonymousProductEvent("signup_cta_clicked", {
+                    locale: locale === "zh" ? "zh" : "en",
+                    placement: "export",
+                  })
+                }
+              >
                 {t("guestCtaBtn")}
               </Link>
             </>

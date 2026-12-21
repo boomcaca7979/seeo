@@ -10,7 +10,8 @@ import type { AuditHistoryComparison } from "@/lib/seo/audit-history";
 import { normalizeDomain } from "@/lib/seo/domain";
 import { requireAuthAllowGuest, guestUserId } from "@/lib/auth";
 import { requireTursoIdentity } from "@/lib/identity/require-turso";
-import { recordAppActive, recordReportViewed } from "@/lib/analytics/product-events";
+import { recordAnonymousAuditReportViewed, recordAppActive, recordReportViewed } from "@/lib/analytics/product-events";
+import { readExistingAnonymousId } from "@/lib/analytics/anonymous-identity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -300,6 +301,16 @@ export async function GET(req: Request) {
       recordReportViewed(userId, audit.id),
       recordAppActive(userId),
     ]);
+  }
+
+  // R31 匿名访客报告查看：未登录访客读取「属于当前访客会话」的成功审计报告后记录
+  // （不存在/无权限/未完成/不可用结果不会走到这里或不合格；改 audit_id 由上面的
+  //  按 userId 归属查询拦截）。同一访客同一审计按 ref 幂等去重，刷新不重复计数。
+  if (!auth.user && auditCompleted && (audit.error_code ?? "") !== "STARTPAGE_UNPARSED") {
+    const anonId = readExistingAnonymousId(req);
+    if (anonId) {
+      await recordAnonymousAuditReportViewed(anonId, audit.id);
+    }
   }
 
   return NextResponse.json({

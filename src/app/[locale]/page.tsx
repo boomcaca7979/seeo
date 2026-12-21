@@ -15,6 +15,7 @@ import DashboardPreview from "@/components/DashboardPreview";
 import HomeUseCases from "@/components/HomeUseCases";
 import Footer from "@/components/Footer";
 import JsonLd from "@/components/JsonLd";
+import HomeViewTracker from "@/components/analytics/HomeViewTracker";
 import HreflangAlternates from "@/components/HreflangAlternates";
 import { softwareApplicationSchema } from "@/lib/seo/schema";
 
@@ -72,6 +73,7 @@ export default async function LocaleHomePage({ params }: LocaleHomePageProps) {
     <>
       {/* 标准小写 hreflang（React hoist 到 <head>） */}
       <HreflangAlternates path="/" />
+      <HomeViewTracker locale={loc} />
       {/* 首页产品实体：SoftwareApplication（价格来自 PLAN_PRICING 单一来源，语言随 locale） */}
       <JsonLd schema={softwareApplicationSchema(loc)} />
       <Navbar />

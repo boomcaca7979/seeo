@@ -1,20 +1,36 @@
-// ===== R29 第一方产品行为事件（服务端权威）=====
-// 事件分类（追加式契约）：
-//   signup_completed / login_completed / onboarding_started / project_created /
-//   audit_started / audit_completed / audit_failed / report_viewed /
-//   keyword_created / competitor_created / feedback_submitted / app_active
+// ===== R29/R31 第一方产品行为事件（服务端权威）=====
+// 事件分类（追加式契约；共 17 个事件名 = 12 个账号事件 + 5 个匿名专属事件）：
+//   账号事件（user_id = tursoUserId）：
+//     signup_completed / login_completed / onboarding_started / project_created /
+//     audit_started / audit_completed / audit_failed / report_viewed /
+//     keyword_created / competitor_created / feedback_submitted / app_active
+//   匿名专属事件（user_id = anon:<sha256(token)>，仅未登录匿名访客）：
+//     homepage_viewed / free_audit_page_viewed / free_audit_submitted /
+//     audit_report_viewed / signup_cta_clicked
+//   匿名复用语义不变的生命周期事件：audit_started / audit_completed / audit_failed
+//   （通过 `anon:` 身份前缀与账号事件严格隔离；账号指标查询显式排除匿名身份）。
 //
 // 约束：
-//   - 用户身份只来自已验证会话解析出的 tursoUserId（guest:/demo-user 不记）；
+//   - 账号事件身份只来自已验证会话解析出的 tursoUserId（guest:/demo-user/anon: 不记）；
+//   - 匿名事件身份只来自服务端 HttpOnly 匿名 Cookie 哈希（不接受客户端指定）；
 //   - 服务端业务事件由业务成功后的服务端代码调用，不依赖客户端上报；
-//   - 客户端可调用入口只允许 CLIENT_PRODUCT_EVENTS（登录/注册），其余事件由服务端写入；
+//   - 客户端可调用入口只允许 CLIENT_PRODUCT_EVENTS（登录/注册）与
+//     CLIENT_ANONYMOUS_PRODUCT_EVENTS（首页/审计入口浏览、注册 CTA），其余由服务端写入；
 //   - props 仅允许短标量且拒绝敏感键；不存关键词原文、域名/URL、正文、邮箱、Token；
 //   - 写入失败静默吞掉，绝不影响核心业务；同一 (event, user, ref) 只记一次；
-//   - 90 天保留：每 50 次写入触发一次有界惰性清理 + 每日自动化任务清理。
+//   - 90 天保留：每 50 次写入触发一次有界惰性清理 + 既有自动化任务清理。
 
-import { insertProductEventRow, cleanupProductTables, deleteProductEventsForUser } from "@/lib/db/product";
+import {
+  insertProductEventRow,
+  cleanupProductTables,
+  deleteProductEventsForUser,
+  deleteProductIdentityLinksForUser,
+  linkAnonymousIdentityRow,
+} from "@/lib/db/product";
+import { isAnonymousAnalyticsId } from "./anonymous-identity";
 
-export const PRODUCT_EVENT_NAMES = [
+/** 账号级事件（user_id = 真实账号的 Turso 业务身份） */
+export const ACCOUNT_PRODUCT_EVENTS = [
   "signup_completed",
   "login_completed",
   "onboarding_started",
@@ -28,25 +44,72 @@ export const PRODUCT_EVENT_NAMES = [
   "feedback_submitted",
   "app_active",
 ] as const;
+export type AccountProductEventName = (typeof ACCOUNT_PRODUCT_EVENTS)[number];
+
+/** 只属于匿名访客漏斗的事件（不写入账号身份） */
+export const ANONYMOUS_ONLY_PRODUCT_EVENTS = [
+  "homepage_viewed",
+  "free_audit_page_viewed",
+  "free_audit_submitted",
+  "audit_report_viewed",
+  "signup_cta_clicked",
+] as const;
+export type AnonymousOnlyProductEventName = (typeof ANONYMOUS_ONLY_PRODUCT_EVENTS)[number];
+
+/** 匿名访客可记录的事件（生命周期事件语义与账号侧一致，靠身份前缀隔离） */
+export const ANONYMOUS_PRODUCT_EVENTS = [
+  "audit_started",
+  "audit_completed",
+  "audit_failed",
+  ...ANONYMOUS_ONLY_PRODUCT_EVENTS,
+] as const;
+export type AnonymousProductEventName = (typeof ANONYMOUS_PRODUCT_EVENTS)[number];
+
+/** 全部产品事件名（账号事件 + 匿名专属事件；追加式契约） */
+export const PRODUCT_EVENT_NAMES = [
+  ...ACCOUNT_PRODUCT_EVENTS,
+  ...ANONYMOUS_ONLY_PRODUCT_EVENTS,
+] as const;
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];
 
-/** 客户端可调用入口白名单：仅限「认证成功后会话已存在」的会话事件 */
+/** 客户端可调用入口白名单（账号）：仅限「认证成功后会话已存在」的会话事件 */
 export const CLIENT_PRODUCT_EVENTS = ["signup_completed", "login_completed"] as const;
 export type ClientProductEventName = (typeof CLIENT_PRODUCT_EVENTS)[number];
 
+/** 客户端可调用入口白名单（匿名）：仅页面浏览与注册 CTA 点击，身份来自服务端匿名 Cookie */
+export const CLIENT_ANONYMOUS_PRODUCT_EVENTS = [
+  "homepage_viewed",
+  "free_audit_page_viewed",
+  "signup_cta_clicked",
+] as const;
+export type ClientAnonymousProductEventName = (typeof CLIENT_ANONYMOUS_PRODUCT_EVENTS)[number];
+
 export function isProductEventName(value: string): value is ProductEventName {
   return (PRODUCT_EVENT_NAMES as readonly string[]).includes(value);
+}
+
+export function isAccountProductEvent(value: string): value is AccountProductEventName {
+  return (ACCOUNT_PRODUCT_EVENTS as readonly string[]).includes(value);
+}
+
+export function isAnonymousProductEvent(value: string): value is AnonymousProductEventName {
+  return (ANONYMOUS_PRODUCT_EVENTS as readonly string[]).includes(value);
 }
 
 export function isClientProductEvent(value: string): value is ClientProductEventName {
   return (CLIENT_PRODUCT_EVENTS as readonly string[]).includes(value);
 }
 
-/** 非真实注册账号（访客会话 / 演示）不计入产品行为事件 */
+export function isClientAnonymousProductEvent(value: string): value is ClientAnonymousProductEventName {
+  return (CLIENT_ANONYMOUS_PRODUCT_EVENTS as readonly string[]).includes(value);
+}
+
+/** 非真实注册账号（访客会话 / 演示 / 匿名分析身份）不计入账号级产品行为事件 */
 export function isTrackableProductUser(userId: string | null | undefined): userId is string {
   if (!userId) return false;
   if (userId.startsWith("guest:")) return false;
+  if (userId.startsWith("anon:")) return false;
   if (userId === "demo-user") return false;
   return userId.length >= 8 && userId.length <= 80;
 }
@@ -120,7 +183,7 @@ export interface RecordProductEventInput {
  */
 export async function recordProductEvent(input: RecordProductEventInput): Promise<boolean> {
   try {
-    if (!isProductEventName(input.event)) return false;
+    if (!isAccountProductEvent(input.event)) return false;
     if (!isTrackableProductUser(input.userId)) return false;
     const refId =
       input.refId == null || String(input.refId).trim() === ""
@@ -139,6 +202,132 @@ export async function recordProductEvent(input: RecordProductEventInput): Promis
     });
     if (written) maybeLazyCleanup();
     return written;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- 匿名访客产品事件（R31；身份 = 服务端匿名 Cookie 哈希） ----------
+
+export interface RecordAnonymousProductEventInput {
+  event: AnonymousProductEventName;
+  /** `anon:` + SHA-256(匿名 Cookie 令牌)；只接受服务端从 Cookie 解析出的值 */
+  anonymousId: string;
+  refId: string | number | null;
+  props?: Record<string, unknown> | null;
+  occurredAt?: Date | null;
+}
+
+/** 写入一条匿名访客事件（唯一入口）。永不抛错；必须带稳定 refId 去重。 */
+export async function recordAnonymousProductEvent(
+  input: RecordAnonymousProductEventInput
+): Promise<boolean> {
+  try {
+    if (!isAnonymousProductEvent(input.event)) return false;
+    if (!isAnonymousAnalyticsId(input.anonymousId)) return false;
+    const refId =
+      input.refId == null || String(input.refId).trim() === ""
+        ? null
+        : String(input.refId).slice(0, 120);
+    if (refId === null) return false;
+    const cleanProps = sanitizeProductProps(input.props);
+    const written = await insertProductEventRow({
+      eventName: input.event,
+      userId: input.anonymousId,
+      refId,
+      props: cleanProps ? JSON.stringify(cleanProps) : null,
+      createdAt: toSqlUtc(input.occurredAt),
+    });
+    if (written) maybeLazyCleanup();
+    return written;
+  } catch {
+    return false;
+  }
+}
+
+/** 匿名审计启动（createAudit 持久化成功之后） */
+export function recordAnonymousAuditStarted(
+  anonymousId: string,
+  auditId: number,
+  meta?: { depth?: string; projectId?: number | null }
+): Promise<boolean> {
+  return recordAnonymousProductEvent({
+    event: "audit_started",
+    anonymousId,
+    refId: `audit:${auditId}`,
+    props: {
+      auditId,
+      depth: meta?.depth === "full" ? "full" : "quick",
+      ...(typeof meta?.projectId === "number" ? { projectId: meta.projectId } : {}),
+    },
+  });
+}
+
+/** 匿名审计成功落库之后（completed / completed_with_warnings） */
+export function recordAnonymousAuditCompleted(
+  anonymousId: string,
+  auditId: number,
+  meta: { status: string; healthScore?: number | null; errors?: number; warnings?: number; depth?: string }
+): Promise<boolean> {
+  return recordAnonymousProductEvent({
+    event: "audit_completed",
+    anonymousId,
+    refId: `audit:${auditId}`,
+    props: {
+      auditId,
+      status: meta.status === "completed_with_warnings" ? "completed_with_warnings" : "completed",
+      ...(typeof meta.healthScore === "number" ? { healthScore: Math.round(meta.healthScore) } : {}),
+      ...(typeof meta.errors === "number" ? { errors: Math.round(meta.errors) } : {}),
+      ...(typeof meta.warnings === "number" ? { warnings: Math.round(meta.warnings) } : {}),
+      ...(meta.depth === "full" ? { depth: "full" } : meta.depth === "quick" ? { depth: "quick" } : {}),
+    },
+  });
+}
+
+/** 匿名审计明确失败（含 STARTPAGE_UNPARSED；只记错误码，不记域名/堆栈） */
+export function recordAnonymousAuditFailed(
+  anonymousId: string,
+  auditId: number,
+  meta?: { errorCode?: string | null; depth?: string }
+): Promise<boolean> {
+  return recordAnonymousProductEvent({
+    event: "audit_failed",
+    anonymousId,
+    refId: `audit:${auditId}`,
+    props: {
+      auditId,
+      errorCode: String(meta?.errorCode ?? "AUDIT_FAILED").slice(0, 40),
+      ...(meta?.depth === "full" ? { depth: "full" } : meta?.depth === "quick" ? { depth: "quick" } : {}),
+    },
+  });
+}
+
+/** 匿名访客打开了自己有权限读取的成功审计报告（服务端归属校验后调用） */
+export function recordAnonymousAuditReportViewed(
+  anonymousId: string,
+  auditId: number
+): Promise<boolean> {
+  return recordAnonymousProductEvent({
+    event: "audit_report_viewed",
+    anonymousId,
+    refId: `audit:${auditId}`,
+    props: { auditId },
+  });
+}
+
+/**
+ * R31：注册成功后把「当前浏览器的匿名分析身份」关联到新账号（仅转化统计）。
+ * 必须由服务端在验证会话后调用；身份不由客户端指定；不写 identity_map，
+ * 不改变任何业务数据归属或 Guest 认领逻辑。
+ */
+export async function linkAnonymousIdentityToAccount(
+  anonymousId: string,
+  userId: string
+): Promise<boolean> {
+  try {
+    if (!isAnonymousAnalyticsId(anonymousId)) return false;
+    if (!isTrackableProductUser(userId)) return false;
+    return await linkAnonymousIdentityRow(anonymousId, userId);
   } catch {
     return false;
   }
@@ -290,11 +479,23 @@ export function recordAppActive(userId: string, now: Date = new Date()): Promise
   });
 }
 
-/** 账户删除：清除该用户可关联的产品事件（best-effort，不抛错） */
+/**
+ * 账户删除：
+ *   - 删除可关联到该账号的账号级产品事件；
+ *   - 解除该账号的匿名转化关联（匿名访客事件本身以匿名哈希保存、不再可直接关联，
+ *     不删除匿名事件，也不影响其他匿名访客）；
+ *   - 绝不触碰 Guest 身份、identity_map 或历史 SEO 业务数据。
+ */
 export async function purgeProductEventsForDeletedAccount(userId: string): Promise<number> {
   try {
     if (!isTrackableProductUser(userId)) return 0;
-    return await deleteProductEventsForUser(userId);
+    const eventsDeleted = await deleteProductEventsForUser(userId);
+    try {
+      await deleteProductIdentityLinksForUser(userId);
+    } catch {
+      // 关联清理失败不影响主清理结果
+    }
+    return eventsDeleted;
   } catch {
     return 0;
   }
@@ -303,6 +504,7 @@ export async function purgeProductEventsForDeletedAccount(userId: string): Promi
 export interface ProductRetentionCleanupResult {
   eventsDeleted: number;
   errorsDeleted: number;
+  linksDeleted: number;
 }
 
 /** 每日任务调用的有界清理（单次批量，可重复执行清积压；永不抛错） */
@@ -312,6 +514,6 @@ export async function runProductRetentionCleanup(
   try {
     return await cleanupProductTables(undefined, limit);
   } catch {
-    return { eventsDeleted: 0, errorsDeleted: 0 };
+    return { eventsDeleted: 0, errorsDeleted: 0, linksDeleted: 0 };
   }
 }

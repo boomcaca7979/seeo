@@ -1,22 +1,35 @@
 // ===== POST /api/product/events =====
-// R29 第一方产品数据的最小客户端入口：
-//   - 仅允许两类请求：
-//       { type: "event", event: "signup_completed" | "login_completed" }
+// R29/R31 第一方产品数据的最小客户端入口：
+//   - 仅允许三类请求：
+//       { type: "event", event: "signup_completed" | "login_completed" }   （登录后会话事件）
+//       { type: "event", event: "homepage_viewed" | "free_audit_page_viewed" | "signup_cta_clicked" }
+//         （匿名访客页面/CTA 事件；身份只来自服务端 HttpOnly 匿名 Cookie，忽略请求体中的任何 ID）
 //       { type: "error", code: SIGNUP_FAILED 或 LOGIN_FAILED }
-//   - 业务事件身份只来自已验证 Session（Auth UUID → Turso 业务身份），忽略客户端任何 user 字段；
+//   - 账号业务事件身份只来自已验证 Session（Auth UUID → Turso 业务身份），忽略客户端任何 user 字段；
 //   - signup_completed 发生时间取服务端 profiles.created_at（缺失时退回服务端当前时间），
+//     并在服务端把当前浏览器匿名分析身份关联到新账号（仅统计用途，不写 identity_map）；
 //     login_completed 每用户每 UTC 日幂等（ref=login:<day>）；
-//   - 其他 10 类产品事件不接受客户端上报（由对应业务服务端成功后写入）；
+//   - 其他产品事件不接受客户端上报（由对应业务服务端成功后写入）；
+//   - 已登录用户不写入匿名事件（匿名漏斗只统计未登录访客）；
 //   - 限流 + 白名单 + 长度约束；写入失败静默 200，不把遥测故障变成业务故障。
 
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import {
+  isClientAnonymousProductEvent,
   isClientProductEvent,
+  linkAnonymousIdentityToAccount,
+  recordAnonymousProductEvent,
   recordLoginCompleted,
   recordSignupCompleted,
+  utcDayKey,
 } from "@/lib/analytics/product-events";
+import {
+  coarseDeviceClass,
+  readExistingAnonymousId,
+  resolveAnonymousIdentity,
+} from "@/lib/analytics/anonymous-identity";
 import { createServer } from "@/lib/supabase/server";
 import { checkSlidingWindowRateLimit } from "@/lib/rate-limit";
 import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
@@ -97,6 +110,51 @@ export async function POST(req: Request) {
     return NextResponse.json(errorBody("不支持的请求类型", "INVALID_TYPE", requestId), { status: 400 });
   }
   const eventName = String(body.event ?? "").trim();
+
+  // ---- 匿名访客页面 / CTA 事件（R31；身份只来自服务端匿名 Cookie）----
+  if (isClientAnonymousProductEvent(eventName)) {
+    const auth = await requireAuth();
+    if (auth.skip) {
+      return NextResponse.json({ ok: true, recorded: false, reason: "auth_disabled" });
+    }
+    // 已登录用户不计入匿名漏斗（账号侧由 audit_started / app_active 等事件统计）
+    if (auth.allowed && auth.user) {
+      return NextResponse.json({ ok: true, recorded: false, reason: "authenticated" });
+    }
+    const anon = resolveAnonymousIdentity(req);
+    const day = utcDayKey();
+    const locale = body.locale === "zh" ? "zh" : "en";
+    const device = coarseDeviceClass(req.headers.get("user-agent"));
+    const refId =
+      eventName === "homepage_viewed"
+        ? `view:${day}`
+        : eventName === "free_audit_page_viewed"
+          ? `page:${day}`
+          : `cta:${day}`;
+    const props =
+      eventName === "signup_cta_clicked"
+        ? {
+            page: "audit_report",
+            locale,
+            device,
+            placement: body.placement === "export" ? "export" : "banner",
+          }
+        : {
+            page: eventName === "homepage_viewed" ? "home" : "free_audit",
+            locale,
+            device,
+          };
+    const recorded = await recordAnonymousProductEvent({
+      event: eventName,
+      anonymousId: anon.anonId,
+      refId,
+      props,
+    });
+    const res = NextResponse.json({ ok: true, recorded });
+    if (anon.setCookie) res.headers.append("Set-Cookie", anon.setCookie);
+    return res;
+  }
+
   if (!isClientProductEvent(eventName)) {
     await reportProductError({
       error: "EVENT_NOT_ALLOWED",
@@ -129,6 +187,11 @@ export async function POST(req: Request) {
     if (eventName === "signup_completed") {
       const occurredAt = await readProfileCreatedAt(auth.user.id);
       recorded = await recordSignupCompleted(userId, occurredAt);
+      // R31：注册成功后关联当前浏览器匿名分析身份（仅统计转化；Cookie 缺失则不关联、不生成）
+      const anonId = readExistingAnonymousId(req);
+      if (anonId) {
+        await linkAnonymousIdentityToAccount(anonId, userId);
+      }
     } else {
       recorded = await recordLoginCompleted(userId);
     }

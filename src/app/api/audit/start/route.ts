@@ -18,7 +18,14 @@ import { requireTursoIdentity } from "@/lib/identity/require-turso";
 import { checkAuditRateLimit, buildRateLimitKey } from "@/lib/rate-limit";
 import { FeatureNotAllowedError, PlanLimitError, billingErrorToResponse } from "@/lib/guards";
 import { requireFeature } from "@/lib/guards";
-import { recordAppActive, recordAuditStarted } from "@/lib/analytics/product-events";
+import {
+  recordAnonymousAuditStarted,
+  recordAnonymousProductEvent,
+  recordAppActive,
+  recordAuditStarted,
+  utcDayKey,
+} from "@/lib/analytics/product-events";
+import { coarseDeviceClass, resolveAnonymousIdentity } from "@/lib/analytics/anonymous-identity";
 import { errorBody, reportProductError, resolveRequestId } from "@/lib/observability/errors";
 
 export const runtime = "nodejs";
@@ -119,6 +126,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "域名格式无效，如 example.com", code: "INVALID_DOMAIN" }, { status: 400 });
   }
 
+  // R31 匿名访客漏斗：域名通过服务端基础校验后记 free_audit_submitted（只统计未登录访客）。
+  // 匿名分析身份只来自 HttpOnly 匿名 Cookie（无则首次签发并把 Set-Cookie 带回所有后续响应，
+  // 避免事件挂在浏览器拿不到的新身份上）；与访客业务身份 guest:{token} 完全独立。
+  const anon = isAuthed ? null : resolveAnonymousIdentity(req);
+  const withAnonCookie = (res: NextResponse): NextResponse => {
+    if (anon?.setCookie) res.headers.append("Set-Cookie", anon.setCookie);
+    return res;
+  };
+  if (anon) {
+    await recordAnonymousProductEvent({
+      event: "free_audit_submitted",
+      anonymousId: anon.anonId,
+      refId: `submit:${utcDayKey()}`,
+      props: { depth, device: coarseDeviceClass(req.headers.get("user-agent")) },
+    });
+  }
+
   // 防滥用：按 depth 分别限制 1 小时冷却
   // 先回收因 after() 被服务器回收而永久停留在 running 的审计行，避免 409 拦截阻止用户重跑
   await reapStaleRunningAudit(userId, domain);
@@ -142,11 +166,11 @@ export async function POST(req: Request) {
         const remainingMs = COOLDOWN_MS - elapsed;
         const remainingMin = Math.max(1, Math.round(remainingMs / 60_000));
         const depthLabel = depth === "full" ? "深度审计" : "快速审计";
-        return NextResponse.json({
+        return withAnonCookie(NextResponse.json({
           error: `该域名${depthLabel}冷却中，请约 ${remainingMin} 分钟后再试（同模式 1 小时内仅允许一次，可切另一种模式）`,
       code: "AUDIT_COOLDOWN",
           data: { cooldownRemainingMs: remainingMs, lastAuditId: latest.id },
-        }, { status: 429 });
+        }, { status: 429 }));
       }
     }
   }
@@ -156,7 +180,7 @@ export async function POST(req: Request) {
   if (!auditResult.ok) {
     const err = new PlanLimitError("每日审计", plan, auditDailyLimit, "AUDIT_DAILY_LIMIT_REACHED");
     const { status, body: errBody } = billingErrorToResponse(err);
-    return NextResponse.json(errBody, { status });
+    return withAnonCookie(NextResponse.json(errBody, { status }));
   }
 
   // 创建审计记录（status=running）；若该域名已归属当前用户的项目，记录 project_id
@@ -170,10 +194,10 @@ export async function POST(req: Request) {
       requestId: resolveRequestId(req),
       error: err,
     });
-    return NextResponse.json(
+    return withAnonCookie(NextResponse.json(
       errorBody("审计任务创建失败，请稍后重试", "AUDIT_START_FAILED", requestId),
       { status: 500 }
-    );
+    ));
   }
 
   // R29 第一方产品事件：审计行已真实持久化（running）后才记 audit_started；
@@ -181,6 +205,9 @@ export async function POST(req: Request) {
   await Promise.all([
     recordAuditStarted(userId, audit.id, { depth, projectId: project?.id ?? null }),
     recordAppActive(userId),
+    ...(anon
+      ? [recordAnonymousAuditStarted(anon.anonId, audit.id, { depth, projectId: project?.id ?? null })]
+      : []),
   ]);
 
   // 免费/套餐配额使用埋点（仅记录资源名与深度；guest 不记；失败不影响审计）
@@ -196,7 +223,7 @@ export async function POST(req: Request) {
   after(async () => {
     let result: Awaited<ReturnType<typeof runAudit>> | null = null;
     try {
-      result = await runAudit(userId, audit.id, domain, { depth });
+      result = await runAudit(userId, audit.id, domain, { depth, analyticsAnonId: anon?.anonId ?? null });
     } catch (err) {
       console.error(`[audit ${audit.id}] async failed:`, err);
       await reportProductError({
@@ -230,5 +257,7 @@ export async function POST(req: Request) {
   });
   // 首次访客：服务端签发访客会话 Cookie，后续 status/latest/claim 仅认该 Cookie
   if (guest?.setCookie) response.headers.append("Set-Cookie", guest.setCookie);
+  // R31 匿名分析身份 Cookie（首次访问未由页面事件签发时在此补发）
+  if (anon?.setCookie) response.headers.append("Set-Cookie", anon.setCookie);
   return response;
 }

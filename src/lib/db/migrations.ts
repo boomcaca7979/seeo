@@ -62,7 +62,7 @@ function localPathFromDbUrl(url: string): string | null {
  * 增删迁移步骤时把 SCHEMA_VERSION +1；读到比它更大的值说明代码比库旧（回滚部署），
  * 此时只做观测、不覆写、不报错——绝不能把新库的版本号倒退回旧版本。
  */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export type SchemaInitReason = "applied" | "current" | "ahead";
 
@@ -1636,6 +1636,23 @@ async function migrate(db: DBAdapter): Promise<void> {
       ON product_error_events(created_at);
     CREATE INDEX IF NOT EXISTS idx_product_error_events_code
       ON product_error_events(error_code, created_at);
+
+    -- ===== R31 匿名访客分析身份关联（仅用于转化漏斗统计）=====
+    -- anon_id = 'anon:' + SHA-256(匿名 Cookie 随机令牌)；user_id = 注册后的 Turso 业务身份。
+    -- 只在服务端验证注册会话成功后写入；不参与登录、权限、业务数据归属，也不写入 identity_map。
+    -- 90 天保留（与 product_events 同一有界清理）。
+    CREATE TABLE IF NOT EXISTS product_identity_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      anon_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      linked_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (anon_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_identity_links_user
+      ON product_identity_links(user_id, linked_at);
+    CREATE INDEX IF NOT EXISTS idx_product_identity_links_anon
+      ON product_identity_links(anon_id, linked_at);
   `);
 
   // Owner Console：analytics_events 补 content / term 列（归因完整性，附加式、旧数据不动）

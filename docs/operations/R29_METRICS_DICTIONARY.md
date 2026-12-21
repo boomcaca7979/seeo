@@ -24,7 +24,8 @@
 
 | 存储 | 表 | 内容 | 保留 |
 | --- | --- | --- | --- |
-| Turso（`SCHEMA_VERSION = 10`） | `product_events` | 账号级业务事件：`event_name`、`user_id`（Turso 业务身份）、`ref_id`（去重键）、`props`（受限 JSON）、`created_at`（UTC） | 90 天 |
+| Turso（`SCHEMA_VERSION = 11`） | `product_events` | 账号级与匿名访客事件：`event_name`、`user_id`（账号为 Turso 业务身份；匿名访客为 `anon:<sha256(token)>`）、`ref_id`（去重键）、`props`（受限 JSON）、`created_at`（UTC） | 90 天 |
+| Turso | `product_identity_links` | R31 匿名→账号关联（仅转化统计）：`anon_id`、`user_id`、`linked_at`；`UNIQUE(anon_id, user_id)`；只在服务端验证注册会话成功后写入，不参与登录/权限/业务归属，不写 `identity_map` | 90 天 |
 | Turso | `product_error_events` | 产品错误事件：`error_code`、`category`、`module`、`request_id`、`created_at`（UTC）；不含堆栈/ токен/正文 | 90 天 |
 | Supabase（`public.product_feedback`，迁移 0020） | `product_feedback` | 用户反馈：`type`、`content`、`rating`、`module`、`status`、`admin_note`、时间戳；RLS 仅本人 insert/select | 不自动删除（随账户 `on delete cascade` 清理） |
 
@@ -32,7 +33,9 @@
 
 ---
 
-## 3. 事件字典（12 类，追加式契约）
+## 3. 事件字典（账号事件 12 类 + 匿名专属事件 5 类，追加式契约；共 17 个事件名）
+
+> R31 追加了 5 个匿名专属事件（`homepage_viewed` / `free_audit_page_viewed` / `free_audit_submitted` / `audit_report_viewed` / `signup_cta_clicked`），并让匿名访客复用语义不变的 `audit_started` / `audit_completed` / `audit_failed`（通过 `anon:` 身份前缀与账号事件严格隔离；详见第 3.4 节与第 12 节）。下表为 R29 账号事件字典（不变）。
 
 去重键规则：`UNIQUE(event_name, user_id, ref_id) WHERE ref_id IS NOT NULL`，写入使用 `INSERT OR IGNORE`；**所有事件都必须带稳定 `ref_id`**，无 `ref_id` 一律拒绝写入（避免重复计数）。
 
@@ -232,3 +235,90 @@
 - 历史遗留 Turso 业务数据（12 projects / 51 audits / 46 completed / 5 failed（均为 2026-08-06 旧 SQLite 参数错误）/ 7 条 `startpage-unparsed` completed / 2079 audit_issues；时间 2026-08-06 ~ 11-05）没有对应的现行认证账号（当前 Supabase 创建于 2026-12-18），**不得归入真实用户指标或用作当前审计成功率结论**。
 - 12 月分析/遥测表残留：`analytics_events` 69 行（含 12-21 R29 合成 3 行）、`provider_usage_events` 10 行（8 次 SerpApi `unconfigured`、2 次 self-crawl，成本 0）、`audit_usage_per_user` 1 行（2026-12-21）。这些是旧版归因/遥测数据或 R29 合成残留，不属于 `product_events` 口径；生产数据清理不在 R30 授权内，按原样记录。
 - 解读规则：真实用户数据恢复前，运营周报须将「用户获取 / 激活 / 留存 / 付费需求」标为 DATA INSUFFICIENT，不得以注册测试账号或历史遗留数据充当真实运营结果。
+
+---
+
+## 12. R31 匿名免费审计转化漏斗口径
+
+> 唯一实现：`src/lib/analytics/anonymous-identity.ts`（匿名身份）、`src/lib/analytics/anonymous-funnel.ts`（指标计算）、`src/lib/analytics/product-events.ts`（匿名事件写入/清洗/关联）、`src/lib/db/product.ts`（表与清理）。
+> 看板：`/admin/product`「匿名免费审计转化漏斗（未登录访客）」区块；接口：`GET /api/admin/product-metrics?days=7|30|90` 的 `data.anonymousFunnel`。
+> 与账号指标严格隔离：账号指标查询统一加 `user_id NOT LIKE 'anon:%'`；匿名查询统一 `user_id LIKE 'anon:%'`。
+
+### 12.1 匿名分析身份（与四类业务身份互不替代）
+
+- **标识生成**：服务端 Node `crypto.randomBytes(32)` → base64url 43 字符随机令牌；浏览器 Cookie `seeo_anon_id` 仅保存该随机令牌；数据库/事件表的匿名标识为 `anon:` + `SHA-256(token)` hex（64 位），库中不存原始令牌，无法重放。
+- **Cookie 属性**：`Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`（30 天），仅当请求为 HTTPS（`x-forwarded-proto: https` 或 URL 为 https）时追加 `Secure`（本地/Staging http 验收不带 Secure 以便浏览器保存，不依赖 `NODE_ENV`）。
+- **非派生**：不由 IP、浏览器指纹、User-Agent、邮箱、手机号、用户网站域名、Supabase authUserId、Turso tursoUserId 或 Guest 业务身份生成。
+- **复用与边界**：同一浏览器在 Cookie 有效期内刷新/多次访客审计复用同一匿名身份；清除 Cookie 即视为新的匿名访客（不做 IP/指纹重识别）；无效/篡改格式的 Cookie 视作缺失并重新签发（篡改只能得到全新身份，无法冒用他人）。
+- **四类身份隔离**：① Supabase `authUserId`；② Turso `tursoUserId`；③ Guest 业务身份 `guest:{token}`（`seeo_guest_session`，审计/业务归属，R18 认领逻辑不改）；④ 匿名分析身份 `anon:<sha256>`（只用于漏斗统计）。匿名身份不参与登录、权限、SEO 业务数据归属；不写 `identity_map`；不继承 Turso 历史业务数据。
+- **请求体身份一律忽略**：`POST /api/product/events` 的匿名事件只读 Cookie；`/api/audit/start`、`/api/audit/latest` 的匿名事件身份只取服务端解析结果。
+
+### 12.2 匿名事件字典（5 个匿名专属 + 3 个复用生命周期事件）
+
+| 事件名 | 业务含义 | 写入方（服务端权威） | 触发时机 | `ref_id` 格式 | 幂等/去重 | `props`（均经 `sanitizeProductProps`） |
+| --- | --- | --- | --- | --- | --- | --- |
+| `homepage_viewed` | 首页实际加载 | 客户端 `HomeViewTracker` → `POST /api/product/events` | 首页客户端组件挂载后（预取不执行 effect；已登录用户服务端返回 `recorded:false, reason:"authenticated"`，不写入） | `view:<UTC YYYY-MM-DD>` | 每匿名访客每 UTC 日最多一次 | `{ page:"home", locale:"zh"|"en", device:"desktop"|"tablet"|"mobile" }` |
+| `free_audit_page_viewed` | 免费审计页真实打开 | 客户端 `/app/audit` 挂载 effect → `POST /api/product/events` | 审计页客户端真实挂载后（预取不挂载组件，不计）；已登录用户不写入 | `page:<UTC YYYY-MM-DD>` | 每匿名访客每 UTC 日最多一次 | `{ page:"free_audit", locale, device }` |
+| `free_audit_submitted` | 提交审计域名并通过服务端基础校验 | 服务端 `POST /api/audit/start` | 域名格式服务端校验通过之后（不记域名/URL/路径/查询参数）；后续冷却/配额/创建失败不记 `audit_started` | `submit:<UTC YYYY-MM-DD>` | 每匿名访客每 UTC 日最多一次 | `{ depth:"quick"|"full", device }` |
+| `audit_started` | 匿名审计任务真实开始 | 服务端 `POST /api/audit/start` | `createAudit()` 成功持久化（`running`）之后、执行审计之前；登录用户仍写账号事件 | `audit:<auditId>` | 每审计一次 | `{ auditId, depth, projectId? }` |
+| `audit_completed` | 匿名审计成功完成并落库 | 服务端 `src/lib/audit.ts`（`runAudit`，`analyticsAnonId` 分派） | `finishAudit()` 写入 `completed` / `completed_with_warnings` 且结果落库之后；`STARTPAGE_UNPARSED` 不记成功 | `audit:<auditId>` | 每审计一次 | `{ auditId, status, healthScore?, errors?, warnings?, depth? }` |
+| `audit_failed` | 匿名审计明确失败 | 服务端 `src/lib/audit.ts`（`runAudit`） | ① 无效 URL；② 起始页无法解析 `STARTPAGE_UNPARSED`；③ 执行异常写入 `status=failed` 之后；与 `audit_completed` 互斥 | `audit:<auditId>` | 每审计一次 | `{ auditId, errorCode≤40, depth? }` |
+| `audit_report_viewed` | 匿名访客打开本人有权限的成功审计报告 | 服务端 `GET /api/audit/latest` | 已按当前访客会话归属查到审计，且状态为 `completed`/`completed_with_warnings` 且 `error_code` 非 `STARTPAGE_UNPARSED`，且请求带合法匿名 Cookie 后；不存在/无权限/未完成/不可用不记 | `audit:<auditId>` | 每匿名访客每审计一次（刷新不重复） | `{ auditId }` |
+| `signup_cta_clicked` | 报告页注册 CTA 点击 | 客户端 `/app/audit` CTA `onClick` → `POST /api/product/events` | 结果页横幅 / 导出弹窗的注册链接被点击（仅访客 CTA 渲染时存在）；已登录用户不写入 | `cta:<UTC YYYY-MM-DD>` | 每匿名访客每 UTC 日最多一次 | `{ page:"audit_report", locale, device, placement:"banner"|"export" }` |
+
+**注册关联（`signup_completed` 仍是账号事件）**：`POST /api/product/events` 在验证登录会话并写入 `signup_completed` 后，读取请求中**已存在**的合法匿名 Cookie；若存在则写入 `product_identity_links(anon_id, user_id, linked_at)`（`INSERT OR IGNORE`）。没有匿名 Cookie 时不生成、不关联；不按邮箱匹配；不跨浏览器；不写 `identity_map`；不迁移 Turso 业务数据；不改 Guest 认领逻辑。关联只用于转化统计。
+
+### 12.3 匿名漏斗阶段与指标（`data.anonymousFunnel`）
+
+窗口：`PRODUCT_METRIC_WINDOWS = [7, 30, 90]`，UTC 自然日（含今日共 N 天）。阶段人数均为窗口内出现过对应事件的 **去重匿名访客数**（`COUNT(DISTINCT user_id)`）：同一访客多次刷新、多次审计在同阶段只算 1 人。
+
+| 指标 | 字段 | 口径 |
+| --- | --- | --- |
+| 独立匿名访客 | `stages.uniqueVisitors` | 窗口内有过任一 `anon:` 事件的去重匿名访客 |
+| 首页访问 | `stages.homepageViewed` | 窗口内 `homepage_viewed` 去重访客 |
+| 免费审计入口访问 | `stages.freeAuditPageViewed` | 窗口内 `free_audit_page_viewed` 去重访客 |
+| 提交域名 | `stages.freeAuditSubmitted` | 窗口内 `free_audit_submitted` 去重访客 |
+| 匿名审计启动 | `stages.auditStarted` | 窗口内匿名 `audit_started` 去重访客 |
+| 匿名审计完成 | `stages.auditCompleted` | 窗口内匿名 `audit_completed` 去重访客 |
+| 匿名审计失败 | `stages.auditFailed` | 窗口内匿名 `audit_failed` 去重访客（与完成互斥） |
+| 查看报告 | `stages.reportViewed` | 窗口内匿名 `audit_report_viewed` 去重访客 |
+| 注册 CTA 点击 | `stages.signupCtaClicked` | 窗口内 `signup_cta_clicked` 去重访客 |
+| 注册成功人数 | `stages.signupCompleted` | 匿名访客在成功注册后经服务端关联，且其账号 `signup_completed.created_at` 落在窗口内的去重匿名访客数 |
+| 入口 / 首页 | `conversion.homepageToAuditPage` | `freeAuditPageViewed / homepageViewed` |
+| 提交 / 入口 | `conversion.auditPageToSubmitted` | `freeAuditSubmitted / freeAuditPageViewed` |
+| 启动 / 提交 | `conversion.submittedToStarted` | `auditStarted / freeAuditSubmitted` |
+| 完成 / 启动 | `conversion.startedToCompleted` | `auditCompleted / auditStarted` |
+| 报告 / 完成 | `conversion.completedToReportViewed` | `reportViewed / auditCompleted` |
+| 注册 / 报告查看 | `conversion.reportToSignup` | `signupCompleted / reportViewed` |
+| 整体注册转化（30 天） | `conversion.overallSignupConversion` | `audits.postReportSignupVisitors / audits.reportCohortVisitors`（见下） |
+
+**审计数分口径（`audits`，按去重 `ref_id` 计审计数，不是人数）**
+
+| 字段 | 口径 |
+| --- | --- |
+| `anonymousStarted` / `anonymousCompleted` / `anonymousFailed` / `anonymousReportViewed` | `anon:` 身份下对应事件的不同 `ref_id` 数（`audit:<id>`） |
+| `authenticatedStarted` / `authenticatedCompleted` / `authenticatedFailed` / `authenticatedReportViewed` | 账号身份下 `audit_started` / `audit_completed` / `audit_failed` / `report_viewed` 的不同 `ref_id` 数（排除 `anon:`） |
+| `repeatAnonymousVisitors` | 窗口内 `audit_started` 的不同 `ref_id` ≥2 的匿名访客数（游客重复审计） |
+| `reportCohortVisitors` | 窗口内完成匿名 `audit_completed` 且对同一 `ref_id` 有 `audit_report_viewed` 的独立匿名访客数（整体转化分母） |
+| `postReportSignupVisitors` | 上述访客中，经 `product_identity_links` 关联的账号在**首次查看报告时间**之后且在 `+30 天`内（含边界）完成 `signup_completed` 的独立匿名访客数（整体转化分子） |
+
+**整体注册转化窗口**：`ANONYMOUS_SIGNUP_CONVERSION_WINDOW_DAYS = 30`。严格 cohort：分母分子都只看「窗口内完成匿名审计且查看对应报告」的访客；注册时间必须在首次查看报告后 0–30 天内。超窗注册不计入整体转化分子（仍可计入 `stages.signupCompleted`，其按窗口内注册事件计）。
+
+**按日趋势 `daily[]`**：窗口内每个 UTC 日一条 `{ day, visitors, homepageViewed, freeAuditPageViewed, freeAuditSubmitted, auditStarted, auditCompleted, auditFailed, reportViewed, signupCtaClicked, signupCompleted }`，无事件日补 0。
+
+### 12.4 0 分母 / 数据不足
+
+- 任一转化率分母为 0 → 返回 `null`，看板显示「— / 数据积累中」，**绝不显示 0%**。
+- 窗口内没有任何匿名事件 → `hasAnonymousEvents = false`，所有阶段人数为 0、所有转化率为 `null`、每日趋势补齐为 0。
+- 匿名漏斗读取失败（例如 `product_identity_links` 迁移尚未应用或只读通道异常）→ 接口 `anonymousFunnel: null`（不影响账号指标返回），页面显示 Unavailable，不伪造 0。
+
+### 12.5 保留、账户删除与已知限制
+
+- **保留**：匿名事件与账号事件同在 `product_events`，`product_identity_links` 同受 90 天保留；由既有清理函数 `cleanupProductTables`（每 50 次成功写入触发一次有界惰性清理；既有自动化任务 `/api/automation/run` 如运行也复用同一清理）删除并返回 `linksDeleted`。**R31 不新增任何 Cron / 定时任务 / 自动周报**。匿名 Cookie 由浏览器按 `Max-Age` 30 天过期。
+- **账户删除**：`purgeProductEventsForDeletedAccount(userId)` 删除该账号的账号级事件，并删除 `product_identity_links WHERE user_id = ?`；匿名事件本身保留为不可再关联的匿名哈希（不删除其他匿名访客事件，不触碰 Guest 身份、`identity_map` 与历史 SEO 业务数据）。
+- **已知限制**：
+  1. 出于隐私，不记录 referrer / UTM / IP / 完整 UA，因此**无法按渠道归因匿名访客**；渠道效果只能结合整体漏斗与人工反馈记录判断。
+  2. 不做 IP/指纹合并：同一人清 Cookie、换浏览器/设备会被计为新匿名访客；同一浏览器多标签共享同一匿名身份。
+  3. 匿名阶段人数按「窗口内去重访客」：同一访客多次审计只算 1 人（审计次数看 `audits.*` 的 distinct `ref_id`）。
+  4. 已登录用户不写匿名事件：登录后的审计/报告查看只进入账号指标。
+  5. 注册关联只在注册成功且浏览器仍持有原匿名 Cookie 时成立；清 Cookie 注册、跨设备注册无法关联（不做跨浏览器追踪）。

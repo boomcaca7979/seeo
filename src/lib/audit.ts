@@ -61,7 +61,12 @@ import { buildDashboardSnapshot } from "@/lib/seo/audit-dashboard";
 import { reverifyClaimedIssues } from "@/lib/seo/issue-verification";
 import { observeAfterAudit } from "@/lib/seo/task-observations";
 import { withProviderContext } from "@/lib/observability/provider-usage";
-import { recordAuditCompleted, recordAuditFailed } from "@/lib/analytics/product-events";
+import {
+  recordAnonymousAuditCompleted,
+  recordAnonymousAuditFailed,
+  recordAuditCompleted,
+  recordAuditFailed,
+} from "@/lib/analytics/product-events";
 import { reportProductError } from "@/lib/observability/errors";
 
 /** full 深度抓取上限（唯一上限入口；未来按套餐映射 100/500） */
@@ -77,6 +82,12 @@ export type AuditDepth = "quick" | "full";
 
 export interface RunAuditOptions {
   depth?: AuditDepth;
+  /**
+   * R31：未登录匿名访客的匿名分析身份（anon:<sha256>），仅用于记录匿名审计事件
+   * （audit_completed / audit_failed）；与审计业务归属 userId（guest:…）完全分离。
+   * 登录用户 / 非匿名流程不传。
+   */
+  analyticsAnonId?: string | null;
 }
 
 export interface PageDetailEntry {
@@ -312,6 +323,22 @@ export async function runAudit(
   const depth: AuditDepth = options?.depth ?? "quick";
   const crawlLimit = crawlLimitFor(depth);
   const startUrl = normalizeUrl(domain);
+  // R31 匿名访客审计结果事件：匿名身份只来自 start 路由签发的 Cookie 哈希；
+  // 登录用户/无匿名身份时走原账号事件助手（guest:/demo 由事件层过滤）。
+  const analyticsAnonId = options?.analyticsAnonId ?? null;
+  const trackAuditFailed = (errorCode: string): Promise<boolean> =>
+    analyticsAnonId
+      ? recordAnonymousAuditFailed(analyticsAnonId, auditId, { errorCode, depth })
+      : recordAuditFailed(userId, auditId, { errorCode, depth });
+  const trackAuditCompleted = (meta: {
+    status: string;
+    healthScore: number;
+    errors: number;
+    warnings: number;
+  }): Promise<boolean> =>
+    analyticsAnonId
+      ? recordAnonymousAuditCompleted(analyticsAnonId, auditId, { ...meta, depth })
+      : recordAuditCompleted(userId, auditId, { ...meta, depth });
 
   let baseUrl: URL;
   try {
@@ -329,7 +356,7 @@ export async function runAudit(
       engine_version: ENGINE_VERSION,
       rule_set_version: RULE_SET_VERSION,
     });
-    await recordAuditFailed(userId, auditId, { errorCode: "INVALID_URL", depth });
+    await trackAuditFailed("INVALID_URL");
     return {
       auditId,
       domain,
@@ -501,7 +528,7 @@ export async function runAudit(
 
       // R29 产品事件：起始页未能解析 = 审计结果不可用，计入 audit_failed（不计入 audit_completed/激活）；
       // 同时记录可观测错误事件（只含审计 ID 与错误码，无域名/堆栈）。
-      await recordAuditFailed(userId, auditId, { errorCode: "STARTPAGE_UNPARSED", depth });
+      await trackAuditFailed("STARTPAGE_UNPARSED");
       await reportProductError({
         code: "AUDIT_EXECUTION_FAILED",
         requestId: `audit:${auditId}`,
@@ -666,12 +693,11 @@ export async function runAudit(
     });
 
     // R29 产品事件：审计结果已真实持久化（completed / completed_with_warnings）后记录成功
-    await recordAuditCompleted(userId, auditId, {
+    await trackAuditCompleted({
       status: finalStatus,
       healthScore,
       errors,
       warnings,
-      depth,
     });
 
     await generateAuditAlerts(
@@ -741,7 +767,7 @@ export async function runAudit(
       rule_set_version: RULE_SET_VERSION,
     });
     const failedCode = typeof errCode === "string" && errCode ? errCode : "AUDIT_FAILED";
-    await recordAuditFailed(userId, auditId, { errorCode: failedCode, depth });
+    await trackAuditFailed(failedCode);
     await reportProductError({
       code: "AUDIT_EXECUTION_FAILED",
       requestId: `audit:${auditId}`,
