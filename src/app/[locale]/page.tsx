@@ -10,6 +10,7 @@ import { publicPageMetadata } from "@/lib/seo/public-metadata";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import FeatureCards from "@/components/FeatureCards";
+import HomeSeoCheck from "@/components/HomeSeoCheck";
 import DashboardPreview from "@/components/DashboardPreview";
 import HomeUseCases from "@/components/HomeUseCases";
 import Footer from "@/components/Footer";
@@ -63,6 +64,7 @@ export default async function LocaleHomePage({ params }: LocaleHomePageProps) {
       <main className="flex-1">
         <Hero />
         <FeatureCards />
+        <HomeSeoCheck />
         <DashboardPreview />
         <HomeUseCases />
       </main>

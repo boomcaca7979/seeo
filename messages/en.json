@@ -9,6 +9,18 @@
       "description": "SeeO combines technical SEO audits, keyword research, rank tracking, competitor analysis and content checks in one workspace. Run a free audit with no signup."
     }
   },
+  "homeSeoCheck": {
+    "title": "What the free SEO check covers",
+    "body": "Enter your domain in the box at the top of this page, then click Quick audit on the audit page (no signup needed): SeeO's own crawler fetches the real page and runs the 25 page-level rules listed below, returning a 0–100 health score and a P0/P1/P2 fix list. The full-site audit (Pro) follows internal links from the start page up to 50 pages and runs all 45 rules, adding site-level checks such as sitemaps, duplicate content, broken links and redirects. Keyword expansion, market metrics such as search volume, and rank tracking depend on external data and show real values only after SerpApi or DataForSEO is configured server-side.",
+    "checks": [
+      "Titles, meta descriptions, H1 and heading structure",
+      "Canonicals, robots meta and indexability",
+      "Structured data, Open Graph and image alt text",
+      "HTTPS, response time, internal links and content volume"
+    ],
+    "auditLink": "Explore the technical SEO audit",
+    "guideLink": "Keyword ranking tracking guide"
+  },
   "pricingPage": {
     "meta": {
       "title": "SeeO Pricing: Free, Lite & Pro Plans",
@@ -107,7 +119,7 @@
       {
         "tag": "Content",
         "title": "Content optimization",
-        "desc": "Is the page itself up to standard? Score a URL or draft at page level: keyword usage, heading structure, readability, internal/external links and image alt text.",
+        "desc": "Is the page itself up to standard? Score a page URL at page level: keyword usage, heading structure, readability, internal/external links and image alt text.",
         "bullets": [
           "Page score and a fix list",
           "Keyword density and missing terms",
@@ -493,7 +505,7 @@
     },
     "title": "SEO Audit Tool for Complete Website SEO Analysis",
     "subtitle": "Crawl your website, run technical checks page by page, and know exactly what to fix first — ranked by score and priority, with SEO issues detection across 45 checks",
-    "whatItDoes": "SeeO's SEO audit tool crawls a target site automatically, runs up to 45 technical SEO checks on every page, rolls the results into a health score (0–100), and lists issues with corresponding fixes ordered by priority. Think of it as a website SEO checker that goes far beyond a single homepage snapshot: every crawled page is inspected for on-page basics, indexability, security, performance, and link structure problems, so SEO issues detection happens in one pass instead of across five separate tools. Each technical SEO audit run is saved to history, so you can compare scores and issue counts over time and verify that your fixes actually moved the numbers. The SEO audit report groups every finding by category and severity, so triage takes minutes instead of hours — fix the high-impact errors first, then work through warnings and notices as capacity allows. Because every run is stored, the report doubles as a progress log: watch the health score climb and the issue count drop as fixes land. Nothing needs to be installed; the audit runs server-side against public pages and works the same way on static sites, framework apps, WordPress, or large e-commerce catalogs.",
+    "whatItDoes": "SeeO's SEO audit tool crawls a target site automatically, runs up to 45 technical SEO checks per audit (25 page-level rules on every crawled page, plus site-level checks in the full audit), rolls the results into a health score (0–100), and lists issues with corresponding fixes ordered by priority. Think of it as a website SEO checker that goes far beyond a single homepage snapshot: every crawled page is inspected for on-page basics, indexability, security, performance, and link structure problems, so SEO issues detection happens in one pass instead of across five separate tools. Each technical SEO audit run is saved to history, so you can compare scores and issue counts over time and verify that your fixes actually moved the numbers. The SEO audit report groups every finding by category and severity, so triage takes minutes instead of hours — fix the high-impact errors first, then work through warnings and notices as capacity allows. Because every run is stored, the report doubles as a progress log: watch the health score climb and the issue count drop as fixes land. Nothing needs to be installed; the audit runs server-side against public pages and works the same way on static sites, framework apps, WordPress, or large e-commerce catalogs.",
     "how": {
       "input": "A website URL (one domain)",
       "process": [
@@ -508,7 +520,7 @@
         "Health score (0–100) with per-category breakdown",
         "Issue list with fix recommendations ordered by priority",
         "Audit history comparison across runs",
-        "PDF / CSV SEO audit reports for sharing (Pro)"
+        "PDF SEO audit report for sharing (Pro)"
       ],
       "dataSource": "SeeO's own crawler fetches the target site directly — no third-party data API involved"
     },
@@ -536,6 +548,10 @@
       {
         "cat": "Duplicates & consistency",
         "items": "Duplicate titles and descriptions across pages"
+      },
+      {
+        "cat": "Site crawl and site files (full audit)",
+        "items": "Broken links and crawl errors, redirect chains and loops, orphan pages and overly deep pages, missing or invalid sitemaps and sitemap coverage, robots.txt reachability and blocking, llms.txt and AI crawler access"
       }
     ],
     "who": [
@@ -552,7 +568,7 @@
     "faqs": [
       {
         "q": "Do I need an account to audit a website?",
-        "a": "The homepage offers a no-signup single-page quick audit — enter a URL and see basic checks immediately. Saving audit history, running full-site audits, and comparing history require a free account."
+        "a": "The homepage offers a no-signup single-page quick audit: enter a URL and run the quick audit on the audit page. Saving audit history and comparing runs require a free account; the full-site audit (up to 50 pages) requires the Pro plan."
       },
       {
         "q": "What does the audit check?",
@@ -560,7 +576,7 @@
       },
       {
         "q": "How deep can audits go?",
-        "a": "Two depths: quick mode audits 1 page; full mode crawls from your sitemap with a maximum of 50 pages. Quick mode suits a landing-page sanity check; full mode follows your sitemap so nothing important is skipped."
+        "a": "Two depths: quick mode audits 1 page and runs the 25 page-level rules; full mode (Pro) follows internal links from the start page and crawls up to 50 pages, running all 45 rules including site-level checks. If more pages are queued than the 50-page limit, the crawl stops at 50 and the audit is reported as a partial scan."
       },
       {
         "q": "How are results presented?",
@@ -568,7 +584,7 @@
       },
       {
         "q": "Can I export audit reports?",
-        "a": "Yes — PDF and CSV export is included in the Pro plan, so your SEO audit report can be shared with clients or stakeholders as-is. Exports keep the health score, issue list, and fix recommendations intact, so the document is ready to send without editing."
+        "a": "The audit report can be downloaded as a PDF on the Pro plan, and an audit can be saved to Reports. The CSV exports on the Reports page cover keyword ranking history and content-check history (also Pro), not the audit report itself; the PDF keeps the health score, issue list and fix recommendations intact."
       },
       {
         "q": "Is there a limit on audit frequency?",
@@ -580,17 +596,29 @@
       },
       {
         "q": "What do P0, P1, and P2 mean?",
-        "a": "Explainable priority levels, not marketing labels: P0 combines high severity, wide reach, or a site-wide pattern — fix these first. P1 issues are real but moderate; P2 are notices and low-impact cleanups. Every priority shows the reasons behind it, and SeeO discloses ties."
+        "a": "Priority comes from an explainable score, not a label: a severity base (error 3, warning 2, notice 1) plus extra points for the share of pages affected, health-score impact, a site-wide or repeated pattern, and low-effort site-level fixes. P0 is 7 points or higher, P1 is 4–6, and P2 is 3 or below. Every priority lists its reasons, and when top issues tie, SeeO says so."
       },
       {
         "q": "How is this different from a traditional crawler report?",
         "a": "Classic crawlers hand you a long URL-level list. SeeO scores and prioritizes the findings, explains why each one matters, tracks your fixes, and re-audits to verify whether the fix actually worked — the loop closes instead of ending at a CSV."
+      },
+      {
+        "q": "How should I read the SEO health score?",
+        "a": "The health score is a 0–100 rule-based score: every failed check deducts by severity (error / warning / notice), rule weight and the share of pages affected, while site-level checks deduct at full impact and passing checks deduct nothing. 90–100 is Excellent, 80–89 Good, 60–79 Needs Attention and 0–59 Critical. It reflects technical health and change between audits — it is not a Google ranking score."
+      },
+      {
+        "q": "What is included in an SEO audit report?",
+        "a": "Each audit returns a health score with a breakdown of deductions, a P0/P1/P2 issue list (severity, affected pages, sample URL and fix advice), a snapshot for every crawled page (title, description, H1, word count, status code, canonical, noindex and more), internal link distribution, and a comparison with the previous audit when one exists. The quick single-page audit covers 1 page and the 25 page-level rules; the full-site audit (Pro) crawls up to 50 pages and runs all 45 rules."
+      },
+      {
+        "q": "After fixing an issue, how do I confirm it is resolved?",
+        "a": "Marking an issue as fixed in SeeO is a claim, not proof — run the audit again. The issue moves to verified only when the new audit completes, that rule is actually executed in the new run, and it reports no finding; if the rule did not run (for example, a site-level rule in a quick audit) or the audit produced no usable result, the issue stays unverified. SeeO never treats “not tested” as “fixed”."
       }
     ],
     "related": {
       "rankTracking": {
         "title": "SEO Rank Tracking Tool →",
-        "desc": "Verify the fix moved rankings — daily Google tracking"
+        "desc": "Once SerpApi is configured, track Google positions daily to verify the fix"
       },
       "backlinks": {
         "title": "Backlink Analysis Tool →",
@@ -611,15 +639,15 @@
       "intro": "A flat list of forty issues helps no one. Every finding gets an explainable priority — scored from severity, how much of the site is affected, the health-score impact, and whether one fix covers many pages. The reasons are always shown; when top issues tie, SeeO says so instead of pretending one is definitive.",
       "p0": {
         "title": "P0 — fix first",
-        "body": "High severity, wide reach, or a site-wide pattern that one change repairs across many pages."
+        "body": "Highest priority band (score 7 or above): driven by the combined weight of severity, reach, score impact and a site-wide pattern — fix these first."
       },
       "p1": {
         "title": "P1 — schedule next",
-        "body": "Real issues with moderate impact or reach — worth doing, not at the cost of P0s."
+        "body": "Middle band (scores 4–6): real issues with moderate reach or impact — schedule after P0s."
       },
       "p2": {
         "title": "P2 — batch when convenient",
-        "body": "Notices and low-impact cleanups. Fixing them is fine; doing them first is not."
+        "body": "Lowest band (scores 3 or below): mostly notices and low-impact issues. Fixing them is fine; doing them first is not."
       }
     },
     "workflow": {
@@ -638,27 +666,27 @@
       "description": "See how SeeO tracks keyword rankings by location and device, keeps daily history and sends volatility alerts. Live positions need SerpApi configured."
     },
     "title": "SEO Rank Tracker for Monitoring Keyword Rankings",
-    "subtitle": "Your real Google positions recorded automatically every day — SEO rank monitoring across keyword, location, and device, with ranking history and alerts when positions move",
-    "whatItDoes": "Rank tracking is the practice of recording where a domain appears in Google results for a chosen set of keywords, then watching how those positions change over time. SeeO runs this on a fixed daily schedule: it checks each tracked keyword against live Google results, stores the outcome, and compares it with the previous record. The value sits in the time dimension. A one-off rank check tells you where you stand today; a recorded history tells you whether the work you shipped last month actually moved anything. Every keyword keeps its own dated series, so the question \"are we improving?\" becomes a chart instead of an argument. This SEO rank tracker measures four dimensions at once — keyword, domain, location, and device. Desktop and mobile are stored as separate series, and each location is its own series, which is what makes local and international position tracking meaningful: the same keyword can hold a top-three position on desktop in one city while sitting on page three on mobile in another. Positions are read to a depth of 100 results. Movements that cross the alert threshold generate an in-app alert, so a drop off page one or a jump into the top three surfaces without you opening a report.",
+    "subtitle": "Once SerpApi is configured and enabled server-side, your real Google positions are recorded by keyword, location, and device — with ranking history and alerts when positions move",
+    "whatItDoes": "Rank tracking is the practice of recording where a domain appears in Google results for a chosen set of keywords, then watching how those positions change over time. Once SerpApi is configured and enabled server-side, SeeO runs this on a fixed daily schedule: it checks each tracked keyword against live Google results, stores the outcome, and compares it with the previous record. When SerpApi is not configured, no ranking data is generated and no estimated positions are shown. The value sits in the time dimension. A one-off rank check tells you where you stand today; a recorded history tells you whether the work you shipped last month actually moved anything. Every keyword keeps its own dated series, so the question \"are we improving?\" becomes a chart instead of an argument. This SEO rank tracker measures four dimensions at once — keyword, domain, location, and device. Desktop and mobile are stored as separate series, and each location is its own series, which is what makes local and international position tracking meaningful: the same keyword can hold a top-three position on desktop in one city while sitting on page three on mobile in another. Positions are read to a depth of 100 results. Movements that cross the alert threshold generate an in-app alert, so a drop off page one or a jump into the top three surfaces without you opening a report.",
     "how": {
       "input": "A keyword list + target domain + location + device (desktop / mobile)",
       "process": [
-        "A scheduled job runs once a day and refreshes tracked keywords with controlled concurrency, so large keyword sets stay stable",
+        "Once SerpApi is configured and enabled, a scheduled job runs once a day and refreshes tracked keywords with controlled concurrency, so large keyword sets stay stable",
         "Identical parameters (keyword + domain + location + device) reuse a 24-hour cache instead of calling the provider again",
         "Each result is compared with the previous record to compute the change and the status",
         "Movements beyond the threshold generate an in-app alert, deduplicated so the same event is not reported twice in one day",
         "Trend direction is summarised from recent history rather than from a single pair of data points",
-        "Rank reports can be exported for client or stakeholder reporting"
+        "Once real ranking data exists, rank CSV reports can be exported from the reports page (export is a plan feature) for client or stakeholder reporting"
       ],
       "output": [
-        "Daily rank records and a history series per keyword",
+        "Daily rank records and a history series per keyword once SerpApi is configured and enabled",
         "Rank change and status for every refresh (improved / declined / stable / new / lost)",
         "Volatility alerts when positions move beyond the threshold",
         "A summarised trend direction per keyword once there is enough history",
-        "Rank reports (exportable for sharing with clients or stakeholders)"
+        "Rank CSV reports (exportable once real ranking data exists and your plan includes export) for sharing with clients or stakeholders"
       ],
       "dataSource": "SerpApi (Google SERP data, billed per call; SeeO adds usage counting and circuit-breaker protection)",
-      "providerNotice": "Data source note: rank tracking depends on SerpApi and only returns real positions after SerpApi is configured and enabled server-side. When it is not enabled, no ranking data is shown or generated — no estimated positions."
+      "providerNotice": "Data source note: rank tracking depends on SerpApi and only returns new real positions after SerpApi is configured and enabled server-side. When it is not enabled, no new ranking data is fetched or estimated; records already saved in your account remain visible."
     },
     "sections": {
       "tracks": "What SeeO tracks",
@@ -692,7 +720,7 @@
       "items": [
         {
           "name": "Daily automatic refresh",
-          "body": "A scheduled job refreshes tracked keywords once a day. You do not need to remember to run it, and you do not need to keep a spreadsheet alongside it."
+          "body": "Once SerpApi is configured and enabled, a scheduled job refreshes tracked keywords once a day. You do not need to remember to run it, and you do not need to keep a spreadsheet alongside it."
         },
         {
           "name": "Ranking history",
@@ -789,15 +817,15 @@
       },
       {
         "q": "Where does ranking data come from?",
-        "a": "From SerpApi's Google search results, and only after SerpApi is configured and enabled server-side. Until then no ranking data is shown, refreshed, or generated. SeeO does not currently support Bing, Baidu, or other search engines."
+        "a": "From SerpApi's Google search results, and only after SerpApi is configured and enabled server-side. Until then no new ranking data is fetched, refreshed, or generated (records already saved from earlier runs remain visible). SeeO does not currently support Bing, Baidu, or other search engines."
       },
       {
         "q": "How often do rankings refresh?",
-        "a": "Once a day via a scheduled job; you can also trigger a manual refresh on the rank tracking page — up to 20 keywords per request. If a client asks for today's numbers, trigger a refresh and the series picks up where the scheduled run left off."
+        "a": "Once SerpApi is configured and enabled server-side, a scheduled job runs once a day; you can also trigger a manual refresh on the rank tracking page — up to 20 keywords per request. If a client asks for today's numbers, trigger a refresh and the series picks up where the scheduled run left off."
       },
       {
         "q": "Can I track rankings by location and device?",
-        "a": "Yes. Each keyword can specify a location and device (desktop / mobile); rankings are recorded per dimension. This matters most for local businesses, where a keyword can sit on page one in one city and page three in another."
+        "a": "Yes, once SerpApi is configured and enabled server-side. Each keyword can specify a location and device (desktop / mobile); rankings are recorded per dimension. This matters most for local businesses, where a keyword can sit on page one in one city and page three in another."
       },
       {
         "q": "Do repeated queries for the same keyword consume quota twice?",
@@ -805,7 +833,7 @@
       },
       {
         "q": "Will I be notified of rank changes?",
-        "a": "Yes. After each refresh, significant movements automatically generate alerts you can view in-app. Alerts include the keyword, the old and new position, and the direction — enough context to act without opening the full report."
+        "a": "Once SerpApi is configured and enabled server-side, significant movements after each refresh automatically generate in-app alerts. Alerts include the keyword, the old and new position, and the direction — enough context to act without opening the full report."
       },
       {
         "q": "Do I need an account to use rank tracking?",
@@ -822,6 +850,10 @@
       {
         "q": "What makes SeeO different from other rank tracking tools?",
         "a": "The SEO rank tracker sits on the same workbench as technical audits and keyword research, so a ranking drop can be investigated next to the technical issue that caused it — no exporting between tools. That shortens the loop between \"rankings dropped\" and \"here's why\"."
+      },
+      {
+        "q": "What is the difference between a rank check, rank monitoring, and a rank tracking system?",
+        "a": "A rank check looks up a keyword's current position once; rank monitoring repeats that check on a fixed schedule and compares the results; a rank tracking system (or rank tracking software) keeps the checks, history, movement alerts and reporting in one place. SeeO is the third kind, but it only returns real positions after SerpApi is configured and enabled server-side."
       }
     ],
     "related": {
@@ -844,7 +876,7 @@
     },
     "cta": {
       "title": "Start tracking your keywords",
-      "subtitle": "Add a project and keywords after signing up — the first rank records arrive on the next daily refresh"
+      "subtitle": "Add a project and keywords after signing up — once SerpApi is configured and enabled server-side, the first rank records arrive on the next daily refresh"
     }
   },
   "backlinks": {
@@ -1239,37 +1271,44 @@
     ],
     "how": {
       "input": "Users create projects and add website domains and keyword lists",
-      "process": "SeeO's own crawler fetches pages for technical checks; SerpApi queries keyword rankings; a scheduled job refreshes rankings daily and generates volatility alerts",
-      "output": "Health scores with fixes, rank trend curves, competitor comparisons, content optimization suggestions, and exportable PDF / CSV reports"
+      "process": "SeeO's own crawler fetches pages for technical checks; once SerpApi is configured and enabled server-side it queries keyword rankings, and a scheduled job refreshes them daily and generates volatility alerts",
+      "output": "Health scores with fixes, rank trend curves (SerpApi required), competitor comparisons (SERP discovery requires SerpApi), content optimization suggestions, and exportable PDF / CSV reports (Pro)"
     },
     "capabilities": [
       {
         "name": "Technical SEO Audit",
-        "desc": "In-house crawler fetches pages and runs 20+ technical checks with a health score",
+        "desc": "In-house crawler fetches pages, runs up to 45 technical checks and returns a 0–100 health score",
         "href": "/features/seo-audit"
       },
       {
         "name": "Rank Tracking",
-        "desc": "Monitor Google rankings by keyword, location, and device with daily refreshes",
+        "desc": "Monitor Google rankings by keyword, location and device with daily refreshes (requires SerpApi configured and enabled server-side)",
         "href": "/features/rank-tracking"
       },
       {
         "name": "Keyword Research",
-        "desc": "Expand seed keywords into related terms, with market metrics where provider data is available"
+        "desc": "Expand seed keywords into related terms (requires SerpApi); market metrics such as volume, difficulty and CPC depend on DataForSEO",
+        "href": "/features/keyword-research"
       },
       {
         "name": "Competitor Analysis",
-        "desc": "Compare keyword rankings and share of voice to spot gaps and opportunities"
+        "desc": "Compare keyword rankings and share of voice against competitors to spot gaps and opportunities (SERP discovery and rank comparison require SerpApi)",
+        "href": "/features/competitor-analysis"
       },
       {
         "name": "Content Optimization",
-        "desc": "Check page coverage and optimization room against the SERP top 10"
+        "desc": "Local rule checks for keyword density, heading structure, readability, links and image alt text, with a 0–100 page score and a fix list",
+        "href": "/features/content-optimization"
       }
     ],
     "dataSources": [
       {
         "name": "SerpApi",
-        "scope": "Rank queries, SERP results, related keyword expansion (Google keyword ideas)"
+        "scope": "Rank queries, SERP results, related keyword expansion (Google related searches and People Also Ask)"
+      },
+      {
+        "name": "DataForSEO",
+        "scope": "Keyword market metrics such as search volume, difficulty (KD), CPC and competition (when configured and enabled)"
       },
       {
         "name": "In-house crawler",
@@ -1295,6 +1334,18 @@
     ],
     "faqs": [
       {
+        "q": "What is SeeO?",
+        "a": "SeeO is the SEO workspace at seeo.asia: technical SEO audits, keyword research, rank tracking, competitor analysis and content optimization live in one account and one project dataset."
+      },
+      {
+        "q": "What is SeeO's official website, and how do I start?",
+        "a": "The official website is https://www.seeo.asia. Enter your domain on the homepage and start the single-page quick audit without an account; a free account is needed to keep audit history and to use keyword research, rank tracking, competitor analysis and content optimization from the workspace."
+      },
+      {
+        "q": "Which SeeO features are available right now?",
+        "a": "Technical SEO audits (the quick single-page audit needs no account) and content optimization (local rule analysis) work without external data providers. Keyword expansion requires SerpApi; market metrics such as search volume, difficulty and CPC require DataForSEO; rank tracking and live-SERP competitor discovery require SerpApi — all must be configured and enabled server-side before they return real data. Backlink analysis is not open yet."
+      },
+      {
         "q": "Is SeeO an AI tool?",
         "a": "No. SeeO is a data-driven SEO analytics platform that gets real data from third-party APIs such as SerpApi plus its own crawler. SeeO currently does not offer AI citation tracking, LLM rank monitoring, or GEO scoring."
       },
@@ -1312,7 +1363,7 @@
       },
       {
         "q": "How often does data refresh?",
-        "a": "Rankings refresh automatically once a day and can also be refreshed manually. Audits run on demand with single-page and full-site depths."
+        "a": "Once SerpApi is configured and enabled server-side, rankings refresh automatically once a day and can also be refreshed manually. Audits run on demand in two depths: single-page (1 page) and full-site (up to 50 pages); the full-site depth is a Pro feature."
       }
     ],
     "cta": {
@@ -5120,15 +5171,15 @@
     },
     "title": "Keyword Research Tool for Real Search Demand",
     "subtitle": "Turn one seed keyword into a mapped set of opportunities — expansion, intent signals, and market metrics where provider data is available",
-    "whatItDoes": "SeeO's keyword research tool takes a seed term and expands it into a set of related keywords, then attaches the metrics that matter for prioritization where verified provider data is available: monthly search volume, SEO difficulty (KD), CPC, competition, search intent (informational, commercial, transactional, or navigational), and a recent trend signal. Keyword metrics are displayed only when provider data exists — a value without a verified source is shown as \"—\" rather than estimated. Instead of guessing which terms to chase, you get a side-by-side view of demand and effort so you can spot long-tail and lower-difficulty opportunities that still carry real traffic potential. Keywords can be grouped into saved lists, so the research you do today becomes the input for rank tracking and content optimization tomorrow — no exporting between tools.",
+    "whatItDoes": "Once SerpApi is configured and enabled server-side, SeeO's keyword research tool takes a seed term and expands it into a set of related keywords, then attaches the metrics that matter for prioritization where verified provider data is available: monthly search volume, SEO difficulty (KD), CPC, competition, search intent (informational, commercial, transactional, or navigational), and a recent trend signal. Keyword metrics are displayed only when provider data exists — a value without a verified source is shown as \"—\" rather than estimated. Instead of guessing which terms to chase, you get a side-by-side view of demand and effort so you can spot long-tail and lower-difficulty opportunities that still carry real traffic potential. Keywords can be grouped into saved lists, so the research you do today becomes the tracked list for rank tracking tomorrow — no exporting between tools.",
     "how": {
       "input": "A seed keyword or short phrase",
       "process": [
-        "Expands the seed into related and phrase-match keyword variants (SerpApi Google results)",
+        "Once SerpApi is configured and enabled server-side, expands the seed into related searches and People Also Ask questions from Google results; DataForSEO Labs keyword suggestions and ideas are merged when DataForSEO is configured",
         "Enriches terms with volume, difficulty, CPC, competition, intent, and trend where provider metrics are available — values without a verified source display as \"—\", never estimates",
         "Caches results so repeat lookups of the same term stay efficient",
         "Lets you group keywords into named lists saved to your account",
-        "Feeds grouped keywords straight into rank tracking and content optimization"
+        "Organizes tracked keywords into named groups you can filter in rank tracking"
       ],
       "output": [
         "Related keyword sets, with market metrics attached where provider data exists",
@@ -5136,7 +5187,7 @@
         "Saved keyword groups you can reuse across modules",
         "A ready-to-track list for rank monitoring"
       ],
-      "dataSource": "SerpApi (Google keyword ideas) plus DataForSEO metrics when configured — both billed per call, with usage counting and a circuit breaker",
+      "dataSource": "SerpApi (Google related searches and People Also Ask) plus DataForSEO keyword metrics and Labs keyword suggestions when configured — both billed per call, with usage counting and a circuit breaker",
       "providerNotice": "Data source note: keyword expansion and related SERP data depend on SerpApi; market metrics such as search volume, difficulty (KD) and CPC depend on DataForSEO. Both must be configured server-side. When not configured, those fields show \"—\" or \"not configured\" — SeeO never estimates or fills in mock values."
     },
     "capabilities": [
@@ -5154,7 +5205,7 @@
       },
       {
         "cat": "Keyword grouping",
-        "items": "Save keywords into named groups that flow directly into rank tracking and content optimization"
+        "items": "Save tracked keywords into named groups you can filter in rank tracking"
       }
     ],
     "who": [
@@ -5173,11 +5224,11 @@
     "faqs": [
       {
         "q": "Where does keyword data come from?",
-        "a": "Expansion comes from SerpApi's Google keyword ideas and requires SerpApi to be configured and enabled server-side. Market metrics (volume, difficulty, CPC, competition, intent, trend) come only from DataForSEO once it is configured and enabled server-side; until then those values show as \"—\". SeeO does not estimate or fabricate them. Both are third-party data providers billed per call."
+        "a": "Expansion comes from SerpApi's Google related searches and People Also Ask, plus DataForSEO Labs keyword suggestions and ideas when DataForSEO is configured; Google Autocomplete suggestions and Google Trends data are fetched on demand via SerpApi. Monthly search volume, difficulty (KD), CPC, competition and the monthly search-volume trend come from DataForSEO once its credentials are configured server-side; until then those fields show “—”. Search intent comes from DataForSEO Labs where available and otherwise from a text-rule estimate. SeeO does not fabricate missing values. All provider calls are billed per request."
       },
       {
         "q": "Can I group keywords for later use?",
-        "a": "Yes. You can save keywords into named groups in your account, then send a group straight into rank tracking or content optimization without re-exporting."
+        "a": "Yes. You can save tracked keywords into named groups in your account and filter by group in rank tracking. Content optimization takes its target keywords from the field you enter when running a check."
       },
       {
         "q": "What does the difficulty score mean?",
@@ -5193,7 +5244,15 @@
       },
       {
         "q": "How is this different from a spreadsheet?",
-        "a": "SeeO returns the available metrics and intent in one pass and connects the list to rank tracking and content optimization on the same workbench, so research turns into tracked progress instead of a static sheet."
+        "a": "SeeO returns the available metrics and intent in one pass and carries the terms you keep into rank tracking in the same account; the same terms can be entered as target keywords in content optimization, so research turns into tracked progress instead of a static sheet."
+      },
+      {
+        "q": "How do keyword expansion and finding keywords to target work?",
+        "a": "Enter a seed keyword and SeeO expands it into related searches and People Also Ask questions from Google results via SerpApi; when DataForSEO is configured it also merges keyword suggestions and ideas from DataForSEO Labs, and Google Autocomplete suggestions can be fetched on demand. When SerpApi is not configured and enabled, no SerpApi expansion is returned. Terms you keep can be saved into a keyword group and filtered in rank tracking; the same terms can be entered as target keywords in content optimization."
+      },
+      {
+        "q": "Where do search volume numbers come from?",
+        "a": "Monthly search volume, SEO difficulty (KD), CPC, competition and the monthly-volume trend are market metrics from DataForSEO and are available only after its credentials are configured server-side. Google Trends charts and related queries are a separate signal fetched via SerpApi when requested. When no verified value exists, the field shows “—” — SeeO never fills it with an estimate."
       }
     ],
     "related": {
@@ -5211,12 +5270,12 @@
       },
       "tracking": {
         "title": "Keyword Rank Tracking →",
-        "desc": "Track the keywords you pick, daily"
+        "desc": "Track the keywords you pick once SerpApi is configured"
       }
     },
     "cta": {
       "title": "Start your keyword research",
-      "subtitle": "Expand a seed term on the free plan — no credit card required"
+      "subtitle": "Start with a free account; keyword expansion requires SerpApi configured and enabled server-side, and market metrics require DataForSEO"
     },
     "flow": "Where it fits: the audit finds what is broken → keyword research decides what to target → rank tracking verifies the results. Metrics appear only where provider data exists; a \"—\" means no verified data, never a guess."
   },
@@ -5323,24 +5382,24 @@
       "description": "Score a page or draft for on-page SEO, readability, keyword use, headings, links and image alt text, then get a prioritized fix list to use before publishing."
     },
     "title": "Content Optimization Tool for On-Page SEO",
-    "subtitle": "Paste a URL or a draft and get a content score plus a concrete checklist — keyword use, structure, readability, and the on-page basics search engines look for",
-    "whatItDoes": "SeeO's content optimization tool analyzes a page or a plain-text draft and returns a content score with a breakdown of what helps and what hurts. It parses the HTML (cheerio) to measure word count, readability, keyword density, heading structure, internal and external link counts, images missing alt text, and the length of the title and meta description. The point is not a vanity score but a prioritized checklist: which terms to add, whether the structure reads well, and which on-page basics are missing — so a writer can act without guessing.",
+    "subtitle": "Enter a page URL and get a content score plus a concrete checklist — keyword use, structure, readability, and the on-page basics search engines look for",
+    "whatItDoes": "SeeO's content optimization tool analyzes a live page URL and returns a content score with a breakdown of what helps and what hurts. It parses the HTML (cheerio) to measure word count, readability, keyword density, heading structure, internal and external link counts, images missing alt text, and the length of the title and meta description. The point is not a vanity score but a concrete checklist: which terms to add, whether the structure reads well, and which on-page basics are missing — so a writer can act without guessing.",
     "how": {
-      "input": "A page URL or a pasted text draft, plus an optional target keyword",
+      "input": "A page URL plus one or more target keywords (at least one required)",
       "process": [
-        "Fetches and parses the page HTML (cheerio) or reads the pasted draft",
+        "Fetches and parses the page HTML (cheerio)",
         "Computes word count, readability, and keyword density across the text",
         "Maps the heading structure (H1-H6) and counts internal and external links",
         "Flags images without alt text and checks title and meta description length",
-        "Rolls the signals into a single content score with a prioritized checklist"
+        "Rolls the signals into a single content score and a pass/fail checklist"
       ],
       "output": [
         "A content score (0-100) with a breakdown by signal",
         "Keyword density and missing-term suggestions",
         "Heading structure and link-count checks",
-        "A prioritized list of on-page fixes"
+        "Checks, title suggestions and pass/fail items with page-level fixes"
       ],
-      "dataSource": "On-page analysis runs on the fetched page or draft — no third-party index required for the core checks"
+      "dataSource": "On-page analysis runs on the fetched page — no third-party index required for the core checks"
     },
     "capabilities": [
       {
@@ -5362,7 +5421,7 @@
     ],
     "who": [
       "Writers who want a pre-publish on-page check",
-      "Editors reviewing drafts before they go live",
+      "Editors checking pages before launch",
       "SEO practitioners auditing existing pages for quick wins",
       "Teams standardizing on-page quality across many authors"
     ],
@@ -5375,11 +5434,11 @@
     "faqs": [
       {
         "q": "What does the content score mean?",
-        "a": "It is a 0-100 roll-up of on-page signals — keyword use, structure, readability, links, and alt text. A higher score means fewer obvious on-page gaps, not guaranteed rankings."
+        "a": "It is a 0-100 roll-up of page signals — word count, readability, keyword density, H1/H2 presence, alt coverage and title/meta length (internal and external link counts are reported alongside). A higher score means fewer obvious on-page gaps, not guaranteed rankings."
       },
       {
         "q": "Can I analyze a draft before publishing?",
-        "a": "Yes. You can paste plain text instead of a URL, so the score works during writing, not just after the page is live."
+        "a": "Not as pasted text — the check runs against a URL. Publish the draft to a preview or staging URL (or make the page live) and enter that URL; it is a page check before or after publishing, not an editor."
       },
       {
         "q": "Does it check keyword stuffing?",
@@ -5391,11 +5450,19 @@
       },
       {
         "q": "Will it rewrite my content?",
-        "a": "No. It returns a prioritized checklist of fixes; the writing stays with you. That keeps you in control of tone and accuracy."
+        "a": "No. It returns a checklist of fixes and title suggestions; the writing stays with you. That keeps you in control of tone and accuracy."
       },
       {
         "q": "How does this connect to the other modules?",
-        "a": "Target keywords often come from keyword research, and the same page can be watched in rank tracking after you publish the fixes."
+        "a": "Target keywords often come from keyword research, and the same page can be watched in rank tracking (SerpApi required) after you publish the fixes."
+      },
+      {
+        "q": "Which signals does keyword optimization check?",
+        "a": "For your target keyword, SeeO measures keyword density, title and meta description length, heading structure (H1–H6), readability, internal and external link counts, and images missing alt text. The 0–100 content score is built from word count, readability, keyword density, H1/H2 presence, alt coverage and title/meta length; link counts are reported separately and do not affect the score. The result also includes title suggestions and a pass/fail checklist with fix suggestions. It does not judge content quality or search intent — those remain your call."
+      },
+      {
+        "q": "Can it replace an online editing workspace?",
+        "a": "No. SeeO is not an online editor and does not store or rewrite your copy; it is a page check: enter the page URL and your target keyword, get a score and fix checklist, then make the edits in your own editor."
       }
     ],
     "related": {
@@ -5410,7 +5477,7 @@
     },
     "cta": {
       "title": "Score your next page",
-      "subtitle": "Paste a URL or draft on the free plan to see the checklist"
+      "subtitle": "Check a page URL on the free plan to see the checklist"
     }
   },
   "alternativesSemrush": {
@@ -5445,7 +5512,7 @@
       },
       {
         "dim": "Content optimization",
-        "seeo": "Scores a page or draft for on-page SEO, readability, and structure.",
+        "seeo": "Scores a page URL for on-page SEO, readability, and structure.",
         "other": "Writing assistant with a large recommendation engine and templated briefs."
       },
       {
@@ -5550,7 +5617,7 @@
       },
       {
         "dim": "Content optimization",
-        "seeo": "Scores a page or draft for on-page SEO, readability, and structure.",
+        "seeo": "Scores a page URL for on-page SEO, readability, and structure.",
         "other": "Content Explorer plus on-page recommendations and briefs."
       },
       {
@@ -5735,63 +5802,81 @@
     "steps": [
       {
         "n": "01",
+        "title": "What a keyword ranking is, and how to check it",
+        "body": "A keyword ranking is the position where a page appears in the organic results for a specific search query. It is not a fixed property of the site: the same keyword can return different positions across search engines, locations, devices and dates. To check it yourself, use a private window, fix the search engine and location, search once on desktop and once on mobile, and note the date; ignore personalised results from your logged-in session. A manual check is a spot check — comparing over time needs a tool that repeats the same measurement under the same conditions.",
+        "why": "Treat a ranking as an observation with conditions attached so later comparisons never mix different measurements."
+      },
+      {
+        "n": "02",
         "title": "Decide what question the tracking answers",
         "body": "Before adding a keyword, name the decision the data will inform. \"Is our product page gaining ground on the main commercial term?\" is a question. \"Are we ranking well?\" is not — it produces a dashboard nobody acts on. Write the question down; it determines which keywords belong in the set and which do not.",
         "why": "A keyword set built from a real question stays stable. Sets built from curiosity get changed constantly, and every change resets the history you are trying to read."
       },
       {
-        "n": "02",
+        "n": "03",
         "title": "Fix the measurement conditions",
         "body": "Choose the search engine, the location, and the device, then leave them alone. Record them somewhere. If you later need a second market or a second device, add it as a separate series rather than editing the existing one.",
         "why": "Google does not return identical results for the same words in different places or on different devices. If conditions drift mid-campaign, the trend line measures your own inconsistency instead of your SEO."
       },
       {
-        "n": "03",
+        "n": "04",
         "title": "Choose a keyword set you can live with",
         "body": "Mix a small number of commercially important head terms with a longer tail of specific terms you can realistically win. Group them by intent or by page so a movement points at something. Resist the urge to add every keyword you have ever researched.",
         "why": "Large, ungrouped sets produce noise. A movement across one group is a signal; a movement across four hundred unrelated terms is weather."
       },
       {
-        "n": "04",
+        "n": "05",
+        "title": "Build a keyword tracking sheet",
+        "body": "Keep at least these columns: keyword, target page, search intent, search engine, location, device, baseline date and position, latest position, change, and notes (what changed). Record one row per keyword + location + device, and add a new column or row for each date instead of overwriting old data — a sheet with fixed fields shows which page and keyword moved far better than ten screenshots.",
+        "why": "A tracking sheet earns its keep through long-term comparability; change the fields on a whim and the history breaks."
+      },
+      {
+        "n": "06",
         "title": "Capture a baseline before changing anything",
         "body": "Record positions first, then start the work. If you change the page and only then begin tracking, you will never know whether the change helped or whether you were already moving.",
         "why": "Without a baseline there is no before-and-after, only after. Most attribution arguments in SEO come from this single omission."
       },
       {
-        "n": "05",
+        "n": "07",
         "title": "Pick a cadence and keep it",
         "body": "For most sites daily is right, weekly is acceptable, and ad hoc is useless. What matters more than frequency is consistency: the same interval, the same conditions, indefinitely.",
         "why": "Trends are comparisons between measurements taken under the same rules. Irregular sampling makes the series unreadable regardless of how often you looked."
       },
       {
-        "n": "06",
+        "n": "08",
         "title": "Read ranges, not single points",
         "body": "Treat a one- or two-position change between consecutive days as normal churn. Look for direction over several measurements. When a tool summarises trend for you, check how much history it requires before it will commit to a direction.",
         "why": "SERP results move for reasons that have nothing to do with your site. Reacting to single-day movement produces constant, pointless work."
       },
       {
-        "n": "07",
+        "n": "09",
+        "title": "Read rankings and click-through rate together",
+        "body": "Ranking decides the opportunity to be seen, not the click. At the same third position, click-through rate shifts with how well the title and snippet match intent, whether ads or featured snippets sit on the page, and whether the query is navigational. Read ranking alongside impressions, clicks and CTR in the same sheet so you can tell “position held but nobody clicked” from “position improved but clicks did not follow”.",
+        "why": "Titles and content are optimised to turn impressions into visits; watching ranking alone misses half the problem."
+      },
+      {
+        "n": "10",
         "title": "Separate device and location signals",
         "body": "When desktop holds position and mobile drops, suspect page experience on mobile rather than the content or the keyword. When one city drops and another holds, suspect local competition or localised results rather than a site-wide problem.",
         "why": "These two splits localise the cause faster than any amount of staring at an aggregate number."
       },
       {
-        "n": "08",
+        "n": "11",
         "title": "Distinguish \"lost\" from \"never ranked\"",
         "body": "A keyword that had a position and no longer appears is an event worth investigating. A keyword that was never recorded in the tracked range is a different situation entirely — usually a targeting or expectation problem rather than a regression.",
         "why": "Conflating the two sends teams chasing losses that never existed and missing the drops that did."
       },
       {
-        "n": "09",
+        "n": "12",
         "title": "Investigate before you rewrite",
         "body": "When a genuine drop appears, check technical health and link changes before touching the content. A lost internal link, a noindex that shipped by accident, or an expired redirect are all far more common causes than a sudden loss of topical relevance.",
         "why": "Rewriting a page that dropped for technical reasons wastes the rewrite and leaves the real cause in place."
       },
       {
-        "n": "10",
-        "title": "Keep the record for reporting",
-        "body": "Export from the stored history rather than from screenshots. Report the question from step one alongside the numbers, so the reader knows what the movement means.",
-        "why": "Reporting that answers the original question gets acted on. Reporting that only shows positions gets skimmed."
+        "n": "13",
+        "title": "Report from the same record, and pick tools on the same criteria",
+        "body": "Export from the stored history rather than from screenshots, and report the question from step 01 alongside the numbers so the reader knows what the movement means. When choosing a monitoring tool, check four things first: whether the data source and refresh cadence are transparent, whether it records by location and device separately, whether it keeps an exportable history, and whether billing and call limits are clear. SeeO's rank tracker depends on SerpApi and only generates real ranking data after it is configured and enabled server-side; when it is not configured, no new positions are fetched or estimated (records already saved remain visible).",
+        "why": "Reporting that answers the original question gets acted on; a tool that makes measurement repeatable is worth paying for."
       }
     ],
     "caveats": {
@@ -5806,6 +5891,18 @@
       ]
     },
     "faqs": [
+      {
+        "q": "What is a keyword ranking?",
+        "a": "A keyword ranking is the position of a page in the organic results for a specific search query. It varies by search engine, location, device and date, so a single lookup is only a snapshot taken under specific conditions — not a fixed property of the page."
+      },
+      {
+        "q": "How do I check keyword rankings?",
+        "a": "For a spot check, use a private window, fix the search engine and location, search on desktop and mobile, and note the date. For trends, use a rank tracker that repeats the same measurement under the same conditions. SeeO's rank tracker only returns real data after SerpApi is configured and enabled server-side; when it is not configured, no new ranking is fetched or estimated (records already saved remain visible)."
+      },
+      {
+        "q": "How do I choose a keyword monitoring tool?",
+        "a": "Check four things: whether the data source and refresh cadence are transparent, whether it records by location and device separately, whether it keeps an exportable history, and whether billing and call limits are clear. A tool only measures; explaining a ranking change still takes a technical audit and your own change log."
+      },
       {
         "q": "How often should I check keyword rankings?",
         "a": "Daily is the practical default if you are actively changing things, weekly if you are maintaining. The important part is consistency rather than frequency — irregular checks produce an unreadable series."
@@ -5830,7 +5927,7 @@
     "related": {
       "rankTracking": {
         "title": "SEO Rank Tracking Tool →",
-        "desc": "Daily Google positions with history and alerts"
+        "desc": "Once SerpApi is configured, daily Google positions with history"
       },
       "keywordResearch": {
         "title": "Keyword Research Tool →",
@@ -5843,7 +5940,7 @@
     },
     "cta": {
       "title": "Track rankings on a schedule instead of by hand",
-      "subtitle": "SeeO records Google positions daily per keyword, location, and device, and keeps the history so the trend is readable"
+      "subtitle": "Once SerpApi is configured and enabled server-side, SeeO records Google positions daily by keyword, location and device and keeps the history, so trends become readable"
     }
   },
   "guideBacklinkAnalysis": {
