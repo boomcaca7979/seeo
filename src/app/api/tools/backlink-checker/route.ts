@@ -16,6 +16,7 @@
 import { NextResponse } from "next/server";
 import { getClientIp, checkSlidingWindowRateLimit } from "@/lib/rate-limit";
 import { getPublicBacklinkPreview } from "@/lib/seo/public-backlink-service";
+import { BACKLINK_CHECKER_ENABLED } from "@/lib/seo/public-tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,6 +77,10 @@ function fail(code: string, retryAfterSeconds = 0) {
 }
 
 export async function POST(req: Request) {
+  // fail-closed：功能未同时满足「显式开关 + DataForSEO 就绪」时，接口与页面保持一致不可用，
+  // 不进入限流/DB/provider 逻辑（避免页面已停用但 API 仍可被直接调用）。
+  if (!BACKLINK_CHECKER_ENABLED) return fail("CHECKER_UNAVAILABLE");
+
   const ip = getClientIp(req);
 
   // 1) 突发限流（最便宜的一层，先挡住轮询）

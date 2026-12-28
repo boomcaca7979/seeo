@@ -110,6 +110,7 @@ export default async function AlternativesPageContent({
               </tbody>
             </table>
           </div>
+          <p className="mt-3 font-mono text-xs leading-5 text-ink-40">{t("providerNote")}</p>
         </section>
 
         {/* When each fits */}

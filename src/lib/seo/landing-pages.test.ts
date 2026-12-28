@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { LANDING_PAGES, LANDING_PAGE_PATHS, landingPageById, landingPageByPath, landingCopy } from "./landing-pages";
 import { LOCALE_ROUTED_PATHS, isLocaleRoutedPath } from "@/i18n/locale-routed-paths";
+import { PUBLIC_MARKETING_PATHS } from "@/lib/seo/public-metadata";
 import { alternatesFor, hreflangAlternates, localePath, localeUrl, marketingRobots } from "@/i18n/seo";
 import { breadcrumbSchema, faqPageSchema, webPageSchema } from "./schema";
 
@@ -332,9 +333,10 @@ describe("H10 analytics integration", () => {
 // ================= H11：sitemap / indexing =================
 describe("H11 sitemap / indexing readiness", () => {
   it("全部 H 路径都进了 sitemap 的白名单数组", () => {
-    const sitemapSrc = readSource("src/app/sitemap.ts");
+    // sitemap 已由公开营销页统一清单派生（避免多处手写路径清单漂移），
+    // 这里直接断言清单本身包含全部 H 路径。
     for (const p of LANDING_PAGE_PATHS) {
-      expect(sitemapSrc.includes(`"${p}"`), `sitemap 未包含 ${p}`).toBe(true);
+      expect(PUBLIC_MARKETING_PATHS.includes(p), `sitemap 来源清单未包含 ${p}`).toBe(true);
     }
   });
 

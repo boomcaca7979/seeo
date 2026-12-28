@@ -6,6 +6,7 @@
 // 仅在 API Route / Service 中通过 import 调用，确保 DATAFORSEO_LOGIN/PASSWORD 不暴露到前端 bundle
 
 import { currentProviderContext, recordProviderUsage } from "@/lib/observability/provider-usage";
+import { isDataForSeoConfigured } from "./public-tools";
 
 export interface BacklinkSummary {
   total_backlinks: number | null;
@@ -262,10 +263,8 @@ export async function fetchBacklinks(
   };
 }
 
-/** 是否已配置凭证（供路由层提前判断） */
-export function isDataForSeoConfigured(): boolean {
-  return Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD);
-}
+/** 是否已配置凭证（供路由层提前判断）；实现统一在 public-tools.ts，避免两处判定漂移 */
+export { isDataForSeoConfigured };
 
 /**
  * 配置预检：供 service 层在**扣减用户额度之前**调用。

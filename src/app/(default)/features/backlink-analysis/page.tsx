@@ -67,7 +67,7 @@ export default async function BacklinkAnalysisFeaturePage() {
         schema={webPageSchema(
           {
             name: t("title"),
-            description: t("subtitle"),
+            description: BACKLINK_CHECKER_ENABLED ? t("subtitle") : t("unavailableNotice"),
             url: lpath,
           },
           locale
@@ -82,8 +82,13 @@ export default async function BacklinkAnalysisFeaturePage() {
           locale
         )}
       />
-      <JsonLd schema={faqPageSchema(lpath, faqs, locale)} />
-      <JsonLd schema={featureAppSchema("backlinks", lpath, locale)} />
+      {/* 暂缓上线时不为不可用的外链能力声明 FAQPage / SoftwareApplication（与 /tools/backlink-checker 停用态一致） */}
+      {BACKLINK_CHECKER_ENABLED && (
+        <>
+          <JsonLd schema={faqPageSchema(lpath, faqs, locale)} />
+          <JsonLd schema={featureAppSchema("backlinks", lpath, locale)} />
+        </>
+      )}
       <Navbar />
 
       <div className="doc-shell px-6 py-16">
@@ -342,17 +347,20 @@ export default async function BacklinkAnalysisFeaturePage() {
           </Link>
         </div>
 
-        <div className="mt-8 card-a p-6 text-center">
-          <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
-          <div className="flex items-center justify-center gap-3">
-            <Link href="/signup" className="btn-primary inline-block px-6 py-2">
-              {s("cta.signup")}
-            </Link>
-            <Link href={localePath(locale, "/pricing")} className="btn-secondary inline-block px-6 py-2">
-              {s("cta.pricing")}
-            </Link>
+        {/* 停用态不展示「开始使用外链分析」的注册/定价 CTA：能力不可用时不得把它当作可用产品推荐 */}
+        {BACKLINK_CHECKER_ENABLED && (
+          <div className="mt-8 card-a p-6 text-center">
+            <h2 className="font-display text-lg font-semibold text-ink mb-2">{t("cta.title")}</h2>
+            <div className="flex items-center justify-center gap-3">
+              <Link href="/signup" className="btn-primary inline-block px-6 py-2">
+                {s("cta.signup")}
+              </Link>
+              <Link href={localePath(locale, "/pricing")} className="btn-secondary inline-block px-6 py-2">
+                {s("cta.pricing")}
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="border-t border-line">

@@ -5,9 +5,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { defaultLocale, isLocale } from "@/i18n/config";
-import { notFoundPageMetadata } from "@/lib/not-found-meta";
-import { localePath, seoMetadata } from "@/i18n/seo";
+import { isLocale } from "@/i18n/config";
+import { publicPageMetadata } from "@/lib/seo/public-metadata";
+import { localePath } from "@/i18n/seo";
 import { getDefaultPlanInfo } from "@/lib/billing";
 import JsonLd from "@/components/JsonLd";
 import HreflangAlternates from "@/components/HreflangAlternates";
@@ -18,31 +18,11 @@ interface LocalePricingPageProps {
   params: Promise<{ locale: string }>;
 }
 
-const pricingMeta = {
-  en: {
-    title: "SeeO Pricing: Free, Lite & Pro Plans",
-    description:
-      "SeeO pricing: the Free plan is available today. Lite and Pro plan limits are shown for reference; paid checkout is not open yet.",
-    ogAlt: "SeeO Pricing",
-  },
-  zh: {
-    title: "SeeO 定价方案：免费版、Lite 版与专业版套餐额度对比",
-    description:
-      "SeeO 定价方案：免费版当前可正常使用，适合起步验证；Lite 版与专业版解锁更多关键词追踪、技术审计、内容检查与竞品分析额度，专业版另含报告导出能力。付费购买暂未开放，Lite 版与专业版的额度和价格仅作展示参考，敬请大家留意后续公告。",
-    ogAlt: "SeeO 定价",
-  },
-} as const;
-
 export async function generateMetadata({
   params,
 }: LocalePricingPageProps): Promise<Metadata> {
   const { locale } = await params;
-  // 无效 locale 段 → 组件里 notFound()。metadata 必须与 not-found 边界同源，否则 hydration 后
-  // 404 会顶着本页营销标题（客户端 metadata 只认 layout + page，不看 not-found 边界）。
-  if (!isLocale(locale)) return notFoundPageMetadata(defaultLocale);
-  const loc = isLocale(locale) ? locale : "en";
-  const text = pricingMeta[loc];
-  return seoMetadata(loc, "/pricing", text.title, text.description);
+  return publicPageMetadata("/pricing", locale);
 }
 
 export default async function LocalePricingPage({

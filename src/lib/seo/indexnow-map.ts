@@ -10,7 +10,7 @@
 //      两者都在 owner 集合里，因此"只改标题"与"只改正文"都能覆盖。
 //   3. 依赖用**实际 import 闭包**求，不靠人工清单。
 //   4. 共享文件分三档，语义不同（见 SHELL / SEO_SHARED / INFRA_FILES 注释）。
-//   5. messages 按**顶层命名空间**归属，并且必须覆盖全部 36 个 key。
+//   5. messages 按**顶层命名空间**归属，并且必须覆盖全部 38 个 key。
 //
 // 本模块只被 scripts/ 与测试引用；src/app/** 不得 import（有契约测试钉住）。
 
@@ -99,6 +99,8 @@ export const SEO_SHARED_FILES: readonly string[] = [
   "src/components/JsonLd.tsx",
   "src/lib/seo/schema.ts",
   "src/i18n/seo.ts",
+  // BING-SEO-01：所有公开营销页的 metadata 统一入口（改它等于全站 title/description/canonical 变）
+  "src/lib/seo/public-metadata.ts",
 ];
 
 /**
@@ -133,10 +135,33 @@ export const INFRA_FILES: readonly string[] = [
 export const TRIGGER_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // 套餐额度/价格同时驱动 /pricing 的卡片与 JSON-LD Offer
   "src/lib/billing.ts": ["/pricing"],
+  // BING-SEO-01：public-metadata.ts 也 import 了 landing-pages.ts，使后者进入所有页面的
+  // import 闭包；但 landing-pages.ts 的内容/文案只服务 10 个 /seo-issues* 路径，显式收窄。
+  "src/lib/seo/landing-pages.ts": [
+    "/seo-issues",
+    "/seo-issues/duplicate-title-tags",
+    "/seo-issues/missing-canonical",
+    "/seo-issues/pages-not-indexed",
+    "/seo-issues/broken-internal-links",
+    "/seo-issues/sitemap-errors",
+    "/seo-issues/slow-pages",
+    "/seo-issues/thin-content",
+    "/seo-issues/orphan-pages",
+    "/seo-issues/keyword-cannibalization",
+  ],
 };
 
-/** 构建期开关，不是内容；它变化时 Sitemap 集合本身会变，由快照差异覆盖，不需要单独触发 */
-export const NEVER_TRIGGER_FILES: readonly string[] = ["src/lib/seo/public-tools.ts"];
+/**
+ * 不通过 import 闭包触发、而由专门机制处理的文件：
+ *   - public-tools.ts：构建期开关，变化时 Sitemap 集合本身会变，由快照差异覆盖
+ *   - messages/{en,zh}.json：BING-SEO-01 后由 public-metadata.ts 静态 import 而进入全部闭包，
+ *     但语言文件按「顶层命名空间」精确归因（见 urlsForNamespaces），不能再按闭包触发全站
+ */
+export const NEVER_TRIGGER_FILES: readonly string[] = [
+  "src/lib/seo/public-tools.ts",
+  "messages/en.json",
+  "messages/zh.json",
+];
 
 // ===== messages 命名空间归属（36 个顶层 key，全部必须有归属）=====
 
@@ -147,7 +172,13 @@ export const NEVER_TRIGGER_FILES: readonly string[] = ["src/lib/seo/public-tools
  * `getTranslations({ namespace: "x" })` / `namespace="x"`，再人工核对根用法
  * （例如 /pricing 用根 `useTranslations()` 读 `pricing.*`，grep 抓不到，靠 landing 断言补）。
  */
+// ===== messages 命名空间归属（38 个顶层 key，全部必须有归属）=====
+
 export const MESSAGE_NAMESPACE_PATHS: Readonly<Record<string, readonly string[]>> = {
+  // BING-SEO-01：首页与定价页的 title/description 移入 messages（统一入口读取）
+  homePage: ["/"],
+  pricingPage: ["/pricing"],
+
   hero: ["/"],
   features: ["/"],
   homeUseCases: ["/"],

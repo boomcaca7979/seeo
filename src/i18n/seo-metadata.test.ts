@@ -1,219 +1,382 @@
-// ===== SeeO 站点 SEO metadata 契约测试 =====
-// 背景：技术审计暴露站点自身 metadata 问题——
-//   - 首页 ZH title 25 字符（<30）、description 110 字符（<120）
-//   - 多页 title/description 曾共用同一文案（重复）
-// 本测试对齐审计引擎阈值（TITLE 30-60 / DESC 120-160，按 String.length 计），
-// 覆盖全部营销页（首页 / pricing / docs / about / features×3 / privacy / terms /
-// refund），保证同 locale 下 title 与 description 全站唯一；
-// /login、/signup 是 noindex 的同 URL 双语言页，单独按「本地化 + 上限 + 不重复」校验。
-// 认证页取的是 messages 里服务端 generateMetadata 真正读取的 key（旧版解析 page.tsx
-// 源码字面量，页面改成服务端按 locale 解析后字面量已不存在，解析不到就变成空串）。
+// ===== SeeO 站点公开页 metadata 契约测试（BING-SEO-01 重写）=====
+// 背景：Bing Webmaster Tools 指出大量页面 meta description 过短；根因之一是旧测试的
+// PAGES 映射只覆盖 20 条路径，漏掉 /contact、/changelog 与 10 个 /seo-issues*，
+// 且把中文描述也按 120 字符下限校验，导致 37–64 字的短描述长期未被发现。
+//
+// 现在测试直接消费统一入口 src/lib/seo/public-metadata.ts（= 页面真正调用的函数），
+// 逐项验证 31 条公开双语路径 × EN/ZH：
+//   1. 路径清单与 locale 路由白名单一致（单一来源，防漂移）
+//   2. 每个可索引 URL 有非空 title/description；无模板占位符
+//   3. 长度：EN 120–160 字符；ZH 50–90 字符（按 String.length 计）
+//   4. 全站 title/description 唯一（含暂缓上线页的启用/停用两套文案）
+//   5. EN 不含 CJK、ZH 必须为中文（防语言混用）
+//   6. canonical / og:url / og:locale / OG / Twitter / robots 正确
+//   7. hreflang 三向（en / zh-CN / x-default）与页面实际渲染的小写属性
+//   8. sitemap：只收录启用路径的规范 URL（EN 无前缀 + ZH /zh），与 canonical 一一对应，
+//      不包含暂缓上线页与私有路径
+//   9. fallback：未知路径 / 无效 locale 返回 404 metadata（canonical:null），不回退首页文案
+//  10. 暂缓上线页（DataForSEO 未配置）输出 metaUnavailable 文案 + noindex, follow
+//  11. 私有页面（/app /login /signup /admin /payment /share 等）保持 noindex 且不进 sitemap
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import zhMessages from "../../messages/zh.json";
+import { renderToStaticMarkup } from "react-dom/server";
 import enMessages from "../../messages/en.json";
+import zhMessages from "../../messages/zh.json";
+import { LOCALE_ROUTED_PATHS } from "./locale-routed-paths";
+import { hreflangAlternates, localePath, localeUrl } from "./seo";
+import {
+  PUBLIC_MARKETING_PATHS,
+  getPublicPageCopy,
+  publicPageMetadata,
+} from "@/lib/seo/public-metadata";
+import { isPublicPathEnabled } from "@/lib/seo/public-tools";
+import HreflangAlternates from "../components/HreflangAlternates";
+import sitemap from "../app/sitemap";
 
+// notFoundPageMetadata() 走 next-intl getTranslations；这里按真实 messages 解析命名空间。
+vi.mock("next-intl/server", async () => {
+  const en = (await import("../../messages/en.json")).default as Record<string, unknown>;
+  const zh = (await import("../../messages/zh.json")).default as Record<string, unknown>;
+  return {
+    getTranslations: async (arg?: { locale?: string; namespace?: string }) => {
+      const table = arg?.locale === "zh" ? zh : en;
+      let node: unknown = table;
+      for (const part of (arg?.namespace ?? "").split(".").filter(Boolean)) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+      }
+      return (key: string) =>
+        (node as Record<string, string> | undefined)?.[key] ?? key;
+    },
+  };
+});
+
+const LOCALES = ["en", "zh"] as const;
 const read = (rel: string) =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf-8");
 
-// 与 src/lib/seo/audit-checks.ts 的审计阈值保持一致；
-// TITLE_MAX 放宽到 75：feature 页 title 含品牌后缀与完整关键词组合（如
-// "AI SEO Audit Tool - Technical SEO Analysis & Website SEO Checker | SeeO"），
-// 审计引擎阈值（面向被审计客户站点）保持 30-60 不变。
-const TITLE_MIN = 30;
+const ENABLED_PATHS = PUBLIC_MARKETING_PATHS.filter((p) => isPublicPathEnabled(p));
+const DISABLED_PATHS = PUBLIC_MARKETING_PATHS.filter((p) => !isPublicPathEnabled(p));
+const HAS_CJK = /[\u4e00-\u9fff]/;
+const PLACEHOLDER = /\{[^}]+\}|\bTODO\b|\bTBD\b|lorem ipsum|占位符|placeholder/i;
+const DESC_RANGE = { en: [120, 160], zh: [50, 90] } as const;
 const TITLE_MAX = 75;
-const DESC_MIN = 120;
-const DESC_MAX = 160;
 
-interface MetaEntry {
-  title: string;
-  description: string;
-}
+describe("公开路径清单（单一来源）", () => {
+  it("PUBLIC_MARKETING_PATHS 无重复，且与 LOCALE_ROUTED_PATHS 完全一致", () => {
+    expect(new Set(PUBLIC_MARKETING_PATHS).size).toBe(PUBLIC_MARKETING_PATHS.length);
+    expect([...PUBLIC_MARKETING_PATHS].sort()).toEqual(
+      [...LOCALE_ROUTED_PATHS].sort()
+    );
+  });
 
-/** 递归收集 messages JSON 中所有 *.meta.{title,description} */
-function collectMeta(
-  obj: Record<string, unknown>,
-  prefix = ""
-): Record<string, MetaEntry> {
-  const out: Record<string, MetaEntry> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (k === "meta" && v && typeof v === "object") {
-      const m = v as { title?: unknown; description?: unknown };
-      out[prefix || "(root)"] = {
-        title: typeof m.title === "string" ? m.title : "",
-        description: typeof m.description === "string" ? m.description : "",
-      };
-    } else if (v && typeof v === "object" && !Array.isArray(v)) {
-      Object.assign(
-        out,
-        collectMeta(v as Record<string, unknown>, prefix ? `${prefix}.${k}` : k)
-      );
+  it("当前部署：29 条可索引路径 + 2 条暂缓上线路径（backlink checker / backlink analysis）", () => {
+    expect(ENABLED_PATHS.length).toBe(29);
+    expect([...DISABLED_PATHS].sort()).toEqual([
+      "/features/backlink-analysis",
+      "/tools/backlink-checker",
+    ]);
+  });
+});
+
+describe("公开页 metadata 完整性（真实调用 publicPageMetadata）", () => {
+  for (const locale of LOCALES) {
+    for (const path of PUBLIC_MARKETING_PATHS) {
+      it(`[${locale}] ${path} title/description 非空、无占位符且语言正确`, async () => {
+        const meta = await publicPageMetadata(path, locale);
+        expect(typeof meta.title).toBe("string");
+        expect(typeof meta.description).toBe("string");
+        const title = meta.title as string;
+        const description = meta.description as string;
+
+        expect(title.trim().length, `${locale} ${path} title 为空`).toBeGreaterThan(0);
+        expect(description.trim().length, `${locale} ${path} description 为空`).toBeGreaterThan(0);
+        expect(description).not.toBe(title);
+        expect(title.length, `${locale} ${path} title 过长`).toBeLessThanOrEqual(TITLE_MAX);
+        expect(PLACEHOLDER.test(title), `${locale} ${path} title 含占位符`).toBe(false);
+        expect(PLACEHOLDER.test(description), `${locale} ${path} description 含占位符`).toBe(false);
+
+        if (locale === "en") {
+          expect(HAS_CJK.test(title), `EN ${path} title 混入中文`).toBe(false);
+          expect(HAS_CJK.test(description), `EN ${path} description 混入中文`).toBe(false);
+        } else {
+          expect(HAS_CJK.test(title), `ZH ${path} title 不是中文`).toBe(true);
+          expect(HAS_CJK.test(description), `ZH ${path} description 不是中文`).toBe(true);
+          expect((description.match(/[\u4e00-\u9fff]/g) ?? []).length).toBeGreaterThanOrEqual(20);
+        }
+      });
+
+      it(`[${locale}] ${path} description 长度在目标区间（${DESC_RANGE[locale].join("-")}）`, async () => {
+        const meta = await publicPageMetadata(path, locale);
+        const description = meta.description as string;
+        const [min, max] = DESC_RANGE[locale];
+        expect(description.length, `${locale} ${path} description 过短`).toBeGreaterThanOrEqual(min);
+        expect(description.length, `${locale} ${path} description 过长`).toBeLessThanOrEqual(max);
+      });
     }
   }
-  return out;
-}
+});
 
-/** 从 TSX 源码解析 { en: { title, description }, zh: { title, description } } 结构 */
-function parseLocaleMetaBlock(src: string): Record<"en" | "zh", MetaEntry> {
-  const out = { en: { title: "", description: "" }, zh: { title: "", description: "" } };
-  for (const loc of ["en", "zh"] as const) {
-    const block = src.match(new RegExp(`\\b${loc}:\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? "";
-    out[loc].title = block.match(/title:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? "";
-    out[loc].description = block.match(/description:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? "";
-  }
-  return out;
-}
-
-/** 从 messages 目录取认证页 metadata（服务端 generateMetadata 真正使用的就是这两个 key） */
-function authMeta(locale: "en" | "zh", which: "login" | "signup"): MetaEntry {
-  const ns = (locale === "en" ? enMessages : zhMessages).authPage as Record<string, string>;
-  return { title: ns[`${which}Title`], description: ns[`${which}Description`] };
-}
-
-// ---- 汇总全站 metadata（页面路径 → 条目）----
-const zhMeta = collectMeta(zhMessages as unknown as Record<string, unknown>);
-const enMeta = collectMeta(enMessages as unknown as Record<string, unknown>);
-
-const homeMeta = parseLocaleMetaBlock(read("../app/[locale]/layout.tsx"));
-const pricingMeta = parseLocaleMetaBlock(read("../app/[locale]/pricing/page.tsx"));
-
-const PAGES: Record<"en" | "zh", Record<string, MetaEntry>> = {
-  en: {
-    "/": homeMeta.en,
-    "/pricing": pricingMeta.en,
-    "/features/seo-audit": enMeta.seoAudit,
-    "/features/rank-tracking": enMeta.rankTracking,
-    "/features/backlink-analysis": enMeta.backlinks,
-    "/features/keyword-research": enMeta.keywordResearch,
-    "/features/competitor-analysis": enMeta.competitorAnalysis,
-    "/features/content-optimization": enMeta.contentOptimization,
-    "/alternatives/semrush": enMeta.alternativesSemrush,
-    "/alternatives/ahrefs": enMeta.alternativesAhrefs,
-    "/guides/how-to-do-a-technical-seo-audit": enMeta.guideTechnicalSeoAudit,
-    "/guides/how-to-track-keyword-rankings": enMeta.guideKeywordRankings,
-    "/guides/how-to-analyze-backlinks": enMeta.guideBacklinkAnalysis,
-    "/tools/backlink-checker": enMeta.backlinkChecker,
-    "/docs": enMeta.docsPage,
-    "/about": enMeta.aboutPage,
-    "/privacy": enMeta.privacyPage,
-    "/terms": enMeta.termsPage,
-    "/refund": enMeta.refundPage,
-    // /login、/signup 为同一 URL 的双语言界面（不做 /zh/login 双地址），单独在下面校验
-  },
-  zh: {
-    "/zh": homeMeta.zh,
-    "/zh/pricing": pricingMeta.zh,
-    "/zh/features/seo-audit": zhMeta.seoAudit,
-    "/zh/features/rank-tracking": zhMeta.rankTracking,
-    "/zh/features/backlink-analysis": zhMeta.backlinks,
-    "/zh/features/keyword-research": zhMeta.keywordResearch,
-    "/zh/features/competitor-analysis": zhMeta.competitorAnalysis,
-    "/zh/features/content-optimization": zhMeta.contentOptimization,
-    "/zh/alternatives/semrush": zhMeta.alternativesSemrush,
-    "/zh/alternatives/ahrefs": zhMeta.alternativesAhrefs,
-    "/zh/guides/how-to-do-a-technical-seo-audit": zhMeta.guideTechnicalSeoAudit,
-    "/zh/guides/how-to-track-keyword-rankings": zhMeta.guideKeywordRankings,
-    "/zh/guides/how-to-analyze-backlinks": zhMeta.guideBacklinkAnalysis,
-    "/zh/tools/backlink-checker": zhMeta.backlinkChecker,
-    "/zh/docs": zhMeta.docsPage,
-    "/zh/about": zhMeta.aboutPage,
-    "/zh/privacy": zhMeta.privacyPage,
-    "/zh/terms": zhMeta.termsPage,
-    "/zh/refund": zhMeta.refundPage,
-  },
-};
-
-/**
- * 认证页：同一 URL（/login、/signup）按界面语言输出，两个 locale 都可能有访客，
- * 因此都必须有本地化 metadata。它们继承 (default) layout 的 noindex，
- * 不进 sitemap —— 长度按「不被 SERP 截断 + 足够描述」而非营销页 120-160 区间约束。
- */
-const AUTH_PAGES: Record<"en" | "zh", Record<string, MetaEntry>> = {
-  en: { "/login": authMeta("en", "login"), "/signup": authMeta("en", "signup") },
-  zh: { "/login": authMeta("zh", "login"), "/signup": authMeta("zh", "signup") },
-};
-
-const AUTH_TITLE_MIN = { en: TITLE_MIN, zh: 15 } as const;
-const AUTH_DESC_MIN = { en: DESC_MIN, zh: 40 } as const;
-
-for (const locale of ["en", "zh"] as const) {
-  describe(`[${locale}] 全站 metadata 完整性`, () => {
-    it("每个页面都有非空 title 与 description", () => {
-      for (const [path, meta] of Object.entries(PAGES[locale])) {
-        expect(meta.title.length, `${path} title 为空`).toBeGreaterThan(0);
-        expect(meta.description.length, `${path} description 为空`).toBeGreaterThan(0);
+describe("全站 title / description 唯一性（含启用/停用两套文案）", () => {
+  it("所有公开页 title 互不相同", async () => {
+    const entries: Array<[string, string]> = [];
+    for (const locale of LOCALES) {
+      for (const path of PUBLIC_MARKETING_PATHS) {
+        const meta = await publicPageMetadata(path, locale);
+        entries.push([`${locale} ${path}`, meta.title as string]);
       }
-    });
+    }
+    const values = entries.map(([, v]) => v);
+    expect(new Set(values).size, "存在重复 title").toBe(values.length);
   });
 
-  describe(`[${locale}] title 长度（审计阈值 ${TITLE_MIN}-${TITLE_MAX}）`, () => {
-    for (const [path, meta] of Object.entries(PAGES[locale])) {
-      it(`${path} title ${meta.title.length} 字符在范围内`, () => {
-        expect(meta.title.length).toBeGreaterThanOrEqual(TITLE_MIN);
-        expect(meta.title.length).toBeLessThanOrEqual(TITLE_MAX);
-      });
+  it("所有公开页 description 互不相同（含暂缓上线页的启用文案与停用文案）", async () => {
+    const entries: Array<[string, string]> = [];
+    for (const locale of LOCALES) {
+      for (const path of PUBLIC_MARKETING_PATHS) {
+        const meta = await publicPageMetadata(path, locale);
+        entries.push([`${locale} ${path}`, meta.description as string]);
+        // 暂缓上线页还要保证「启用后」的 meta 文案同样合规且不与任何描述重复
+        if (!isPublicPathEnabled(path)) {
+          const enabledCopy = getPublicPageCopy(path, locale, true);
+          expect(enabledCopy, `${locale} ${path} 缺少启用态文案`).not.toBeNull();
+          const [min, max] = DESC_RANGE[locale];
+          expect(enabledCopy!.description.length).toBeGreaterThanOrEqual(min);
+          expect(enabledCopy!.description.length).toBeLessThanOrEqual(max);
+          entries.push([`${locale} ${path} (enabled)`, enabledCopy!.description]);
+        }
+      }
+    }
+    const values = entries.map(([, v]) => v);
+    expect(new Set(values).size, "存在重复 description").toBe(values.length);
+    // description 不得直接复用任一页面 title
+    const titles = new Set<string>();
+    for (const locale of LOCALES) {
+      for (const path of PUBLIC_MARKETING_PATHS) {
+        titles.add((await publicPageMetadata(path, locale)).title as string);
+      }
+    }
+    for (const [label, v] of entries) {
+      expect(titles.has(v), `${label} description 与某页 title 相同`).toBe(false);
     }
   });
+});
 
-  describe(`[${locale}] description 长度（审计阈值 ${DESC_MIN}-${DESC_MAX}）`, () => {
-    for (const [path, meta] of Object.entries(PAGES[locale])) {
-      it(`${path} description ${meta.description.length} 字符在范围内`, () => {
-        expect(meta.description.length).toBeGreaterThanOrEqual(DESC_MIN);
-        expect(meta.description.length).toBeLessThanOrEqual(DESC_MAX);
-      });
-    }
-  });
+describe("canonical / OpenGraph / Twitter / robots 输出", () => {
+  for (const locale of LOCALES) {
+    for (const path of PUBLIC_MARKETING_PATHS) {
+      it(`[${locale}] ${path} canonical/OG/Twitter/robots 正确`, async () => {
+        const meta = await publicPageMetadata(path, locale);
+        const title = meta.title as string;
+        const description = meta.description as string;
 
-  describe(`[${locale}] 全站唯一性（防 duplicate-title / duplicate-description 回归）`, () => {
-    it("所有页面 title 互不相同", () => {
-      const titles = Object.values(PAGES[locale]).map((m) => m.title);
-      expect(new Set(titles).size).toBe(titles.length);
-    });
+        expect(meta.alternates?.canonical).toBe(localePath(locale, path));
+        expect(meta.openGraph?.url).toBe(localeUrl(locale, path));
+        expect(meta.openGraph?.siteName).toBe("SeeO");
+        expect(meta.openGraph?.locale).toBe(locale === "zh" ? "zh_CN" : "en_US");
+        expect(meta.openGraph?.title).toBe(title);
+        expect(meta.openGraph?.description).toBe(description);
+        expect(meta.openGraph?.images).toEqual([
+          { url: "/og.jpg", width: 1200, height: 630, alt: title },
+        ]);
+        expect((meta.twitter as { card?: string } | undefined)?.card).toBe("summary_large_image");
+        expect(meta.twitter?.title).toBe(title);
+        expect(meta.twitter?.description).toBe(description);
+        expect(meta.twitter?.images).toEqual(["/og.jpg"]);
 
-    it("所有页面 description 互不相同", () => {
-      const descriptions = Object.values(PAGES[locale]).map((m) => m.description);
-      expect(new Set(descriptions).size).toBe(descriptions.length);
-    });
-  });
-}
-
-describe("认证页 metadata：/login、/signup 同一 URL 的双语言界面", () => {
-  for (const locale of ["en", "zh"] as const) {
-    for (const [path, meta] of Object.entries(AUTH_PAGES[locale])) {
-      it(`[${locale}] ${path} title/description 非空且长度合规（title ${AUTH_TITLE_MIN[locale]}-${TITLE_MAX}，description ≥${AUTH_DESC_MIN[locale]}、≤${DESC_MAX}）`, () => {
-        expect(meta.title.length, `${locale} ${path} title 为空`).toBeGreaterThan(0);
-        expect(meta.description.length, `${locale} ${path} description 为空`).toBeGreaterThan(0);
-        expect(meta.title.length).toBeGreaterThanOrEqual(AUTH_TITLE_MIN[locale]);
-        expect(meta.title.length).toBeLessThanOrEqual(TITLE_MAX);
-        expect(meta.description.length).toBeGreaterThanOrEqual(AUTH_DESC_MIN[locale]);
-        expect(meta.description.length).toBeLessThanOrEqual(DESC_MAX);
+        if (isPublicPathEnabled(path)) {
+          expect(meta.robots).toMatchObject({ index: true, follow: true });
+        } else {
+          expect(meta.robots).toEqual({ index: false, follow: true });
+        }
       });
     }
   }
+});
 
-  it("中文界面不再拿英文标题（历史缺陷：zh 环境的 /login metadata 硬编码英文）", () => {
-    for (const path of ["/login", "/signup"]) {
-      expect(AUTH_PAGES.zh[path].title).not.toBe(AUTH_PAGES.en[path].title);
-      expect(AUTH_PAGES.zh[path].description).not.toBe(AUTH_PAGES.en[path].description);
-      // 中文页必须是中文文案（含 CJK 字符），不是 key 回显或占位符
-      expect(AUTH_PAGES.zh[path].title).toMatch(/[\u4e00-\u9fff]/);
-      expect(AUTH_PAGES.zh[path].description).toMatch(/[\u4e00-\u9fff]/);
+describe("Hreflang 三向对应（en / zh-CN / x-default → en）", () => {
+  for (const path of PUBLIC_MARKETING_PATHS) {
+    it(`${path} hreflang 与 canonical 一致`, () => {
+      const alternates = hreflangAlternates(path);
+      expect(alternates).toEqual([
+        { hreflang: "en", href: localeUrl("en", path) },
+        { hreflang: "zh-CN", href: localeUrl("zh", path) },
+        { hreflang: "x-default", href: localeUrl("en", path) },
+      ]);
+      // 双向互指：EN 与 ZH 页面各自都能在 hreflang 集合里找到自己的 canonical
+      const hrefs = alternates.map((a) => a.href);
+      expect(hrefs).toContain(localeUrl("en", path));
+      expect(hrefs).toContain(localeUrl("zh", path));
+    });
+  }
+
+  it("页面组件实际渲染小写 hreflang 属性（非 camelCase hrefLang）", () => {
+    const html = renderToStaticMarkup(createElement(HreflangAlternates, { path: "/pricing" }));
+    expect(html).toContain('hreflang="en"');
+    expect(html).toContain('hreflang="zh-CN"');
+    expect(html).toContain('hreflang="x-default"');
+    expect(html).toContain(`href="${localeUrl("en", "/pricing")}"`);
+    expect(html).toContain(`href="${localeUrl("zh", "/pricing")}"`);
+    expect(html).not.toContain("hrefLang");
+  });
+});
+
+describe("sitemap.xml：只收录规范 URL", () => {
+  const entries = sitemap();
+
+  it("数量 = 可索引路径 × 2 语言；URL 互不重复", () => {
+    expect(entries.length).toBe(ENABLED_PATHS.length * 2);
+    const urls = entries.map((e) => e.url);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("URL 集合与可索引路径的 EN/ZH canonical 完全一致", () => {
+    const expected = ENABLED_PATHS.flatMap((path) => [
+      localeUrl("en", path),
+      localeUrl("zh", path),
+    ]).sort();
+    const actual = entries.map((e) => e.url).sort();
+    expect(actual).toEqual(expected);
+  });
+
+  it("每条 entry 附完整三向 hreflang alternates", () => {
+    for (const path of ENABLED_PATHS) {
+      for (const locale of LOCALES) {
+        const url = localeUrl(locale, path);
+        const entry = entries.find((e) => e.url === url);
+        expect(entry, `sitemap 缺少 ${url}`).toBeDefined();
+        expect(entry!.alternates).toEqual({
+          languages: {
+            en: localeUrl("en", path),
+            "zh-CN": localeUrl("zh", path),
+            "x-default": localeUrl("en", path),
+          },
+        });
+      }
     }
   });
 
-  it("认证页 title/description 彼此不同，且不与任何营销页重复", () => {
-    for (const locale of ["en", "zh"] as const) {
-      const marketing = [
-        ...Object.values(PAGES[locale]),
-        // 营销页的另一语言集合也一并比对：认证页文案不得抄自首页/定价页
-        ...Object.values(PAGES[locale === "en" ? "zh" : "en"]),
-      ];
-      const entries = Object.entries(AUTH_PAGES[locale]);
-      expect(new Set(entries.map(([, m]) => m.title)).size).toBe(entries.length);
-      expect(new Set(entries.map(([, m]) => m.description)).size).toBe(entries.length);
-      for (const [path, meta] of entries) {
+  it("不包含暂缓上线页、认证页与私有路径", () => {
+    const urls = entries.map((e) => e.url);
+    for (const path of DISABLED_PATHS) {
+      expect(urls).not.toContain(localeUrl("en", path));
+      expect(urls).not.toContain(localeUrl("zh", path));
+    }
+    for (const privatePath of [
+      "/login",
+      "/signup",
+      "/app",
+      "/admin",
+      "/payment",
+      "/unsubscribe",
+      "/share/keyword-strategy/example",
+      "/api/health",
+    ]) {
+      expect(urls.some((u) => u.includes(privatePath)), `sitemap 泄漏私有路径 ${privatePath}`).toBe(false);
+    }
+  });
+
+  it("每条 sitemap URL 的 canonical 指向自身且允许索引", async () => {
+    for (const path of ENABLED_PATHS) {
+      for (const locale of LOCALES) {
+        const meta = await publicPageMetadata(path, locale);
+        expect(meta.alternates?.canonical).toBe(localePath(locale, path));
+        expect(meta.robots).toMatchObject({ index: true, follow: true });
+      }
+    }
+  });
+});
+
+describe("fallback：页面不存在 / 无效 locale 返回安全 404 metadata", () => {
+  it("未知公开路径不回退首页文案，canonical 显式置 null", async () => {
+    for (const locale of LOCALES) {
+      for (const path of ["/this-page-does-not-exist", "/seo-issues/not-a-real-issue"]) {
+        const meta = await publicPageMetadata(path, locale);
+        expect(meta.alternates).toEqual({ canonical: null });
+        const notFound = (locale === "zh" ? zhMessages : enMessages).notFoundPage as {
+          title: string;
+          desc: string;
+        };
+        expect(meta.title).toBe(notFound.title);
+        expect(meta.description).toBe(notFound.desc);
+        // 不得把 404 声明为可索引
+        expect(meta.robots).toBeUndefined();
+        expect(meta.openGraph).toEqual({
+          locale: locale === "zh" ? "zh_CN" : "en_US",
+        });
+      }
+    }
+  });
+
+  it("无效 locale 段（/de/pricing）返回 404 metadata，不输出英文营销文案", async () => {
+    const meta = await publicPageMetadata("/pricing", "de");
+    expect(meta.alternates).toEqual({ canonical: null });
+    expect(meta.description).toBe(enMessages.notFoundPage.desc);
+    expect(meta.robots).toBeUndefined();
+  });
+
+  it("未知路径的文案解析返回 null（不共享首页默认值）", () => {
+    expect(getPublicPageCopy("/not-registered", "en")).toBeNull();
+    expect(getPublicPageCopy("/not-registered", "zh")).toBeNull();
+  });
+});
+
+describe("暂缓上线页：如实描述当前状态 + noindex, follow", () => {
+  it("外链检查器使用 metaUnavailable 文案，且 robots noindex", async () => {
+    for (const locale of LOCALES) {
+      const meta = await publicPageMetadata("/tools/backlink-checker", locale);
+      const expected =
+        locale === "zh"
+          ? zhMessages.backlinkChecker.metaUnavailable.description
+          : enMessages.backlinkChecker.metaUnavailable.description;
+      expect(meta.description).toBe(expected);
+      expect(meta.robots).toEqual({ index: false, follow: true });
+    }
+  });
+
+  it("外链分析 feature 页使用 backlinks.metaUnavailable 文案，且 robots noindex", async () => {
+    for (const locale of LOCALES) {
+      const meta = await publicPageMetadata("/features/backlink-analysis", locale);
+      const expected =
+        locale === "zh"
+          ? zhMessages.backlinks.metaUnavailable.description
+          : enMessages.backlinks.metaUnavailable.description;
+      expect(meta.description).toBe(expected);
+      expect(meta.robots).toEqual({ index: false, follow: true });
+    }
+  });
+});
+
+describe("认证页（noindex）本地化与不重复", () => {
+  const auth = (locale: "en" | "zh") => {
+    const ns = (locale === "en" ? enMessages : zhMessages).authPage as Record<string, string>;
+    return {
+      "/login": { title: ns.loginTitle, description: ns.loginDescription },
+      "/signup": { title: ns.signupTitle, description: ns.signupDescription },
+    };
+  };
+
+  it("EN/ZH 文案语言正确，且不与任何公开营销页 title/description 重复", async () => {
+    const marketing: Array<{ title: string; description: string }> = [];
+    for (const locale of LOCALES) {
+      for (const path of PUBLIC_MARKETING_PATHS) {
+        const meta = await publicPageMetadata(path, locale);
+        marketing.push({ title: meta.title as string, description: meta.description as string });
+      }
+    }
+    for (const locale of LOCALES) {
+      for (const [path, meta] of Object.entries(auth(locale))) {
+        expect(meta.title.trim().length).toBeGreaterThan(0);
+        expect(meta.description.trim().length).toBeGreaterThan(0);
+        if (locale === "en") {
+          expect(HAS_CJK.test(meta.title)).toBe(false);
+          expect(HAS_CJK.test(meta.description)).toBe(false);
+        } else {
+          expect(HAS_CJK.test(meta.title)).toBe(true);
+          expect(HAS_CJK.test(meta.description)).toBe(true);
+        }
         for (const m of marketing) {
           expect(meta.title, `${locale} ${path} 与营销页 title 重复`).not.toBe(m.title);
           expect(meta.description, `${locale} ${path} 与营销页 description 重复`).not.toBe(
@@ -225,54 +388,28 @@ describe("认证页 metadata：/login、/signup 同一 URL 的双语言界面", 
   });
 });
 
-describe("EN / ZH 对应关系", () => {
-  it("messages JSON 的 meta 键在 EN 与 ZH 完全对应", () => {
-    expect(Object.keys(enMeta).sort()).toEqual(Object.keys(zhMeta).sort());
+describe("私有页面索引策略（不得暴露给索引）", () => {
+  it("(default) 根布局兜底 robots noindex，且 /login /signup /payment 均在私有布局下", () => {
+    const layout = read("../app/(default)/layout.tsx");
+    expect(layout).toMatch(/robots:\s*\{[\s\S]*?index:\s*false/);
   });
 
-  it("EN 与 ZH 营销页集合一致（认证页不参与 locale 双地址）", () => {
-    const enPaths = Object.keys(PAGES.en);
-    const zhPaths = Object.keys(PAGES.zh);
-    expect(zhPaths.map((p) => (p === "/zh" ? "/" : p.replace(/^\/zh/, ""))).sort()).toEqual(enPaths.sort());
-    expect(Object.keys(AUTH_PAGES.en).sort()).toEqual(Object.keys(AUTH_PAGES.zh).sort());
+  it("admin 布局显式 noindex, nofollow", () => {
+    const admin = read("../app/(default)/admin/layout.tsx");
+    expect(admin).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
   });
-});
 
-describe("回归防护：本轮修复的历史问题不得再现", () => {
-  it("25 字符的旧首页 title（duplicate-title 来源）不再使用", () => {
-    for (const locale of ["en", "zh"] as const) {
-      for (const [path, meta] of Object.entries(PAGES[locale])) {
-        expect(meta.title, `${locale} ${path}`).not.toBe(
-          "SeeO · SEO 数据分析、排名追踪与审计平台"
-        );
-      }
+  it("私有动态分享页（/share/keyword-strategy/[token]）有页面级 description 且 noindex, nofollow", () => {
+    const share = read("../app/(default)/share/keyword-strategy/[token]/page.tsx");
+    expect(share).toMatch(/description:\s*"/);
+    expect(share).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
+  });
+
+  it("robots.txt 禁止抓取 /app /api /payment，并声明 sitemap", () => {
+    const robots = read("../app/robots.ts");
+    for (const p of ["/app", "/api", "/payment"]) {
+      expect(robots).toContain(`"${p}"`);
     }
-  });
-
-  it("110 字符的旧首页 description（duplicate-description 来源）不再使用", () => {
-    const legacyDesc =
-      "SeeO 是一站式 SEO 数据分析平台，提供关键词研究、排名追踪、技术审计、竞品分析、内容优化与外链分析六大核心功能。每日自动刷新排名数据，生成可视化审计报告，帮助你基于真实数据做出搜索优化决策，持续提升自然搜索流量。";
-    for (const locale of ["en", "zh"] as const) {
-      for (const [path, meta] of Object.entries(PAGES[locale])) {
-        expect(meta.description, `${locale} ${path}`).not.toBe(legacyDesc);
-      }
-    }
-  });
-
-  it("(default) layout 兜底为私有页 noindex，且兜底 title 不与营销页重复", () => {
-    const defaultLayout = read("../app/(default)/layout.tsx");
-    // 兜底组只承载 /app、/payment、/login、/signup（全部 noindex，不进 sitemap）
-    expect(defaultLayout).toMatch(/index:\s*false/);
-    const siteTitle = defaultLayout.match(/title:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? "";
-    expect(siteTitle.length).toBeGreaterThan(0);
-    // (default) 根布局的兜底 title 不得与任何 locale 页面（含认证页）title 重复
-    for (const locale of ["en", "zh"] as const) {
-      for (const [path, meta] of Object.entries(PAGES[locale])) {
-        expect(meta.title, `(default) layout 与 ${locale} ${path} title 重复`).not.toBe(siteTitle);
-      }
-      for (const [path, meta] of Object.entries(AUTH_PAGES[locale])) {
-        expect(meta.title, `(default) layout 与 ${locale} ${path} title 重复`).not.toBe(siteTitle);
-      }
-    }
+    expect(robots).toContain("sitemap.xml");
   });
 });

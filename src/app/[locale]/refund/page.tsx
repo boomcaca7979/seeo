@@ -4,10 +4,9 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { defaultLocale, isLocale } from "@/i18n/config";
-import { notFoundPageMetadata } from "@/lib/not-found-meta";
-import { seoMetadata } from "@/i18n/seo";
+import { setRequestLocale } from "next-intl/server";
+import { isLocale } from "@/i18n/config";
+import { publicPageMetadata } from "@/lib/seo/public-metadata";
 import HreflangAlternates from "@/components/HreflangAlternates";
 import RefundPage from "../../(default)/refund/page";
 
@@ -19,16 +18,7 @@ export async function generateMetadata({
   params,
 }: LocaleRefundPageProps): Promise<Metadata> {
   const { locale } = await params;
-  // 无效 locale 段 → 组件里 notFound()。metadata 必须与 not-found 边界同源，否则 hydration 后
-  // 404 会顶着本页营销标题（客户端 metadata 只认 layout + page，不看 not-found 边界）。
-  if (!isLocale(locale)) return notFoundPageMetadata(defaultLocale);
-  const loc = isLocale(locale) ? locale : "en";
-  const t = await getTranslations({ locale: loc, namespace: "refundPage.meta" });
-  return {
-    title: t("title"),
-    description: t("description"),
-    ...seoMetadata(loc, "/refund", t("title"), t("description")),
-  };
+  return publicPageMetadata("/refund", locale);
 }
 
 export default async function LocaleRefundPage({

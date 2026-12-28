@@ -111,7 +111,7 @@ const FEATURE_APP_TEXT = {
     en: {
       name: "SeeO SEO Audit Tool",
       description:
-        "AI SEO audit tool that crawls your site, runs 20+ technical checks, and generates a prioritized SEO audit report with a 0-100 health score.",
+        "SEO audit tool that crawls your site with SeeO's own crawler, runs 20+ technical checks per page, and generates a prioritized SEO audit report with a 0-100 health score. Checks are deterministic — no external AI provider is involved.",
     },
     zh: {
       name: "SeeO SEO 审计工具",
@@ -123,12 +123,12 @@ const FEATURE_APP_TEXT = {
     en: {
       name: "SeeO Rank Tracker",
       description:
-        "SEO rank tracker with daily keyword rank tracking by keyword, location, and device — SERP positions, ranking history, and volatility alerts.",
+        "SEO rank tracker with daily keyword rank tracking by keyword, location, and device — SERP positions, ranking history, and volatility alerts. Requires SerpApi to be configured and enabled server-side; no ranking data is returned until then.",
     },
     zh: {
       name: "SeeO 排名追踪器",
       description:
-        "SeeO 排名追踪器：按关键词、地区与设备每日追踪 Google 排名，记录排名历史并在排名波动时自动提醒。",
+        "SeeO 排名追踪器：按关键词、地区与设备每日追踪 Google 排名，记录排名历史并在排名波动时自动提醒。需在服务端配置并启用 SerpApi；未配置时不返回任何排名数据。",
     },
   },
   backlinks: {
@@ -147,24 +147,24 @@ const FEATURE_APP_TEXT = {
     en: {
       name: "SeeO Keyword Research Tool",
       description:
-        "Keyword research tool that expands a seed term into related keywords and returns search volume, SEO difficulty, CPC, competition, search intent, and trend for each term.",
+        "Keyword research tool that expands a seed term into related keywords and returns search volume, SEO difficulty, CPC, competition, search intent, and trend for each term. Market metrics require DataForSEO to be configured and enabled server-side; until then they are unavailable rather than estimated.",
     },
     zh: {
       name: "SeeO 关键词研究工具",
       description:
-        "SeeO 关键词研究工具：从一个种子词扩展出相关关键词，并返回每个词的搜索量、SEO 难度、CPC、竞争度、搜索意图与趋势。",
+        "SeeO 关键词研究工具：从一个种子词扩展出相关关键词，并返回每个词的搜索量、SEO 难度、CPC、竞争度、搜索意图与趋势。搜索量、难度、CPC 等市场指标需在服务端配置并启用 DataForSEO；未配置时不提供这些指标，也不做估算。",
     },
   },
   competitorAnalysis: {
     en: {
       name: "SeeO Competitor Analysis Tool",
       description:
-        "Competitor analysis tool that discovers who ranks for your keywords, then shows the keyword gap and shared versus unique terms between your site and a rival.",
+        "Competitor analysis tool that discovers who ranks for your keywords, then shows the keyword gap and shared versus unique terms between your site and a rival. SERP discovery requires SerpApi to be configured and enabled server-side; without it only manual competitor domains are available.",
     },
     zh: {
       name: "SeeO 竞品分析工具",
       description:
-        "SeeO 竞品分析工具：发现与你在同一批关键词上竞争的域名，并对比你与竞品之间的关键词差距、共同词与独占词。",
+        "SeeO 竞品分析工具：发现与你在同一批关键词上竞争的域名，并对比你与竞品之间的关键词差距、共同词与独占词。SERP 竞品发现需在服务端配置并启用 SerpApi；未配置时仅可手动管理竞品域名。",
     },
   },
   contentOptimization: {

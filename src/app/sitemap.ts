@@ -13,48 +13,14 @@
 
 import type { MetadataRoute } from "next";
 import { DISABLED_PUBLIC_PATHS } from "@/lib/seo/public-tools";
+import { PUBLIC_MARKETING_PATHS } from "@/lib/seo/public-metadata";
 
 const SITE_URL = "https://www.seeo.asia";
 
-/** 参与双语 locale 路由的营销路径（与 src/i18n/locale-routed-paths.ts 保持一致） */
-const bilingualPaths = [
-  "/",
-  "/pricing",
-  "/docs",
-  "/about",
-  "/features/seo-audit",
-  "/features/rank-tracking",
-  "/features/backlink-analysis",
-  "/features/keyword-research",
-  "/features/competitor-analysis",
-  "/features/content-optimization",
-  "/alternatives/semrush",
-  "/alternatives/ahrefs",
-  "/guides/how-to-do-a-technical-seo-audit",
-  "/guides/how-to-track-keyword-rankings",
-  "/guides/how-to-analyze-backlinks",
-  "/tools/backlink-checker",
-  // H｜问题型搜索入口（内容来源：src/lib/seo/landing-pages.ts）
-  "/seo-issues",
-  "/seo-issues/duplicate-title-tags",
-  "/seo-issues/missing-canonical",
-  "/seo-issues/pages-not-indexed",
-  "/seo-issues/broken-internal-links",
-  "/seo-issues/sitemap-errors",
-  "/seo-issues/slow-pages",
-  "/seo-issues/thin-content",
-  "/seo-issues/orphan-pages",
-  "/seo-issues/keyword-cannibalization",
-  "/privacy",
-  "/terms",
-  "/refund",
-  "/contact",
-  // 公开更新日志（第五阶段；Owner 决定不设独立路线图/数据来源页）
-  "/changelog",
-];
-
-/** 实际收录进 sitemap 的路径：排除当前暂缓上线的公开工具页 */
-const sitemapPaths = bilingualPaths.filter((p) => !DISABLED_PUBLIC_PATHS.includes(p));
+/** 实际收录进 sitemap 的路径：与公开营销页统一清单同源，仅排除当前暂缓上线的公开工具页 */
+const sitemapPaths = PUBLIC_MARKETING_PATHS.filter(
+  (p) => !DISABLED_PUBLIC_PATHS.includes(p)
+);
 
 function alternatesFor(path: string): MetadataRoute.Sitemap[number]["alternates"] {
   return {

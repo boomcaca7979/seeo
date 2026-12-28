@@ -11,7 +11,12 @@ import {
   faqPageSchema,
   webApplicationSchema,
 } from "@/lib/seo/schema";
-import { BACKLINK_CHECKER_ENABLED, BACKLINK_CHECKER_PATH } from "@/lib/seo/public-tools";
+import {
+  BACKLINK_CHECKER_ENABLED,
+  BACKLINK_CHECKER_PATH,
+  FEATURE_BACKLINK_ANALYSIS_PATH,
+  isPublicPathEnabled,
+} from "@/lib/seo/public-tools";
 
 // ===== /tools/backlink-checker 内容组件（en / zh）=====
 // 定位：公开的免费外链预览工具（Transactional / utility intent）。
@@ -101,14 +106,18 @@ export default async function BacklinkCheckerToolPage() {
             /* 暂未开放：不渲染任何输入表单，避免让访客以为可以查到真实数据 */
             <div className="card-a mx-auto max-w-2xl p-6 text-center">
               <p className="font-mono text-xs text-ink-40">{t("unavailable.status")}</p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href={localePath(locale, "/features/backlink-analysis")}
-                  className="btn-secondary inline-block px-6 py-2"
-                >
-                  {t("unavailable.cta")}
-                </Link>
-              </div>
+              {/* 仅当外链分析页本身处于启用状态时才导流；两页同受 BACKLINK_CHECKER_ENABLED 控制，
+                  停用时不再把访客指向同为「暂未开放」的页面。 */}
+              {isPublicPathEnabled(FEATURE_BACKLINK_ANALYSIS_PATH) && (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    href={localePath(locale, FEATURE_BACKLINK_ANALYSIS_PATH)}
+                    className="btn-secondary inline-block px-6 py-2"
+                  >
+                    {t("unavailable.cta")}
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

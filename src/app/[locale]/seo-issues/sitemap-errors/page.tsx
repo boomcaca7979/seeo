@@ -4,12 +4,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { defaultLocale, isLocale } from "@/i18n/config";
-import { notFoundPageMetadata } from "@/lib/not-found-meta";
-import { seoMetadata } from "@/i18n/seo";
+import { isLocale } from "@/i18n/config";
+import { publicPageMetadata } from "@/lib/seo/public-metadata";
 import HreflangAlternates from "@/components/HreflangAlternates";
 import IssueLandingPage from "@/components/seo-issues/IssueLandingPage";
-import { landingCopy, landingPageById } from "@/lib/seo/landing-pages";
 
 const PAGE_ID = "seo_issues_sitemap_errors";
 const PATH = "/seo-issues/sitemap-errors";
@@ -18,20 +16,11 @@ interface LocalePageProps {
   params: Promise<{ locale: string }>;
 }
 
-export async function generateMetadata({ params }: LocalePageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: LocalePageProps): Promise<Metadata> {
   const { locale } = await params;
-  // 无效 locale 段 → 组件里 notFound()。metadata 必须与 not-found 边界同源，否则 hydration 后
-  // 404 会顶着本页营销标题（客户端 metadata 只认 layout + page，不看 not-found 边界）。
-  if (!isLocale(locale)) return notFoundPageMetadata(defaultLocale);
-  const loc = isLocale(locale) ? locale : "en";
-  const page = landingPageById(PAGE_ID);
-  if (!page) return {};
-  const copy = landingCopy(page, loc);
-  return {
-    title: copy.metaTitle,
-    description: copy.metaDescription,
-    ...seoMetadata(loc, PATH, copy.metaTitle, copy.metaDescription),
-  };
+  return publicPageMetadata("/seo-issues/sitemap-errors", locale);
 }
 
 export default async function LocalePage({ params }: LocalePageProps) {

@@ -1,6 +1,6 @@
 // ===== URL 归属映射契约测试 =====
 // 覆盖：URL 只从真实 Sitemap 派生、i18n 映射与 localeUrl 一致、闭包归因、SHELL/SEO_SHARED 区分、
-// 36 个 messages 命名空间全部有归属、私有/停用路径永不提交。
+// 38 个 messages 命名空间全部有归属、私有/停用路径永不提交。
 
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -232,8 +232,8 @@ describe("分档完整性（fail-closed）", () => {
 describe("messages 命名空间归属", () => {
   const keys = Object.keys(messagesEn).sort();
 
-  it("36 个顶层命名空间全部有归属，且无重复、无遗漏", () => {
-    expect(keys).toHaveLength(36);
+  it("38 个顶层命名空间全部有归属，且无重复、无遗漏", () => {
+    expect(keys).toHaveLength(38);
     expect(messageNamespaceKeys()).toEqual(keys);
     expect(Object.keys(MESSAGE_NAMESPACE_PATHS).filter((k) => k in MESSAGE_NAMESPACE_NO_TRIGGER)).toEqual([]);
   });

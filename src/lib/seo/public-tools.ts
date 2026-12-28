@@ -15,10 +15,15 @@
 // 缓存与额度控制（7 天快照 / 冷却 / 单 IP 与全站每日闸门）、
 // 测试（public-backlink-service.test.ts）均按原样存在。
 //
-// 重新启用（DataForSEO 充值并配置好生产凭据后）：
-//   1) 在部署环境设置 BACKLINK_CHECKER_ENABLED=true（Vercel → Production 环境变量）
-//   2) 重新部署（sitemap 与页面为构建期产物，需重新构建）
+// 重新启用（必须同时满足，缺一即 fail-closed 视为停用）：
+//   1) DataForSEO 生产凭据已配置（DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD，判定复用
+//      isDataForSeoConfigured()，与 dataforseo.ts 同一实现，不另写一份 env 判断）
+//   2) 在部署环境设置 BACKLINK_CHECKER_ENABLED=true（Vercel → Production 环境变量）
+//   3) 重新部署（sitemap 与页面为构建期产物，需重新构建）
 //   即可同时恢复：sitemap 收录、indexable、contextual links、真实 API —— 无需重新设计工具。
+//   ⚠️ 只设 BACKLINK_CHECKER_ENABLED=true 而 DataForSEO 未配置时，页面必须保持停用
+//      （noindex / 不进 sitemap / unavailable 文案 / 不输出可用能力 Schema / 不显示表单），
+//      避免单一开关把拿不到真实数据的工具错误开放为可索引状态。
 //
 // 说明：刻意不用 NEXT_PUBLIC_ 前缀 —— 该开关只在服务端（构建期 sitemap 与 RSC 页面）使用，
 // 不需要、也不应该进入客户端 bundle。
@@ -29,8 +34,25 @@ export const BACKLINK_CHECKER_PATH = "/tools/backlink-checker";
 /** 外链分析 feature 落地页（依赖同一 DataForSEO 数据源，随检查器一并收口） */
 export const FEATURE_BACKLINK_ANALYSIS_PATH = "/features/backlink-analysis";
 
-/** 是否启用公开外链检查器。默认 false（停用）；仅在显式设为 "true" 时启用。 */
-export const BACKLINK_CHECKER_ENABLED = process.env.BACKLINK_CHECKER_ENABLED === "true";
+/**
+ * DataForSEO 凭据是否已配置（Provider readiness 的唯一实现）。
+ * 纯环境变量读取、无任何依赖，供 dataforseo.ts（re-export）与公开页门禁共用，
+ * 避免服务层预检与页面开关各自判断导致状态不一致。
+ */
+export function isDataForSeoConfigured(): boolean {
+  return Boolean(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD);
+}
+
+/** Owner 的显式开关意图。默认 false；仅当显式设为 "true" 时为 true。 */
+export const BACKLINK_CHECKER_SWITCH_ENABLED = process.env.BACKLINK_CHECKER_ENABLED === "true";
+
+/**
+ * 公开外链功能是否真正启用（fail-closed 单一判定）：
+ *   显式开关 true 且 DataForSEO 凭据已就绪，两者缺一即停用。
+ * 所有页面 / metadata / sitemap / llms.txt / API 都只读这一个常量。
+ */
+export const BACKLINK_CHECKER_ENABLED =
+  BACKLINK_CHECKER_SWITCH_ENABLED && isDataForSeoConfigured();
 
 /** 当前处于「暂缓上线」状态的公开路径（不收录、noindex、不对外导流） */
 export const DISABLED_PUBLIC_PATHS: readonly string[] = BACKLINK_CHECKER_ENABLED

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "SeeO",
     short_name: "SeeO",
-    description: "AI-powered SEO platform",
+    description: "All-in-one SEO workspace: technical audits, keyword research, rank tracking and content optimization",
     start_url: "/",
     display: "standalone",
     icons: [

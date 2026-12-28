@@ -5,9 +5,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { isLocale, defaultLocale } from "@/i18n/config";
-import { seoMetadata } from "@/i18n/seo";
-import { notFoundPageMetadata } from "@/lib/not-found-meta";
+import { isLocale } from "@/i18n/config";
+import { publicPageMetadata } from "@/lib/seo/public-metadata";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import FeatureCards from "@/components/FeatureCards";
@@ -29,34 +28,18 @@ interface LocaleHomePageProps {
 const BUSINESS_PROFILE_VERIFICATION =
   "lH8B0bcJWfTjieNiU9Wp4QF4uTkONpbugbIkDmi3C8w";
 
-const homeMeta = {
-  en: {
-    title: "SeeO: All-in-One SEO Toolkit — Keywords, Rankings & Audits",
-    description:
-      "SeeO is an all-in-one SEO toolkit and analytics platform: technical audits with prioritized fixes, keyword research with intent labels, daily rank tracking, competitor analysis and content optimization.",
-  },
-  zh: {
-    title: "SeeO：综合 SEO 工具平台——关键词、排名与技术审计",
-    description:
-      "SeeO 是综合 SEO 工具与数据分析平台：技术审计逐页检查并给出修复优先级，关键词研究扩展选词并标注意图，每日排名追踪验证效果，另有竞品分析与内容优化。",
-  },
-} as const;
-
 // 首页完整 metadata（title/desc + canonical + OG + Twitter + robots）：
 // 页面级输出，不依赖 layout 兜底（layout 的 openGraph 会被页面浅合并覆盖）
 export async function generateMetadata({
   params,
 }: LocaleHomePageProps): Promise<Metadata> {
   const { locale } = await params;
-  // 无效 locale 段 → 本页组件里 notFound()。metadata 也必须同步输出 404：
-  // 客户端 hydration 只按路由树（layout + page）解析 metadata，不看 not-found 边界，
-  // 少了这一行首屏正确的 404 标题会被首页营销标题覆盖。
-  if (!isLocale(locale)) return notFoundPageMetadata(defaultLocale);
-  const text = homeMeta[locale];
+  const base = await publicPageMetadata("/", locale);
+  // 无效 locale 段 → 公共入口返回 404 metadata（与 not-found 边界同源）
+  if (!isLocale(locale)) return base;
+  // 追加 GPT 商家验证 meta（不影响任何已有 head 标签）
   return {
-    // 首页原有 title/description/canonical/OG/Twitter/robots 全部保留（seoMetadata 不裁剪）
-    ...seoMetadata(locale, "/", text.title, text.description),
-    // 追加 GPT 商家验证 meta（不影响任何已有 head 标签）
+    ...base,
     other: {
       "business-profile-verification": BUSINESS_PROFILE_VERIFICATION,
     },

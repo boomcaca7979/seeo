@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Shared keyword strategy · SeeO",
+  description:
+    "Read-only shared SeeO keyword strategy. The owner can revoke this link at any time, so do not rely on it as a permanent page.",
   robots: { index: false, follow: false },
 };
 

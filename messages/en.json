@@ -3,6 +3,18 @@
     "siteTitle": "SeeO · SEO Analytics, Rank Tracking & Audit Platform",
     "siteDescription": "SeeO is an all-in-one SEO analytics platform: keyword research, rank tracking, technical SEO audits, competitor analysis, and content optimization."
   },
+  "homePage": {
+    "meta": {
+      "title": "SeeO: All-in-One SEO Toolkit — Keywords, Rankings & Audits",
+      "description": "SeeO combines technical SEO audits, keyword research, rank tracking, competitor analysis and content checks in one workspace. Run a free audit with no signup."
+    }
+  },
+  "pricingPage": {
+    "meta": {
+      "title": "SeeO Pricing: Free, Lite & Pro Plans",
+      "description": "Compare SeeO's Free, Lite and Pro plans: limits for audits, keywords, rank tracking and content checks. Free works today; paid checkout is not open yet."
+    }
+  },
   "nav": {
     "features": "Features",
     "product": "Product",
@@ -21,9 +33,9 @@
     "accept": "Accept"
   },
   "hero": {
-    "badge": "All-in-one SEO workspace · Free audit · Daily rank tracking",
+    "badge": "All-in-one SEO workspace · Free audit · Rank tracking (SerpApi required)",
     "title": "Keyword research, rank tracking and technical audits in one SEO workspace",
-    "subtitle": "SeeO is an all-in-one SEO toolkit and analytics platform: a free audit finds the technical issues, keyword research decides what to target next, and daily rank tracking verifies whether the change worked. Competitor analysis and content optimization share the same data.",
+    "subtitle": "SeeO is an all-in-one SEO toolkit and analytics platform: a free audit finds the technical issues, keyword research decides what to target next, and rank tracking verifies whether the change worked once SerpApi is configured and enabled server-side. Competitor analysis and content optimization share the same data.",
     "primaryCta": "Run a free audit",
     "secondaryCta": "Browse core tools",
     "auditBox": {
@@ -69,7 +81,7 @@
       {
         "tag": "Rankings",
         "title": "Keyword rank tracking",
-        "desc": "Changed a title and want to know if it worked? SeeO records your real Google positions daily, split by location and device, with full history.",
+        "desc": "Changed a title and want to know if it worked? Once SerpApi is configured and enabled server-side, SeeO records your real Google positions daily, split by location and device, with full history.",
         "bullets": [
           "Daily refresh, top 100 results",
           "Location and device dimensions",
@@ -477,7 +489,7 @@
   "seoAudit": {
     "meta": {
       "title": "Free Technical SEO Audit & Website Checker | SeeO",
-      "description": "Run a free SEO audit with no signup. SeeO crawls your real site, runs up to 45 checks, and tells you what to fix first — then re-audit to verify the fix."
+      "description": "Run a free technical SEO audit without signup. SeeO crawls your pages, runs up to 45 checks, ranks fixes by priority with reasons, then re-audits to verify."
     },
     "title": "SEO Audit Tool for Complete Website SEO Analysis",
     "subtitle": "Crawl your website, run technical checks page by page, and know exactly what to fix first — ranked by score and priority, with SEO issues detection across 45 checks",
@@ -623,7 +635,7 @@
   "rankTracking": {
     "meta": {
       "title": "SEO Rank Tracker - Keyword Rank Tracking Tool | SeeO",
-      "description": "SeeO is an SEO rank tracker for keyword rank tracking by keyword, location, and device — daily SERP positions, history trends, and volatility alerts."
+      "description": "See how SeeO tracks keyword rankings by location and device, keeps daily history and sends volatility alerts. Live positions need SerpApi configured."
     },
     "title": "SEO Rank Tracker for Monitoring Keyword Rankings",
     "subtitle": "Your real Google positions recorded automatically every day — SEO rank monitoring across keyword, location, and device, with ranking history and alerts when positions move",
@@ -777,7 +789,7 @@
       },
       {
         "q": "Where does ranking data come from?",
-        "a": "From SerpApi's Google search results. SeeO does not currently support Bing, Baidu, or other search engines."
+        "a": "From SerpApi's Google search results, and only after SerpApi is configured and enabled server-side. Until then no ranking data is shown, refreshed, or generated. SeeO does not currently support Bing, Baidu, or other search engines."
       },
       {
         "q": "How often do rankings refresh?",
@@ -838,7 +850,7 @@
   "backlinks": {
     "meta": {
       "title": "Backlink Analysis Tool - SEO Backlink Checker & Link Analysis | SeeO",
-      "description": "SeeO's backlink analysis tool works as your backlink checker: analyze SEO backlinks, referring domains, Domain Rank, dofollow ratio, and anchor text."
+      "description": "SeeO's backlink analysis tool reads a domain's link profile: referring domains, Domain Rank, dofollow ratio and anchor text. Data is fetched from DataForSEO."
     },
     "title": "Backlink Analysis Tool for SEO Link Profile Analysis",
     "subtitle": "See the scale, quality, and composition of links pointing to a site — a backlink analysis tool for reading and comparing whole link profiles",
@@ -1059,22 +1071,24 @@
       "desc": "A practical walkthrough of link profile analysis"
     },
     "freeTool": {
-      "freeTool": {
-        "title": "Try the free backlink checker →",
-        "desc": "Run a preview on any domain without an account — summary metrics plus the strongest linking pages",
-        "cta": "Check a domain for free"
-      }
+      "title": "Try the free backlink checker →",
+      "desc": "Run a preview on any domain without an account — summary metrics plus the strongest linking pages",
+      "cta": "Check a domain for free"
     },
     "cta": {
       "title": "Use backlink analysis",
       "subtitle": "Backlink analysis is included in the Pro plan — start with a single domain query"
     },
-    "unavailableNotice": "Backlink analysis is not currently available: its data provider is not configured in this deployment. This page describes the intended capability only and no real backlink data is served."
+    "unavailableNotice": "Backlink analysis is not currently available: its data provider is not configured in this deployment. This page describes the intended capability only and no real backlink data is served.",
+    "metaUnavailable": {
+      "title": "Backlink Analysis Tool - SEO Backlink Checker & Link Analysis | SeeO",
+      "description": "SeeO's backlink analysis page explains referring domains, Domain Rank, dofollow ratio and anchors. DataForSEO is not configured, so no live data is served yet."
+    }
   },
   "docsPage": {
     "meta": {
       "title": "SeeO Documentation: Features, Data Sources & Guides",
-      "description": "SeeO product docs: what SeeO is, how the core features work, where the data comes from, plan limits, and common questions to get you started."
+      "description": "SeeO documentation explains the core features, data sources, plan limits and common questions, so you can set up projects and read every result correctly."
     },
     "eyebrow": "DOCS",
     "title": "Product Docs",
@@ -1190,7 +1204,7 @@
   "aboutPage": {
     "meta": {
       "title": "About SeeO · SEO Analytics Platform",
-      "description": "What SeeO is: an all-in-one SEO analytics platform for site owners and practitioners — its positioning, real capabilities, data sources, and who it's for."
+      "description": "SeeO is an independent SEO analytics platform for site owners and practitioners. See its real capabilities, data sources, limits and who it is built for."
     },
     "eyebrow": "ABOUT",
     "title": "About SeeO",
@@ -1311,7 +1325,7 @@
   "privacyPage": {
     "meta": {
       "title": "Privacy Policy: How SeeO Handles Your Data",
-      "description": "The SeeO privacy policy explains what personal information we collect, how we use and store it, security measures, your data rights, and how to contact us."
+      "description": "Read SeeO's privacy policy: what personal data we collect, how we use and store it, when third parties are involved, the security measures and your data rights."
     },
     "title": "Privacy Policy",
     "sections": {
@@ -1343,7 +1357,7 @@
   "termsPage": {
     "meta": {
       "title": "Terms of Service: Rules for Using SeeO",
-      "description": "SeeO terms of service cover account registration, plan subscription and renewal, fair-use limits, service availability, intellectual property, and liability."
+      "description": "SeeO's terms of service cover account registration, plan subscriptions and renewal, fair-use limits, service availability, intellectual property and liability."
     },
     "title": "Terms of Service",
     "sections": {
@@ -1369,7 +1383,7 @@
   "refundPage": {
     "meta": {
       "title": "Refund Policy: Conditions & Process for SeeO",
-      "description": "The SeeO refund policy explains conditions and time limits for refunding one-time plan purchases, eligible and excluded cases, and how to contact support."
+      "description": "SeeO's refund policy explains refund conditions and time limits for one-time plan purchases, which cases qualify, and how to contact support with an issue."
     },
     "title": "Refund Policy",
     "sections": {
@@ -1388,7 +1402,7 @@
   "changelogPage": {
     "meta": {
       "title": "SeeO Changelog: Real Product Changes | SeeO",
-      "description": "SeeO changelog records only what actually changed: shipped features and completed-but-not-yet-deployed improvements are listed separately, each with a date and the impact you can feel. No invented version numbers or releases."
+      "description": "SeeO's changelog lists only real product changes: shipped features and completed-but-not-deployed work, each with a date and the impact users can feel."
     },
     "title": "Changelog",
     "subtitle": "Only what actually changed. Shipped, completed-but-not-deployed, and in-progress are listed separately.",
@@ -1475,7 +1489,7 @@
   "contactPage": {
     "meta": {
       "title": "Contact SeeO - Support, Feedback & SEO Questions | SeeO",
-      "description": "Contact SeeO, an independent SEO analytics project. Find how to reach the SeeO team for support, feedback, and questions about the SEO platform."
+      "description": "Contact the SeeO team by email for product support, feedback, bug reports or partnership questions. See what to include and the expected response time."
     },
     "title": "Contact SeeO",
     "intro": "SeeO is an independent SEO analytics project.",
@@ -5102,7 +5116,7 @@
   "keywordResearch": {
     "meta": {
       "title": "Keyword Research Tool - Expansion, Intent & Market Metrics | SeeO",
-      "description": "SeeO expands a seed keyword into related terms and shows volume, difficulty, CPC, and intent where verified provider data is available, so you can pick targets."
+      "description": "SeeO turns one seed keyword into related terms with intent labels; market metrics such as volume, difficulty and CPC appear only when DataForSEO is configured."
     },
     "title": "Keyword Research Tool for Real Search Demand",
     "subtitle": "Turn one seed keyword into a mapped set of opportunities — expansion, intent signals, and market metrics where provider data is available",
@@ -5159,7 +5173,7 @@
     "faqs": [
       {
         "q": "Where does keyword data come from?",
-        "a": "Expansion comes from SerpApi's Google keyword ideas. Market metrics (volume, difficulty, CPC, competition, intent, trend) come from DataForSEO when configured and available. Values without verified provider data show as \"—\" — SeeO does not estimate or fabricate them. Both are third-party data providers billed per call."
+        "a": "Expansion comes from SerpApi's Google keyword ideas and requires SerpApi to be configured and enabled server-side. Market metrics (volume, difficulty, CPC, competition, intent, trend) come only from DataForSEO once it is configured and enabled server-side; until then those values show as \"—\". SeeO does not estimate or fabricate them. Both are third-party data providers billed per call."
       },
       {
         "q": "Can I group keywords for later use?",
@@ -5209,7 +5223,7 @@
   "competitorAnalysis": {
     "meta": {
       "title": "Competitor Analysis Tool - Find Keyword & Ranking Gaps | SeeO",
-      "description": "SeeO finds who competes for your keywords, then shows the keyword gap and shared vs unique terms between your site and a rival."
+      "description": "SeeO compares your tracked keywords with competitor domains to show shared and unique terms and ranking gaps. SERP discovery needs SerpApi enabled."
     },
     "title": "Competitor Analysis Tool for the Keyword Gap",
     "subtitle": "See exactly which keywords your rivals rank for that you don't — and where you already overlap — so you can target gaps instead of guessing",
@@ -5265,11 +5279,11 @@
     "faqs": [
       {
         "q": "Where does the competitor data come from?",
-        "a": "SeeO compares your tracked rankings with live Google SERP data via SerpApi, and filters out platforms and aggregators so the rival set reflects real competition."
+        "a": "SeeO compares your tracked rankings with live Google SERP data via SerpApi, but only after SerpApi is configured and enabled server-side. Until then SERP-based discovery and rank comparison return no data; you can still add competitor domains manually. Platforms and aggregators are filtered out so the rival set reflects real competition."
       },
       {
         "q": "Do I need to enter a competitor manually?",
-        "a": "Discovery starts from the SERP, so SeeO finds who actually competes for your keywords. You then pick one domain to compare the keyword gap against."
+        "a": "When SerpApi is configured and enabled server-side, discovery starts from the SERP, so SeeO finds who actually competes for your keywords. You then pick one domain to compare the keyword gap against. Without SerpApi, add competitor domains manually."
       },
       {
         "q": "What is a keyword gap?",
@@ -5306,7 +5320,7 @@
   "contentOptimization": {
     "meta": {
       "title": "Content Optimization Tool - SEO Content Scoring | SeeO",
-      "description": "SeeO scores a page or draft for on-page SEO, readability, keyword use, headings, links, and image alt text, then tells you what to fix."
+      "description": "Score a page or draft for on-page SEO, readability, keyword use, headings, links and image alt text, then get a prioritized fix list to use before publishing."
     },
     "title": "Content Optimization Tool for On-Page SEO",
     "subtitle": "Paste a URL or a draft and get a content score plus a concrete checklist — keyword use, structure, readability, and the on-page basics search engines look for",
@@ -5402,20 +5416,21 @@
   "alternativesSemrush": {
     "meta": {
       "title": "SeeO vs Semrush: A Practical Comparison for SEO Teams | SeeO",
-      "description": "Neutral SeeO vs Semrush comparison: SeeO's focused SEO workbench versus Semrush's broad suite — including what SeeO does not currently offer."
+      "description": "A neutral SeeO vs Semrush comparison across keyword research, rank tracking, technical audits and content optimization, including where Semrush is stronger."
     },
     "title": "SeeO vs Semrush: Which SEO Tool Fits Your Team?",
     "subtitle": "Both are SEO platforms, but they are built differently. Here is an honest, side-by-side look at what each does well — including where Semrush leads.",
-    "intro": "Both SeeO and Semrush help you improve organic search, but they are shaped differently. Semrush is a long-established, broad marketing suite with a very large keyword and backlink database and a wide range of PPC, social, and competitive-research features. SeeO is a focused workbench that combines keyword research, rank tracking, technical audit, competitor analysis, and content optimization, plus an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Semrush is the stronger choice so you can decide without the hype.",
+    "providerNote": "Data source note: SeeO features that depend on external data (keyword metrics, rank tracking, SERP competitor discovery) return real data only after SerpApi / DataForSEO are configured and enabled server-side. Backlink analysis and AI search monitoring are not currently offered.",
+    "intro": "Both SeeO and Semrush help you improve organic search, but they are shaped differently. Semrush is a long-established, broad marketing suite with a very large keyword and backlink database and a wide range of PPC, social, and competitive-research features. SeeO is a focused workbench that combines technical audit, content optimization, keyword and competitor management, and live-data modules — keyword research, rank tracking and SERP competitor discovery — which return real data only after SerpApi / DataForSEO are configured and enabled server-side. SeeO also ships an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Semrush is the stronger choice so you can decide without the hype.",
     "comparison": [
       {
         "dim": "Keyword research",
-        "seeo": "Seed-to-related expansion with volume, difficulty, CPC, intent, and trend per term.",
+        "seeo": "Seed-to-related expansion; volume, difficulty, CPC, intent, and trend per term once SerpApi / DataForSEO are configured server-side.",
         "other": "Very large keyword database with extensive historical volume and many filters."
       },
       {
         "dim": "Rank tracking",
-        "seeo": "Daily Google rankings by keyword, location, and device, with trend curves and alerts.",
+        "seeo": "Daily Google rankings by keyword, location, and device, with trend curves and alerts — requires SerpApi configured and enabled server-side.",
         "other": "Broad rank tracking across many search engines and large historical sets."
       },
       {
@@ -5425,7 +5440,7 @@
       },
       {
         "dim": "Competitor analysis",
-        "seeo": "Discovers SERP rivals and shows the keyword gap vs a chosen domain.",
+        "seeo": "Discovers SERP rivals and shows the keyword gap vs a chosen domain — requires SerpApi configured and enabled server-side.",
         "other": "Deep competitive research including traffic estimates and ad insights."
       },
       {
@@ -5469,7 +5484,7 @@
     "faqs": [
       {
         "q": "Is SeeO a replacement for Semrush?",
-        "a": "Not always. SeeO covers technical audits, rank tracking, keyword research, competitor analysis, and content optimization, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Semrush offers a broader marketing suite with very large databases and PPC/social tooling. If you need enterprise-scale data and multi-channel marketing in one place, Semrush may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
+        "a": "Not always. SeeO covers technical audits, content optimization, keyword and competitor management, and live-data modules (keyword research, rank tracking, SERP competitor discovery) that require SerpApi / DataForSEO to be configured and enabled server-side, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Semrush offers a broader marketing suite with very large databases and PPC/social tooling. If you need enterprise-scale data and multi-channel marketing in one place, Semrush may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
       },
       {
         "q": "Does SeeO have as much backlink data as Semrush?",
@@ -5506,20 +5521,21 @@
   "alternativesAhrefs": {
     "meta": {
       "title": "SeeO vs Ahrefs: An Honest Comparison for SEO Teams | SeeO",
-      "description": "Neutral SeeO vs Ahrefs comparison across keyword research, rank tracking, site audit and content optimization — including what SeeO does not offer."
+      "description": "An honest SeeO vs Ahrefs comparison: keyword research, rank tracking, site audit and content optimization, plus where Ahrefs' backlink index leads."
     },
     "title": "SeeO vs Ahrefs: Which SEO Tool Fits Your Team?",
     "subtitle": "Both are SEO platforms, but they are shaped differently. Here is an honest, side-by-side look at what each does well — including where Ahrefs leads.",
-    "intro": "Both SeeO and Ahrefs help you earn organic traffic, but they are shaped differently. Ahrefs is a long-established SEO toolset famous for one of the largest backlink indexes in the industry, alongside Site Audit, Keyword Explorer, and Content Explorer. SeeO is a focused workbench that combines keyword research, rank tracking, technical audit, competitor analysis, and content optimization, plus an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Ahrefs is the stronger choice so you can decide without the hype.",
+    "providerNote": "Data source note: SeeO features that depend on external data (keyword metrics, rank tracking, SERP competitor discovery) return real data only after SerpApi / DataForSEO are configured and enabled server-side. Backlink analysis and AI search monitoring are not currently offered.",
+    "intro": "Both SeeO and Ahrefs help you earn organic traffic, but they are shaped differently. Ahrefs is a long-established SEO toolset famous for one of the largest backlink indexes in the industry, alongside Site Audit, Keyword Explorer, and Content Explorer. SeeO is a focused workbench that combines technical audit, content optimization, keyword and competitor management, and live-data modules — keyword research, rank tracking and SERP competitor discovery — which return real data only after SerpApi / DataForSEO are configured and enabled server-side. SeeO also ships an MCP server for agentic workflows. Backlink analysis and AI search monitoring are not currently offered. This page compares them on the dimensions that matter for an SEO team, and points out where Ahrefs is the stronger choice so you can decide without the hype.",
     "comparison": [
       {
         "dim": "Keyword research",
-        "seeo": "Seed-to-related expansion with volume, difficulty, CPC, intent, and trend per term.",
+        "seeo": "Seed-to-related expansion; volume, difficulty, CPC, intent, and trend per term once SerpApi / DataForSEO are configured server-side.",
         "other": "Keyword Explorer with a large database and click/share-of-voice estimates."
       },
       {
         "dim": "Rank tracking",
-        "seeo": "Daily Google rankings by keyword, location, and device, with trend curves and alerts.",
+        "seeo": "Daily Google rankings by keyword, location, and device, with trend curves and alerts — requires SerpApi configured and enabled server-side.",
         "other": "Rank Tracker with broad search-engine coverage and position history."
       },
       {
@@ -5529,7 +5545,7 @@
       },
       {
         "dim": "Competitor analysis",
-        "seeo": "Discovers SERP rivals and shows the keyword gap vs a chosen domain.",
+        "seeo": "Discovers SERP rivals and shows the keyword gap vs a chosen domain — requires SerpApi configured and enabled server-side.",
         "other": "Competing Domains and content gap tools with large index coverage."
       },
       {
@@ -5573,7 +5589,7 @@
     "faqs": [
       {
         "q": "Is SeeO a replacement for Ahrefs?",
-        "a": "Not always. SeeO covers technical audits, rank tracking, keyword research, competitor analysis, and content optimization, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Ahrefs is renowned for its backlink index and link-building toolset. If backlink depth and link prospecting are your top priority, Ahrefs may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
+        "a": "Not always. SeeO covers technical audits, content optimization, keyword and competitor management, and live-data modules (keyword research, rank tracking, SERP competitor discovery) that require SerpApi / DataForSEO to be configured and enabled server-side, plus an MCP server. It does not currently offer AI search monitoring or backlink analysis. Ahrefs is renowned for its backlink index and link-building toolset. If backlink depth and link prospecting are your top priority, Ahrefs may fit better; if you want a focused SEO workbench with agent access, SeeO is a strong fit."
       },
       {
         "q": "Does SeeO have as much backlink data as Ahrefs?",
@@ -5610,7 +5626,7 @@
   "guideTechnicalSeoAudit": {
     "meta": {
       "title": "How to Do a Technical SEO Audit: Step-by-Step Guide | SeeO",
-      "description": "A step-by-step technical SEO audit guide: crawl the site, check indexability, on-page basics, speed, mobile, security, structured data, then prioritize fixes."
+      "description": "A step-by-step technical SEO audit: crawl the site, check indexability, on-page basics, speed, mobile, security and structured data, then prioritize the fixes."
     },
     "title": "How to Do a Technical SEO Audit (Step-by-Step)",
     "subtitle": "A practical framework for auditing a website's technical health — what to check, in what order, and how to prioritize fixes that actually move rankings",
@@ -5711,7 +5727,7 @@
   "guideKeywordRankings": {
     "meta": {
       "title": "How to Track Keyword Rankings - SEO Position Tracking Guide | SeeO",
-      "description": "A practical guide to tracking keyword rankings: fix your measurement conditions, build a stable keyword set, and read ranking movement without fooling yourself."
+      "description": "Learn how to track keyword rankings: fix location, device and engine, build a stable keyword set, choose a refresh cadence and read movement without guessing."
     },
     "title": "How to Track Keyword Rankings",
     "subtitle": "A practical guide to keyword rank tracking and SEO position monitoring — what to measure, how often, and how to read the result without fooling yourself",
@@ -5833,7 +5849,7 @@
   "guideBacklinkAnalysis": {
     "meta": {
       "title": "How to Analyze Backlinks - Link Profile Analysis Guide | SeeO",
-      "description": "A practical guide to backlink analysis: read referring domains, dofollow ratio, and anchor distribution, then turn a link profile into a decision."
+      "description": "Analyze a backlink profile step by step: read referring domains before total links, combine dofollow ratio and anchors, and compare with real rivals."
     },
     "title": "How to Analyze Backlinks",
     "subtitle": "A practical guide to backlink analysis and link profile analysis — which numbers matter, how to read anchor and domain patterns, and where the data misleads",
@@ -5955,11 +5971,11 @@
   "backlinkChecker": {
     "meta": {
       "title": "Free Backlink Checker - Check Any Domain's Backlinks | SeeO",
-      "description": "Check backlinks on any domain for free: total backlinks, referring domains, Domain Rank, and a sample of the strongest linking pages. No account needed."
+      "description": "Check a domain's backlinks for free: total backlinks, referring domains, Domain Rank and top linking pages; no account needed when the data provider is enabled."
     },
     "metaUnavailable": {
       "title": "Free Backlink Checker - Not Open Yet | SeeO",
-      "description": "The free backlink checker is not open yet: production access to our backlink data provider is still being set up, so this page does not return real backlink data today."
+      "description": "The free backlink checker is not open yet: our backlink data provider is still being configured, so this page returns no real backlink data today."
     },
     "unavailable": {
       "badge": "FREE TOOL · NOT OPEN YET",

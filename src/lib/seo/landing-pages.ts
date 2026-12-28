@@ -95,7 +95,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: "/",
     en: {
       metaTitle: "SEO Issues Checker: Find What's Actually Wrong With Your Site",
-      metaDescription: "A practical order for checking SEO issues on a site: crawl access first, then site-wide patterns, then single pages. Each issue links to how it is detected.",
+      metaDescription: "A practical order for checking SEO issues: crawl access first, then site-wide template patterns, then single pages. Each issue shows which checks surface it.",
       h1: "Find out what is actually wrong with your site",
       lead: "Something is off with your search visibility, but the audit report lists dozens of items and nothing tells you where to start.",
       detectedBy: [
@@ -119,7 +119,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "SEO 问题检查：先搞清楚网站到底哪里不对",
-      metaDescription: "检查网站 SEO 问题的实用顺序：先看抓取访问，再看成片重复的模板问题，最后才是单页细节。每类问题都说明它由哪些检查暴露。",
+      metaDescription: "按实用顺序排查网站 SEO 问题：先看抓取访问，再查模板造成的成片问题，最后处理单页细节；每类问题都标明由哪些审计检查暴露。",
       h1: "先搞清楚网站到底哪里不对",
       lead: "搜索表现不对劲，但审计报告列出几十条，没人告诉你该从哪一条开始。",
       detectedBy: [
@@ -158,7 +158,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Duplicate Title Tags: Why They Happen and How to Find Them",
-      metaDescription: "Duplicate title tags are usually a template problem, not a copy problem. What the duplicate-title check reports and why fixing the template is the real fix.",
+      metaDescription: "Duplicate titles usually come from a template, not lazy copy. See which pages share a title, what the duplicate-title check reports and why templates fix it.",
       h1: "Duplicate title tags are a template problem, not a copy problem",
       lead: "Several pages on my site share the same title. Does it actually matter, and where do I even find all of them?",
       detectedBy: [
@@ -182,7 +182,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "重复标题标签：为什么会重复、怎么找出全部",
-      metaDescription: "重复 title 通常是模板问题而不是文案问题。duplicate-title 检查会报出哪些页面，以及为什么改模板才是真修复。",
+      metaDescription: "重复 title 通常是模板问题而非文案问题。了解哪些页面共用同一标题、duplicate-title 等检查如何报告，以及为什么改模板才是根本修复。",
       h1: "重复标题是模板问题，不是文案问题",
       lead: "站里好几个页面标题一模一样。这真的会有影响吗？就算要改，我上哪找出全部重复的页面？",
       detectedBy: [
@@ -221,7 +221,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Missing Canonical Tag: What It Actually Changes",
-      metaDescription: "A missing canonical tag hands the version choice to search engines. Which URL patterns break most often and how the missing-canonical check reports affected pages.",
+      metaDescription: "A missing canonical tag lets search engines pick your canonical URL for you. See which URL patterns break most and how the missing-canonical check lists pages.",
       h1: "A missing canonical hands the choice to search engines",
       lead: "My pages do not declare a canonical URL. Is that a real problem, or is it only worth adding on duplicates?",
       detectedBy: [
@@ -244,7 +244,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "缺失 canonical 标签：到底会改变什么",
-      metaDescription: "缺少 canonical 等于把「哪个 URL 是规范版本」的决定权交给搜索引擎。哪些 URL 形态最容易出问题，以及 missing-canonical 如何列出受影响页面。",
+      metaDescription: "缺少 canonical 会把规范 URL 的选择权交给搜索引擎。了解哪些 URL 形态最容易出问题，以及 missing-canonical 检查如何列出受影响页面。",
       h1: "缺少 canonical，等于把选择权交给搜索引擎",
       lead: "我的页面没有声明 canonical。这算真问题吗？还是只有重复内容才需要加？",
       detectedBy: [
@@ -276,7 +276,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Pages Not Indexed: Check Crawl Access Before Writing More Content",
-      metaDescription: "When pages are missing from search results the cause is usually crawl access, sitemap coverage, orphan pages or depth — not content volume. How to check each one.",
+      metaDescription: "When pages are missing from search, check crawl access, sitemap coverage, orphan pages and click depth before writing more content. See how each is verified.",
       h1: "Pages not showing up is usually a crawl problem, not a content problem",
       lead: "Almost none of my pages appear in search results. I assumed I needed more content — is that right?",
       detectedBy: [
@@ -301,7 +301,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "页面不被收录：先查抓取访问，再谈写内容",
-      metaDescription: "搜索结果里找不到页面，原因通常是抓取访问、sitemap 覆盖、孤立页或层级过深，而不是内容不够。逐项说明怎么查。",
+      metaDescription: "页面不被收录时，先查抓取访问、sitemap 覆盖、孤立页与点击深度，再考虑增加内容；逐项说明每种原因如何确认，以及先修哪一项。",
       h1: "页面搜不到，通常是抓取问题而不是内容问题",
       lead: "我的页面几乎都搜不到。我以为是内容太少——这个判断对吗？",
       detectedBy: [
@@ -335,7 +335,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Broken Internal Links and Redirect Chains: What to Fix First",
-      metaDescription: "Broken internal links, links pointing at redirects, and multi-hop redirect chains each cost crawl effort. How the audit separates the three.",
+      metaDescription: "Broken links, links to redirects and multi-hop redirect chains each waste crawl effort. See how the audit separates the three and what to fix first.",
       h1: "Broken links and redirect chains cost more than they look",
       lead: "Some internal links 404, and some paths redirect twice before reaching the final page. Which of these actually matters?",
       detectedBy: [
@@ -360,7 +360,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "内链断链与重定向链：先修哪一个",
-      metaDescription: "断链、指向跳转的内链、多跳重定向链各自消耗抓取。审计如何把这三类分开报告。",
+      metaDescription: "断链、指向跳转的内链与多跳重定向链都会浪费抓取预算。了解审计如何把这三类分开报告、各自影响什么，以及应该先修哪一个。",
       h1: "断链与重定向链的代价比看上去大",
       lead: "有些内链是 404，有些路径要跳两次才到终点。这两件事哪个才真正要紧？",
       detectedBy: [
@@ -394,7 +394,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Sitemap Errors: The Four Failure Modes and How to Check Them",
-      metaDescription: "A sitemap can fail in four separate ways: missing, invalid, containing error URLs, or containing redirecting URLs. Each has a different fix.",
+      metaDescription: "A sitemap can fail in four ways: missing, invalid XML, containing error URLs or containing redirecting URLs. Learn how to tell them apart and fix each one.",
       h1: "A sitemap fails in four different ways",
       lead: "I submitted a sitemap but pages still are not being discovered. Is the file itself wrong?",
       detectedBy: [
@@ -419,7 +419,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "sitemap 错误：四种失效形态与检查方法",
-      metaDescription: "sitemap 有四种独立失效形态：缺失、格式无效、包含报错 URL、包含跳转 URL。每一种的修法都不同。",
+      metaDescription: "sitemap 有四种独立失效形态：缺失、XML 无效、包含报错 URL 或包含跳转 URL。了解如何区分它们、分别怎么修。",
       h1: "sitemap 会以四种不同的方式失效",
       lead: "我提交了 sitemap，但页面还是没被发现。是文件本身写错了吗？",
       detectedBy: [
@@ -453,7 +453,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Slow Pages: Working Out Which Ones Actually Matter",
-      metaDescription: "Page speed work spreads thin if you optimise by lowest score. Pick pages by crawl frequency and business importance instead — and how the slow-page check reports them.",
+      metaDescription: "Chasing the lowest PageSpeed score spreads effort thin. Pick slow pages to fix by crawl frequency and business value, and see how the slow-page check reports.",
       h1: "Which slow pages actually matter",
       lead: "The whole site feels slow. I cannot rewrite everything — which pages should I fix first?",
       detectedBy: [
@@ -475,7 +475,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "慢页面：先搞清楚哪些才真的要紧",
-      metaDescription: "只按最低分排序做性能优化会摊得太薄。应该按「被抓取频率 × 业务重要性」挑页面——以及 slow-page 检查如何报告。",
+      metaDescription: "只按最低分排序做性能优化会摊薄精力。了解如何按被抓取频率与业务重要性挑选要修的慢页面，以及 slow-page 检查如何按页报告。",
       h1: "哪些慢页面才真的要紧",
       lead: "整站都慢。我不可能全站重写——应该先修哪几个页面？",
       detectedBy: [
@@ -506,7 +506,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: CONTENT_FEATURE,
     en: {
       metaTitle: "Thin Content: Why Length Alone Is Not the Problem",
-      metaDescription: "Thin content is about coverage, not word count. Two different checks report it, and the fix is adding the missing information rather than padding paragraphs.",
+      metaDescription: "Thin content is about missing coverage, not word count. See which checks report it, what each measures, and how to fix pages by adding the missing information.",
       h1: "Thin content is about coverage, not word count",
       lead: "A tool told me some pages are too short, so I added words. They still do not rank. What was I supposed to fix?",
       detectedBy: [
@@ -530,7 +530,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "薄内容：为什么问题不在字数",
-      metaDescription: "薄内容说的是覆盖度而不是字数。两个不同的检查会报出它，修法是补上缺失的信息，而不是把段落灌长。",
+      metaDescription: "薄内容说的是覆盖度而不是字数。了解哪些检查会报出薄内容、各自衡量什么，以及如何通过补全缺失信息来修复，而不是灌长段落。",
       h1: "薄内容是覆盖度问题，不是字数问题",
       lead: "工具说我有几个页面太短，我就加了字数。排名还是没动。到底该修什么？",
       detectedBy: [
@@ -563,7 +563,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: AUDIT_ENTRY,
     en: {
       metaTitle: "Orphan Pages: Pages Nothing Links To",
-      metaDescription: "Orphan pages have no internal links pointing at them, so they are missing both a discovery path and a way to accumulate signals. How to find and fix them.",
+      metaDescription: "Orphan pages have no internal links pointing at them, so they lack both a discovery path and a way to build signals. See how to find and fix them.",
       h1: "Orphan pages are missing both discovery and signals",
       lead: "Some of my pages never get traffic even though the content is fine. Could it be that nothing links to them?",
       detectedBy: [
@@ -586,7 +586,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "孤立页：没有任何链接指向的页面",
-      metaDescription: "孤立页没有任何站内链接指向它，既缺发现路径，也无法积累信号。如何找出并修复。",
+      metaDescription: "孤立页没有任何站内链接指向它，既缺少发现路径，也无法积累信号。了解如何找出孤立页、先补哪里的内链，以及如何避免再次出现。",
       h1: "孤立页缺的是发现路径与信号两头",
       lead: "有几个页面内容不差，却一直没有流量。会不会是根本没有链接指向它们？",
       detectedBy: [
@@ -618,7 +618,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     ctaHref: RANK_FEATURE,
     en: {
       metaTitle: "Keyword Cannibalization: Two Pages Competing for One Query",
-      metaDescription: "Cannibalization is diagnosed from ranking data, not from a crawl. How to spot two of your own URLs alternating on one query, and the three ways to resolve it.",
+      metaDescription: "Keyword cannibalization is diagnosed from ranking data, not a crawl. See how to spot two of your own URLs alternating on one query and three ways to resolve it.",
       h1: "When two of your own pages compete for one query",
       lead: "I have two pages that target nearly the same phrase. Neither ranks well and I cannot tell which one to edit.",
       detectedBy: [
@@ -640,7 +640,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     },
     zh: {
       metaTitle: "关键词自相竞争：同站两个页面抢一个词",
-      metaDescription: "自相竞争是从排名数据诊断的，不是爬虫检查项。如何看出同站两个 URL 在同一个查询上交替出现，以及三种收敛方式。",
+      metaDescription: "关键词自相竞争要从排名数据诊断，而不是靠爬虫。了解如何发现同站两个 URL 在同一个查询上交替出现，以及三种收敛方式。",
       h1: "同站两个页面在抢同一个查询",
       lead: "我有两个页面目标短语几乎一样。两边排名都不好，我也不知道该改哪一个。",
       detectedBy: [

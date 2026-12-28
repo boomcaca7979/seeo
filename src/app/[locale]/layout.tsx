@@ -14,6 +14,7 @@ import AnalyticsBootstrap from "@/components/analytics/AnalyticsBootstrap";
 import JsonLd from "@/components/JsonLd";
 import { PublicPathsProvider } from "@/components/PublicPathsProvider";
 import { DISABLED_PUBLIC_PATHS } from "@/lib/seo/public-tools";
+import { getPublicPageCopy } from "@/lib/seo/public-metadata";
 import { organizationSchema, websiteSchema } from "@/lib/seo/schema";
 import { routing } from "@/i18n/routing";
 import { defaultLocale, type Locale } from "@/i18n/config";
@@ -33,19 +34,6 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const SITE_URL = "https://www.seeo.asia";
-
-const metaText: Record<Locale, { title: string; description: string }> = {
-  en: {
-    title: "SeeO: Free SEO Audit Tool - Find, Fix & Verify Issues",
-    description:
-      "Run a free SEO audit without signup: SeeO crawls your real site, prioritizes what to fix first with reasons, and re-audits to verify. Rank tracking included.",
-  },
-  zh: {
-    title: "SeeO：免费 SEO 审计工具——找出先修什么，修完再验证效果",
-    description:
-      "免注册运行一次真实的技术 SEO 审计：SeeO 用自建爬虫逐页抓取你的网站，执行 45 项技术检查，按 P0/P1/P2 优先级告诉你先修什么、依据是什么；修复之后重新审计，验证问题是否真的解决。关键词研究与每日排名追踪包含在内，让每一次修复都有据可查。",
-  },
-};
 
 interface LocaleLayoutProps {
   children: React.ReactNode;
@@ -69,7 +57,9 @@ export async function generateMetadata({
 }: LocaleLayoutProps): Promise<Metadata> {
   const { locale } = await params;
   const loc: Locale = hasLocale(routing.locales, locale) ? locale : defaultLocale;
-  const text = metaText[loc];
+  // 兜底文案与首页共用同一来源（messages.homePage.meta），不再在此重复维护一份。
+  const text = getPublicPageCopy("/", loc);
+  if (!text) throw new Error("[seo] missing metadata copy for /");
 
   // 兜底 metadata：仅 title/description/canonical。
   // robots / openGraph / twitter 不在此输出——Next metadata 为浅合并，页面级
