@@ -115,13 +115,15 @@ export interface MrrSnapshot {
 
 /**
  * MRR：活跃订阅用户数 × 对应套餐月费。
- * 口径 = Supabase profiles 的 effectivePlan（subscription_status ∈ active/trialing 且未过期）。
- * Custom 是一次性服务（PLAN_PRICING.custom.periodDays = 0），**不计入 MRR**。
+ * 口径 = Supabase profiles 的 effectivePlan（subscription_status ∈ active/trialing、
+ * current_period_end 非空且未过期）。
+ * - 无到期日的 active 授权是内部/永久权益（如 Owner Pro），不来自真实付款，不计入 MRR；
+ * - Custom 是一次性服务（PLAN_PRICING.custom.periodDays = 0），**不计入 MRR**。
  */
 export async function getMrr(): Promise<MrrSnapshot> {
   const snap = await getProfilesSnapshot();
   const emptyBasis =
-    "MRR = Σ(活跃 SUB 用户数 × 套餐月费)，来源 profiles.plan + subscription_status + current_period_end；Custom 为一次性服务不计入。";
+    "MRR = Σ(有到期日的活跃 SUB 用户数 × 套餐月费)，来源 profiles.plan + subscription_status + current_period_end；无到期日的内部/永久授权与 Custom 一次性服务不计入。";
   if (!snap.available) {
     return {
       available: false,
@@ -139,10 +141,13 @@ export async function getMrr(): Promise<MrrSnapshot> {
   let payingUsers = 0;
   let hasLegacyNonUsd = false;
   for (const p of snap.rows) {
-    const active = isSubscriptionActive(
-      p.subscription_status as SubscriptionStatus,
-      p.current_period_end
-    );
+    // current_period_end 为空 = 内部/永久授权（如 Owner Pro），不是真实付款订阅
+    const active =
+      p.current_period_end !== null &&
+      isSubscriptionActive(
+        p.subscription_status as SubscriptionStatus,
+        p.current_period_end
+      );
     if (!active) continue;
     if (p.plan === "lite" || p.plan === "pro") {
       counts.set(p.plan, (counts.get(p.plan) ?? 0) + 1);

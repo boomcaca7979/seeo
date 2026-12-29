@@ -29,6 +29,7 @@ interface AdminState {
   /** rpc 返回 */
   extendResult: { data: unknown; error: unknown } | null;
   recomputeResult: { data: unknown; error: unknown } | null;
+  setPeriodResult: { data: unknown; error: unknown } | null;
   /** 调用记录 */
   rpcCalls: Array<{ fn: string; args: Record<string, unknown> }>;
   conditionalUpdateCalls: number;
@@ -124,6 +125,9 @@ function makeAdmin(state: AdminState) {
       if (fn === "recompute_membership_after_refund") {
         return state.recomputeResult ?? { data: null, error: null };
       }
+      if (fn === "set_membership_period") {
+        return state.setPeriodResult ?? { data: null, error: null };
+      }
       return { data: null, error: null };
     },
   };
@@ -140,6 +144,7 @@ import {
   handleRefundSuccess,
   markOrderFailed,
   amountsMatch,
+  syncSubscriptionPeriod,
 } from "@/lib/orders/service";
 
 function pendingOrder(overrides: Record<string, unknown> = {}) {
@@ -181,6 +186,7 @@ beforeEach(() => {
     postCheckStatus: null,
     extendResult: null,
     recomputeResult: null,
+    setPeriodResult: null,
     rpcCalls: [],
     conditionalUpdateCalls: 0,
   };
@@ -372,6 +378,102 @@ describe("completeOrder", () => {
     expect(r.opened).toBe(true);
     // period_end 被写入（非 null），query 轮询不会无限重试 retryMembershipActivation
     expect(r.order?.period_end).not.toBeNull();
+  });
+
+  it("Creem 订阅订单带 periodEndIso → set_membership_period 携带订单号，不调 extend_membership", async () => {
+    const order = pendingOrder({ payment_channel: "creem" });
+    state.orderQueryResults = [order];
+    state.conditionalUpdateData = { ...order, payment_status: "paid" };
+    state.setPeriodResult = { data: "2026-10-30T00:00:00+00:00", error: null };
+
+    const r = await completeOrder({
+      outTradeNo: order.out_trade_no,
+      paidAmount: 9.9,
+      periodEndIso: "2026-10-30T00:00:00Z",
+    });
+
+    expect(r.ok).toBe(true);
+    expect(r.opened).toBe(true);
+    expect(state.rpcCalls.find((c) => c.fn === "extend_membership")).toBeUndefined();
+    const setPeriod = state.rpcCalls.find((c) => c.fn === "set_membership_period");
+    expect(setPeriod?.args).toEqual({
+      p_user_id: "u1",
+      p_plan: "lite",
+      p_period_end: "2026-10-30T00:00:00Z",
+      p_out_trade_no: order.out_trade_no,
+    });
+    expect(r.order?.period_end).toBe("2026-10-30T00:00:00.000Z");
+  });
+
+  it("set_membership_period 拒绝 PLAN_DOWNGRADE_NOT_ALLOWED → 订单保留 paid 且 period_end 被设置防无限重试", async () => {
+    const order = pendingOrder({ payment_channel: "creem" });
+    state.orderQueryResults = [order];
+    state.conditionalUpdateData = { ...order, payment_status: "paid" };
+    state.setPeriodResult = {
+      data: null,
+      error: {
+        message:
+          "PLAN_DOWNGRADE_NOT_ALLOWED: current effective plan pro, target plan lite",
+      },
+    };
+
+    const r = await completeOrder({
+      outTradeNo: order.out_trade_no,
+      paidAmount: 9.9,
+      periodEndIso: "2026-10-30T00:00:00Z",
+    });
+
+    expect(r.ok).toBe(true);
+    expect(r.order?.period_end).not.toBeNull();
+  });
+});
+
+describe("syncSubscriptionPeriod（R36 订单引用校验）", () => {
+  it("成功：set_membership_period 携带 p_out_trade_no，并同步订单 period_end", async () => {
+    state.setPeriodResult = { data: "2026-11-30T00:00:00+00:00", error: null };
+
+    const ok = await syncSubscriptionPeriod({
+      userId: "u1",
+      plan: "pro",
+      periodEndIso: "2026-11-30T00:00:00Z",
+      outTradeNo: "S20261101000001RENEW",
+    });
+
+    expect(ok).toBe(true);
+    const call = state.rpcCalls.find((c) => c.fn === "set_membership_period");
+    expect(call?.args).toEqual({
+      p_user_id: "u1",
+      p_plan: "pro",
+      p_period_end: "2026-11-30T00:00:00Z",
+      p_out_trade_no: "S20261101000001RENEW",
+    });
+  });
+
+  it("RPC 拒绝（如 ORDER_NOT_PAID / 权限不足）→ 返回 false（Webhook 重试）", async () => {
+    state.setPeriodResult = {
+      data: null,
+      error: { message: "ORDER_NOT_PAID: order S1 payment_status is pending" },
+    };
+
+    const ok = await syncSubscriptionPeriod({
+      userId: "u1",
+      plan: "pro",
+      periodEndIso: "2026-11-30T00:00:00Z",
+      outTradeNo: "S1",
+    });
+
+    expect(ok).toBe(false);
+  });
+
+  it("缺少订单引用 → fail-closed，返回 false 且不调用 RPC", async () => {
+    const ok = await syncSubscriptionPeriod({
+      userId: "u1",
+      plan: "lite",
+      periodEndIso: "2026-11-30T00:00:00Z",
+    });
+
+    expect(ok).toBe(false);
+    expect(state.rpcCalls).toHaveLength(0);
   });
 });
 

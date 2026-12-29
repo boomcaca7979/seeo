@@ -63,7 +63,8 @@ export function generateOutTradeNo(): string {
 export async function createPendingOrder(args: {
   userId: string;
   plan: CheckoutPlan;
-  paymentChannel: PaymentChannel;
+  /** 唯一可创建渠道：Creem（历史 alipay/wxpay 仅用于读取既有订单，不允许新建） */
+  paymentChannel: "creem";
   clientIp: string;
   purchaseType?: PurchaseType;
 }): Promise<{ order: OrderRecord; error?: string } | null> {
@@ -437,6 +438,8 @@ export async function completeOrder(args: {
           p_user_id: order.user_id,
           p_plan: planTier,
           p_period_end: args.periodEndIso,
+          // R36：数据库层校验订单存在、属于该用户、套餐一致、Creem 渠道且已 paid
+          p_out_trade_no: args.outTradeNo,
         }
       );
       if (rpcError) {
@@ -456,15 +459,10 @@ export async function completeOrder(args: {
         }
       } else if (rpcResult) {
         newPeriodEndIso = new Date(rpcResult as string).toISOString();
-        try {
-          await admin
-            .from("orders")
-            .update({ period_end: newPeriodEndIso })
-            .eq("out_trade_no", args.outTradeNo);
-          finalOrder.period_end = newPeriodEndIso;
-        } catch (err) {
-          console.error("[Orders] 更新订单 period_end 失败:", err);
-        }
+        // R36.1：set_membership_period 在同一事务内已原子推进 orders.period_end（按订单
+        // 自身的 greatest 规则），此处不再二次覆盖订单行，避免用 profile 的全局到期时间
+        // 高估本订单的已付周期（会影响退款后的混合套餐重算）。仅更新内存返回值。
+        finalOrder.period_end = newPeriodEndIso;
       }
     } else {
     const { data: rpcResult, error: rpcError } = await admin.rpc(
@@ -482,7 +480,7 @@ export async function completeOrder(args: {
         // 竞态降级保护：下单时是 Lite，支付完成前用户已升级 Pro，
         // 此订单不能再把会员降回 Lite。
         // 处理：订单保留 paid（钱已收，需人工退款），但不开通会员周期；
-        // 设置 period_end 为当前时间，避免 query 轮询无限重试 retryMembershipActivation。
+        // 设置 period_end 为当前时间，避免 query 轮询无限重试会员开通。
         const downgradeTs = new Date().toISOString();
         try {
           await admin
@@ -687,52 +685,6 @@ export async function handleRefundSuccess(args: {
 }
 
 /**
- * 重试会员开通（针对 paid 但 period_end 为 null 的订单）
- *
- * 场景：completeOrder 中 extend_membership RPC 失败，
- * 订单已标记 paid 但会员未实际开通（period_end 为 null）。
- * query 路由在轮询时发现此状态自动重试。
- *
- * @returns true 表示重试成功（period_end 已更新）
- */
-export async function retryMembershipActivation(order: OrderRecord): Promise<boolean> {
-  const admin = getAdminClient();
-  if (!admin) return false;
-
-  // 定制服务订单无会员周期可开通，直接视为已处理
-  if (order.plan === CUSTOM_SERVICE_PLAN) return true;
-
-  const pricing = PLAN_PRICING[order.plan];
-  if (!pricing) return false;
-
-  try {
-    const { data: rpcResult, error: rpcError } = await admin.rpc(
-      "extend_membership",
-      {
-        p_user_id: order.user_id,
-        p_plan: order.plan as PlanTier,
-        p_period_days: pricing.periodDays,
-      }
-    );
-
-    if (rpcError || !rpcResult) {
-      console.error("[Orders] retryMembershipActivation RPC 失败:", rpcError?.message);
-      return false;
-    }
-
-    const newPeriodEnd = new Date(rpcResult as string).toISOString();
-    await admin
-      .from("orders")
-      .update({ period_end: newPeriodEnd })
-      .eq("out_trade_no", order.out_trade_no);
-    return true;
-  } catch (err) {
-    console.error("[Orders] retryMembershipActivation 异常:", err);
-    return false;
-  }
-}
-
-/**
  * 根据 Creem 订阅 ID 查找订单（api_trade_no 列存 sub_ 开头的订阅 ID）
  * 供 subscription.* 续费/取消等事件定位订单
  */
@@ -786,7 +738,8 @@ export async function findOrderByCreemOrderId(
  * 同步订阅周期（subscription.paid 续费 / subscription.active 等事件）
  *
  * 幂等：set_membership_period RPC 内部使用 greatest(current_period_end, p_period_end)，
- * 重复投递同一事件不会缩短/重复延长会员。
+ * 并在同一事务内原子推进 orders.period_end；校验订单已 paid、非退款中/已退款、Creem 渠道、
+ * 用户与套餐一致。重复投递同一事件不会缩短/重复延长会员，也不会在退款后重新开通。
  *
  * @returns true 表示同步成功
  */
@@ -800,22 +753,22 @@ export async function syncSubscriptionPeriod(args: {
   const admin = getAdminClient();
   if (!admin) return false;
   if (Number.isNaN(Date.parse(args.periodEndIso))) return false;
+  // R36：set_membership_period 要求订单引用做数据库层真实性校验，缺失即 fail-closed
+  if (!args.outTradeNo) return false;
 
   try {
     const { error: rpcError } = await admin.rpc("set_membership_period", {
       p_user_id: args.userId,
       p_plan: args.plan,
       p_period_end: args.periodEndIso,
+      p_out_trade_no: args.outTradeNo,
     });
     if (rpcError) {
       console.error("[Orders] syncSubscriptionPeriod RPC 失败:", rpcError.message);
       return false;
     }
-    // 同步订单 period_end（Creem 续费交易号也一并记录）
-    if (args.outTradeNo) {
-      const patch: Record<string, unknown> = { period_end: args.periodEndIso };
-      await admin.from("orders").update(patch).eq("out_trade_no", args.outTradeNo);
-    }
+    // R36.1：orders.period_end 已由 set_membership_period 在同事务内以 greatest 推进，
+    // 这里不再用事件携带的 periodEndIso 覆盖（乱序旧事件会缩短订单已付周期）。
     return true;
   } catch (err) {
     console.error("[Orders] syncSubscriptionPeriod 异常:", err);

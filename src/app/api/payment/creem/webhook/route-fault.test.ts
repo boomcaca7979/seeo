@@ -170,8 +170,21 @@ function makeAdminClient() {
       }
       const periodEnd = (args.p_period_end as string) ?? "2026-10-30T00:00:00Z";
       // 真实 PostgREST 把 timestamptz 序列化为带偏移的形式，服务层再归一化为 ISO
-      if (fn === "set_membership_period")
+      if (fn === "set_membership_period") {
+        // R36.1：0021 的 set_membership_period 在同一事务内以 greatest 原子推进订单 period_end
+        // （服务层不再二次覆盖）。这里镜像该契约。
+        const outTradeNo = args.p_out_trade_no as string | undefined;
+        const order = outTradeNo ? store.orders.get(outTradeNo) : undefined;
+        if (order) {
+          const current =
+            typeof order.period_end === "string" ? Date.parse(order.period_end) : NaN;
+          const next = Date.parse(periodEnd);
+          if (Number.isNaN(current) || (!Number.isNaN(next) && next > current)) {
+            order.period_end = periodEnd;
+          }
+        }
         return { data: periodEnd.replace(/Z$/, "+00:00"), error: null };
+      }
       if (fn === "extend_membership") return { data: "2026-10-15T00:00:00Z", error: null };
       return { data: null, error: null };
     },
