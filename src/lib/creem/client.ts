@@ -104,3 +104,209 @@ export async function createCreemCheckout(
   await recordProviderUsage({ ...usageBase, outcome: "success", durationMs: Date.now() - t0 });
   return { id: json.id, checkoutUrl: json.checkout_url };
 }
+
+/**
+ * 生成 Creem Customer Portal 登录链接（官方 REST：POST /v1/customers/billing）。
+ * 安全：customerId 只由服务端从可信数据库解析（绝不接受客户端传入）；
+ * 返回的链接是短期登录链接，不得持久化/记录日志。
+ */
+export async function generateCreemCustomerPortalLink(
+  config: CreemConfig,
+  customerId: string
+): Promise<string> {
+  const trimmed = customerId.trim();
+  if (!trimmed || !/^[A-Za-z0-9_-]+$/.test(trimmed)) {
+    throw new CreemApiError("invalid customer id", 400);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${config.apiBase}/customers/billing`, {
+      method: "POST",
+      headers: {
+        "x-api-key": config.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ customer_id: trimmed }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    throw new CreemApiError(
+      `Creem API 网络错误: ${err instanceof Error ? err.message : String(err)}`,
+      0
+    );
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new CreemApiError(`Creem API ${res.status}: ${text.slice(0, 300)}`, res.status);
+  }
+  const json = (await res.json().catch(() => null)) as {
+    customer_portal_link?: string;
+  } | null;
+  if (!json?.customer_portal_link || !/^https:\/\//.test(json.customer_portal_link)) {
+    throw new CreemApiError("Creem API 响应缺少 customer_portal_link", res.status);
+  }
+  return json.customer_portal_link;
+}
+
+export interface CreemCheckoutStatus {
+  status: string;
+  orderStatus?: string | null;
+  orderId?: string | null;
+  subscriptionId?: string | null;
+}
+
+function entityId(v: unknown): string | null {
+  if (typeof v === "string" && v) return v;
+  if (typeof v === "object" && v !== null) {
+    const id = (v as { id?: unknown }).id;
+    if (typeof id === "string" && id) return id;
+  }
+  return null;
+}
+
+function asPlainRecord(v: unknown): Record<string, unknown> | null {
+  return typeof v === "object" && v !== null && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Creem Checkout 明细（官方 GET /v1/checkouts?checkout_id=...，用于安全对账）。
+ * 覆盖 pending 订单「渠道已付款但本地仍 pending」的核验：请求号/元数据、商品、金额、币种、
+ * 客户、订阅与订单关联全部来自 Creem 渠道响应，不信任任何客户端字段。
+ */
+export interface CreemCheckoutRecord {
+  id: string;
+  mode: string | null;
+  status: string;
+  requestId: string | null;
+  metadata: Record<string, unknown> | null;
+  /** product 可能是 ID 字符串或展开对象 */
+  productId: string | null;
+  customerId: string | null;
+  subscriptionId: string | null;
+  order: {
+    id: string | null;
+    status: string | null;
+    amount: number | null;
+    amountPaid: number | null;
+    currency: string | null;
+    productId: string | null;
+    customerId: string | null;
+    transactionId: string | null;
+  } | null;
+}
+
+export async function getCreemCheckout(
+  config: CreemConfig,
+  checkoutId: string
+): Promise<CreemCheckoutRecord | null> {
+  if (!checkoutId || !/^[A-Za-z0-9_~-]+$/.test(checkoutId)) return null;
+  try {
+    const res = await fetch(
+      `${config.apiBase}/checkouts?checkout_id=${encodeURIComponent(checkoutId)}`,
+      {
+        method: "GET",
+        headers: { "x-api-key": config.apiKey },
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!json || typeof json.id !== "string" || typeof json.status !== "string") return null;
+    const orderRaw = asPlainRecord(json.order);
+    const order = orderRaw
+      ? {
+          id: typeof orderRaw.id === "string" ? orderRaw.id : null,
+          status: typeof orderRaw.status === "string" ? orderRaw.status : null,
+          amount: typeof orderRaw.amount === "number" ? orderRaw.amount : null,
+          amountPaid: typeof orderRaw.amount_paid === "number" ? orderRaw.amount_paid : null,
+          currency: typeof orderRaw.currency === "string" ? orderRaw.currency : null,
+          productId: entityId(orderRaw.product),
+          customerId: entityId(orderRaw.customer),
+          transactionId: entityId(orderRaw.transaction),
+        }
+      : null;
+    return {
+      id: json.id,
+      mode: typeof json.mode === "string" ? json.mode : null,
+      status: json.status,
+      requestId: typeof json.request_id === "string" ? json.request_id : null,
+      metadata: asPlainRecord(json.metadata),
+      productId: entityId(json.product),
+      customerId: entityId(json.customer),
+      subscriptionId: entityId(json.subscription),
+      order,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 只读查询 Checkout 状态（简化视图；保留给既有调用方与测试）。
+ * 返回 null 表示查询失败/不可判定（调用方必须保守处理，不清理订单）。
+ */
+export async function getCreemCheckoutStatus(
+  config: CreemConfig,
+  checkoutId: string
+): Promise<CreemCheckoutStatus | null> {
+  const details = await getCreemCheckout(config, checkoutId);
+  if (!details) return null;
+  return {
+    status: details.status,
+    orderStatus: details.order?.status ?? null,
+    orderId: details.order?.id ?? null,
+    subscriptionId: details.subscriptionId,
+  };
+}
+
+export interface CreemSubscriptionRecord {
+  id: string;
+  status: string | null;
+  productId: string | null;
+  customerId: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  lastTransactionId: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/**
+ * 只读查询订阅明细（官方 GET /v1/subscriptions?subscription_id=...）。
+ * 用于核验订阅归属商品并取得真实周期结束时间；失败返回 null（保守处理）。
+ */
+export async function getCreemSubscription(
+  config: CreemConfig,
+  subscriptionId: string
+): Promise<CreemSubscriptionRecord | null> {
+  if (!subscriptionId || !/^[A-Za-z0-9_~-]+$/.test(subscriptionId)) return null;
+  try {
+    const res = await fetch(
+      `${config.apiBase}/subscriptions?subscription_id=${encodeURIComponent(subscriptionId)}`,
+      {
+        method: "GET",
+        headers: { "x-api-key": config.apiKey },
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!json || typeof json.id !== "string") return null;
+    return {
+      id: json.id,
+      status: typeof json.status === "string" ? json.status : null,
+      productId: entityId(json.product),
+      customerId: entityId(json.customer),
+      currentPeriodStart:
+        typeof json.current_period_start_date === "string" ? json.current_period_start_date : null,
+      currentPeriodEnd:
+        typeof json.current_period_end_date === "string" ? json.current_period_end_date : null,
+      lastTransactionId:
+        typeof json.last_transaction_id === "string" ? json.last_transaction_id : null,
+      metadata: asPlainRecord(json.metadata),
+    };
+  } catch {
+    return null;
+  }
+}

@@ -120,6 +120,57 @@ describe("canPurchasePlan 套餐购买规则（CASE 1-7）", () => {
   });
 });
 
+describe("canPurchasePlan 永久权益预检（R38.2）", () => {
+  it("CASE 8: 永久/内部授权（active + 无到期时间）购买 lite/pro → 拒绝 MEMBERSHIP_PERMANENT_IMMUTABLE", async () => {
+    const { canPurchasePlan } = await import("@/lib/billing");
+    const entitlement = { subscriptionStatus: "active" as const, currentPeriodEnd: null };
+    for (const target of ["lite", "pro"] as const) {
+      const result = canPurchasePlan("pro", target, entitlement);
+      expect(result.allowed).toBe(false);
+      expect(result.errorCode).toBe("MEMBERSHIP_PERMANENT_IMMUTABLE");
+      expect(result.purchaseType).toBeUndefined();
+    }
+    // trialing + 无到期时间同样属于永久授权
+    expect(
+      canPurchasePlan("pro", "pro", { subscriptionStatus: "trialing", currentPeriodEnd: null })
+    ).toMatchObject({ allowed: false, errorCode: "MEMBERSHIP_PERMANENT_IMMUTABLE" });
+  });
+
+  it("CASE 9: 永久授权仍可购买定制服务 custom（不影响会员权益）", async () => {
+    const { canPurchasePlan } = await import("@/lib/billing");
+    expect(
+      canPurchasePlan("pro", "custom", { subscriptionStatus: "active", currentPeriodEnd: null })
+    ).toEqual({ allowed: true, purchaseType: "PURCHASE" });
+  });
+
+  it("CASE 10: 正常订阅（active + 有到期时间）不受永久预检影响", async () => {
+    const { canPurchasePlan } = await import("@/lib/billing");
+    const entitlement = { subscriptionStatus: "active" as const, currentPeriodEnd: "2027-01-01T00:00:00Z" };
+    expect(canPurchasePlan("lite", "pro", entitlement)).toEqual({
+      allowed: true,
+      purchaseType: "UPGRADE",
+    });
+    expect(canPurchasePlan("pro", "lite", entitlement)).toMatchObject({
+      allowed: false,
+      errorCode: "PLAN_DOWNGRADE_NOT_ALLOWED",
+    });
+    // 过期/非活跃订阅即使无到期时间也不视为永久授权（返回 free 重新购买路径）
+    expect(
+      canPurchasePlan("free", "lite", { subscriptionStatus: "expired", currentPeriodEnd: null })
+    ).toEqual({ allowed: true, purchaseType: "PURCHASE" });
+  });
+
+  it("isPermanentEntitlement 纯函数边界", async () => {
+    const { isPermanentEntitlement } = await import("@/lib/billing");
+    expect(isPermanentEntitlement({ subscriptionStatus: "active", currentPeriodEnd: null })).toBe(true);
+    expect(isPermanentEntitlement({ subscriptionStatus: "trialing", currentPeriodEnd: null })).toBe(true);
+    expect(isPermanentEntitlement({ subscriptionStatus: "active", currentPeriodEnd: "2027-01-01T00:00:00Z" })).toBe(false);
+    expect(isPermanentEntitlement({ subscriptionStatus: "inactive", currentPeriodEnd: null })).toBe(false);
+    expect(isPermanentEntitlement(null)).toBe(false);
+    expect(isPermanentEntitlement(undefined)).toBe(false);
+  });
+});
+
 describe("PLAN_DISPLAY_INFO 对外展示价格必须同一货币", () => {
   // 支付通道是 Creem（USD）。免费版曾写成 "¥0"，与同屏的 $1.49 / $4.49 混排，
   // zh/en 两种语言下都会让用户把美元价读成人民币价。

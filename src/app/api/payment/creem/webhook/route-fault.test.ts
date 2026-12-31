@@ -88,7 +88,7 @@ function writeOutcome(patch: Record<string, unknown>, filters: Array<[string, un
   if (store.writeFault === "throw") throw new Error("fetch failed: write connection reset");
   if (store.writeFault === "error") return { data: null, error: CONNECTION_ERROR };
   const matched = [...store.orders.values()].filter((row) =>
-    filters.every(([col, val]) => row[col] === val)
+    filters.every(([col, val]) => (val === null ? row[col] == null : row[col] === val))
   );
   if (matched.length === 0) return { data: null, error: PGRST116 };
   for (const row of matched) Object.assign(row, patch);
@@ -140,6 +140,10 @@ function makeAdminClient() {
           const filters: Array<[string, unknown]> = [];
           const api = {
             eq(col: string, val: unknown) {
+              filters.push([col, val]);
+              return api;
+            },
+            is(col: string, val: unknown) {
               filters.push([col, val]);
               return api;
             },

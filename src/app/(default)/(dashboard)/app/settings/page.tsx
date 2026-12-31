@@ -142,6 +142,8 @@ function SettingsContent() {
   const [usageLoading, setUsageLoading] = useState(false);
   const [plans, setPlans] = useState<PlanInfo[] | null>(null);
   const [plansLoading, setPlansLoading] = useState(true);
+  // 会员订阅管理：通过服务端生成 Creem Customer Portal 链接（不传任何 customer_id）
+  const [portalOpening, setPortalOpening] = useState(false);
 
   // 拉取当前 Supabase 会话中的真实用户信息
   useEffect(() => {
@@ -342,6 +344,34 @@ function SettingsContent() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  const handleOpenBillingPortal = async () => {
+    if (portalOpening) return;
+    setPortalOpening(true);
+    try {
+      // 服务端按当前登录用户身份解析 Creem Customer ID；前端不传任何账户标识
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const json = (await res.json().catch(() => null)) as
+        | { data?: { url?: string }; code?: string; error?: string }
+        | null;
+      if (!res.ok) {
+        if (res.status === 401) show(t("portalLoginRequired"), "error");
+        else if (json?.code === "NO_BILLING_ACCOUNT") show(t("portalNoAccount"), "info");
+        else show(t("portalFailed"), "error");
+        return;
+      }
+      const url = json?.data?.url;
+      if (typeof url === "string" && /^https:\/\//.test(url)) {
+        window.location.href = url;
+        return;
+      }
+      show(t("portalFailed"), "error");
+    } catch {
+      show(t("portalNetworkError"), "error");
+    } finally {
+      setPortalOpening(false);
+    }
+  };
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "account", label: t("tabAccount") },
@@ -638,6 +668,24 @@ function SettingsContent() {
                   <div className="col-span-full font-mono text-xs text-ink-40">{t("noPlans")}</div>
                 )}
               </div>
+
+              {/* 会员订阅管理：服务端生成 Creem Customer Portal 链接（查看/取消/恢复订阅、更新付款方式、发票） */}
+              {isAuthEnabled && (
+                <section className="card-a mt-6 p-6" aria-labelledby="billing-management-title">
+                  <h3 id="billing-management-title" className="font-display text-base font-semibold text-ink">
+                    {t("portalTitle")}
+                  </h3>
+                  <p className="mt-1 font-sans text-xs leading-5 text-ink-60">{t("portalDesc")}</p>
+                  <button
+                    type="button"
+                    onClick={handleOpenBillingPortal}
+                    disabled={portalOpening}
+                    className="btn-secondary mt-4"
+                  >
+                    {portalOpening ? t("portalOpening") : t("portalButton")}
+                  </button>
+                </section>
+              )}
             </div>
           )}
 

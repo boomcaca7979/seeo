@@ -72,10 +72,24 @@ export interface CreemOrderObject {
   customer?: string;
   product?: string;
   amount?: number;
+  /** 商品币种实付（含税/折后）；跨币种支付时与 refund_currency 不可直接比较 */
+  amount_paid?: number;
   currency?: string;
   status?: string;
   type?: string;
   metadata?: Record<string, unknown> | null;
+}
+
+/** refund.created 的 transaction 对象（refund_amount 与之同币种） */
+export interface CreemTransactionObject {
+  id?: string;
+  amount?: number;
+  /** 该交易实际支付金额（minor units），与 refund_currency 同币种 */
+  amount_paid?: number;
+  currency?: string;
+  order?: string;
+  subscription?: string;
+  customer?: string;
 }
 
 export interface CreemSubscriptionObject {
@@ -115,10 +129,13 @@ export interface CreemSubscriptionEventObject {
 export interface CreemRefundObject {
   id?: string;
   status?: string;
+  /** 退款金额（minor units，refund_currency 口径；非商品币种） */
   refund_amount?: number;
+  /** 客户实际扣款币种 */
   refund_currency?: string;
   reason?: string;
   order_id?: string;
+  transaction?: CreemTransactionObject | null;
   order?: CreemOrderObject | null;
   metadata?: Record<string, unknown> | null;
 }

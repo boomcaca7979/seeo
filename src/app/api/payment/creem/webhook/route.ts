@@ -312,21 +312,28 @@ async function handleCheckoutCompleted(
   });
 
   if (!result.ok) {
-    console.error("[CreemWebhook] completeOrder 失败:", {
+    console.error("[CreemWebhook] completeOrder 未完全成功:", {
       outTradeNo,
       error: result.error,
       code: result.code,
       retryable: result.retryable,
+      orderPaid: result.orderPaid,
+      membership: result.membership,
     });
     if (result.retryable) {
-      // 未安全落库 → 500 让 Creem 重投（completeOrder 幂等，重投不会重复开通）
+      // 临时故障（含：订单已 paid 但会员 RPC 失败）→ 500 让 Creem 重投；
+      // 事件账本记为 failed（可重放），重投不会重复开通（幂等）
       throw new Error(result.error ?? "completeOrder failed");
     }
-    return ignored(`拒绝开通：${outTradeNo}（${result.error ?? "unknown"}）`);
+    // 永久性拒绝（降级保护/永久授权不可改写等）：
+    // 订单可能已确认收款（orderPaid=true），仍需记录收款快照；但绝不标记成功开通
+    if (!result.orderPaid) {
+      return ignored(`拒绝开通：${outTradeNo}（${result.error ?? "unknown"}）`);
+    }
   }
 
   // ===== 本地经营快照（Owner Console）=====
-  // 纯记录，不影响权益；失败不阻塞支付链路（权益已由 completeOrder 落库）
+  // 纯记录，不影响权益；失败不阻塞支付链路。订单已确认收款即记录（含会员永久拒绝场景）
   try {
     await upsertCreemCustomer({
       customerId: obj.customer?.id ?? "",
@@ -375,6 +382,13 @@ async function handleCheckoutCompleted(
     }
   } catch (snapshotErr) {
     console.error("[CreemWebhook] 本地快照写入失败（不影响权益）:", snapshotErr);
+  }
+
+  // 订单已收款但会员开通被永久拒绝：不记成功、不发付款成功通知（账本记 ignored+原因供人工处理）
+  if (!result.ok) {
+    return ignored(
+      `支付已确认但会员未开通（${result.membership ?? "rejected"}）：${outTradeNo}（${result.error ?? "unknown"}）`
+    );
   }
 
   // Analytics（B 阶段）：仅在本次真实开通（opened=true，幂等重投不会重复触发）时
@@ -626,23 +640,32 @@ async function handleRefundCreated(
     );
   }
 
-  const refundAmount =
-    typeof obj.refund_amount === "number" ? obj.refund_amount / 100 : order.amount;
+  // refund_amount 单位为 refund_currency（客户扣款币种）。缺失时无法判断全额/部分退款 ——
+  // 绝不按订单金额臆测为全额退款，确认收到并记 ignored 待人工核对，保持会员权益不变
+  if (typeof obj.refund_amount !== "number" || !Number.isFinite(obj.refund_amount) || obj.refund_amount <= 0) {
+    return ignored(`退款事件缺少有效 refund_amount，无法判定退款类型：${obj.id ?? "(无退款 id)"}`);
+  }
+  const refundCents = obj.refund_amount;
+  const refundAmount = refundCents / 100;
+  const refundCurrency =
+    obj.refund_currency ?? obj.transaction?.currency ?? obj.order?.currency ?? order.currency;
+  const transactionAmountPaid =
+    typeof obj.transaction?.amount_paid === "number" && Number.isFinite(obj.transaction.amount_paid)
+      ? obj.transaction.amount_paid / 100
+      : null;
 
   // ===== 本地退款快照（PK = refund id → 重投不重复计退款）=====
   try {
     await recordCreemRefund({
       refundId: obj.id ?? `${outTradeNo}-refund`,
-      amountCents:
-        typeof obj.refund_amount === "number"
-          ? obj.refund_amount
-          : Math.round(order.amount * 100),
-      currency: obj.refund_currency ?? order.currency,
+      amountCents: refundCents,
+      currency: refundCurrency,
       status: obj.status ?? "refunded",
       userId: order.user_id,
-      customerId: obj.order?.customer ?? null,
+      customerId: obj.order?.customer ?? obj.transaction?.customer ?? null,
       outTradeNo: order.out_trade_no,
-      parentTransactionId: obj.order?.id ?? obj.order_id ?? null,
+      parentTransactionId:
+        obj.transaction?.id ?? obj.order?.id ?? obj.order_id ?? null,
       plan: order.plan,
       refundedAt: new Date().toISOString(),
       eventId: eventId ?? null,
@@ -655,6 +678,9 @@ async function handleRefundCreated(
     outTradeNo: order.out_trade_no,
     refundAmount,
     outRefundNo: obj.id,
+    refundCurrency,
+    transactionId: obj.transaction?.id ?? null,
+    transactionAmountPaid,
   });
   if (!result.ok) {
     console.error("[CreemWebhook] 退款处理失败:", {
@@ -672,6 +698,9 @@ async function handleRefundCreated(
   console.log("[CreemWebhook] 退款处理完成:", {
     outTradeNo: order.out_trade_no,
     refundAmount,
+    refundCurrency,
+    classification: result.refund,
+    membershipRecompute: result.membershipRecompute,
   });
   return PROCESSED;
 }

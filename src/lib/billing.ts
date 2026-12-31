@@ -290,8 +290,26 @@ export interface PurchaseCheckResult {
   allowed: boolean;
   /** allowed 时的购买类型（PURCHASE / UPGRADE / RENEWAL） */
   purchaseType?: PurchaseType;
-  /** 拒绝时的稳定错误码（PLAN_DOWNGRADE_NOT_ALLOWED） */
+  /** 拒绝时的稳定错误码（PLAN_DOWNGRADE_NOT_ALLOWED / MEMBERSHIP_PERMANENT_IMMUTABLE） */
   errorCode?: string;
+}
+
+/** 服务端权益上下文（由 profiles 服务端读取，不可来自客户端） */
+export interface PurchaseEntitlementContext {
+  subscriptionStatus?: SubscriptionStatus | null;
+  currentPeriodEnd?: string | null;
+}
+
+/**
+ * 永久/内部授权（Owner Pro 等）：active/trialing 且无到期时间。
+ * 与 0021 迁移中的 MEMBERSHIP_PERMANENT_IMMUTABLE 守卫同条件。
+ */
+export function isPermanentEntitlement(
+  ctx: PurchaseEntitlementContext | null | undefined
+): boolean {
+  if (!ctx) return false;
+  const status = ctx.subscriptionStatus ?? null;
+  return (status === "active" || status === "trialing") && ctx.currentPeriodEnd == null;
 }
 
 /**
@@ -308,11 +326,20 @@ export interface PurchaseCheckResult {
  */
 export function canPurchasePlan(
   currentPlan: PlanTier,
-  targetPlan: CheckoutPlan
+  targetPlan: CheckoutPlan,
+  entitlement?: PurchaseEntitlementContext | null
 ): PurchaseCheckResult {
-  // 定制服务：任何用户（含 Pro）都可购买，与会员等级无关
+  // 定制服务：任何用户（含 Pro）都可购买，与会员等级无关（也不改会员权益）
   if (targetPlan === CUSTOM_SERVICE_PLAN) {
     return { allowed: true, purchaseType: "PURCHASE" };
+  }
+  // 永久/内部授权（active/trialing 且无到期时间）：任何会员类付款都会被
+  // MEMBERSHIP_PERMANENT_IMMUTABLE 守卫拒绝 → 必须在创建 Checkout 前拦截
+  if (isPermanentEntitlement(entitlement)) {
+    return {
+      allowed: false,
+      errorCode: "MEMBERSHIP_PERMANENT_IMMUTABLE",
+    };
   }
   const currentRank = PLAN_RANK[currentPlan] ?? 0;
   const targetRank = PLAN_RANK[targetPlan as PlanTier] ?? 0;

@@ -16,7 +16,11 @@ const h = vi.hoisted(() => {
     allowed: true,
     user: { id: "user-1", email: "u@example.com" } as { id: string; email: string } | null,
   };
-  const billingState = { effectivePlan: "free" as string };
+  const billingState = {
+    effectivePlan: "free" as string,
+    subscriptionStatus: "inactive" as string,
+    currentPeriodEnd: null as string | null,
+  };
   const ordersState = {
     order: {
       id: "order-uuid-1",
@@ -60,8 +64,8 @@ vi.mock("@/lib/billing", async (importOriginal) => {
     getUserPlan: vi.fn(async () => ({
       plan: billingState.effectivePlan,
       effectivePlan: billingState.effectivePlan,
-      subscriptionStatus: "inactive",
-      currentPeriodEnd: null,
+      subscriptionStatus: billingState.subscriptionStatus,
+      currentPeriodEnd: billingState.currentPeriodEnd,
     })),
   };
 });
@@ -139,6 +143,8 @@ beforeEach(() => {
   authState.allowed = true;
   authState.user = { id: "user-1", email: "u@example.com" };
   billingState.effectivePlan = "free";
+  billingState.subscriptionStatus = "inactive";
+  billingState.currentPeriodEnd = null;
   ordersState.order = {
     id: "order-uuid-1",
     out_trade_no: "S20260831120000ABCDEF",
@@ -271,6 +277,40 @@ describe("POST /api/payment/creem/create", () => {
     const res = await POST(makeRequest({ plan: "lite" }));
     expect(res.status).toBe(409);
     expect(mockCreatePending).not.toHaveBeenCalled();
+  });
+
+  it("永久/内部授权（active + 无到期时间，如 Owner Pro）购买 lite/pro → 服务端预检 409 MEMBERSHIP_PERMANENT_IMMUTABLE，不建单不调 Creem", async () => {
+    billingState.effectivePlan = "pro";
+    billingState.subscriptionStatus = "active";
+    billingState.currentPeriodEnd = null;
+    for (const plan of ["lite", "pro"]) {
+      const res = await POST(makeRequest({ plan }));
+      expect(res.status).toBe(409);
+      const json = await res.json();
+      expect(json.code).toBe("MEMBERSHIP_PERMANENT_IMMUTABLE");
+    }
+    expect(mockCreatePending).not.toHaveBeenCalled();
+    expect(mockCreateCheckout).not.toHaveBeenCalled();
+  });
+
+  it("永久/内部授权购买 custom → 允许（一次性服务不改会员权益）", async () => {
+    billingState.effectivePlan = "pro";
+    billingState.subscriptionStatus = "active";
+    billingState.currentPeriodEnd = null;
+    const res = await POST(makeRequest({ plan: "custom" }));
+    expect(res.status).toBe(200);
+    expect(mockCreatePending).toHaveBeenCalledWith(
+      expect.objectContaining({ plan: "custom" })
+    );
+  });
+
+  it("正常活跃订阅（active + 有到期时间）购买 pro → 允许，不误伤", async () => {
+    billingState.effectivePlan = "pro";
+    billingState.subscriptionStatus = "active";
+    billingState.currentPeriodEnd = "2027-01-01T00:00:00Z";
+    const res = await POST(makeRequest({ plan: "pro" }));
+    expect(res.status).toBe(200);
+    expect(mockCreateCheckout).toHaveBeenCalled();
   });
 
   it("CREEM_API_KEY 缺失 → 503", async () => {

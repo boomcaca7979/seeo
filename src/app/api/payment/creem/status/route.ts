@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { getOrderByOutTradeNoForUser } from "@/lib/orders/service";
+import { maybeReconcileOwnPendingOrder } from "@/lib/orders/recovery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +58,18 @@ export async function GET(req: Request) {
     );
   }
 
-  const order = lookup.order;
+  let order = lookup.order;
+
+  // 本人 pending 订单：支付结果页轮询时顺带触发一次服务端校验对账（15s 节流）。
+  // 不依赖每小时 Cron；失败/异常只记日志，不影响返回本地状态。
+  if (order.payment_status === "pending" && order.payment_channel === "creem") {
+    try {
+      const reconciled = await maybeReconcileOwnPendingOrder(order);
+      if (reconciled.order) order = reconciled.order;
+    } catch (err) {
+      console.error("[PaymentStatus] 主动对账异常（忽略）:", err);
+    }
+  }
 
   return NextResponse.json({
     data: {

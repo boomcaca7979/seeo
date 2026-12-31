@@ -11,6 +11,7 @@ const NAV = [
   { href: "/admin", label: "经营概览" },
   { href: "/admin/customers", label: "客户管理" },
   { href: "/admin/revenue", label: "收入分析" },
+  { href: "/admin/payments", label: "支付异常" },
   { href: "/admin/growth", label: "流量分析" },
   { href: "/admin/data-sources", label: "数据来源" },
   { href: "/admin/product", label: "产品运营" },

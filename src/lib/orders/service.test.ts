@@ -373,10 +373,14 @@ describe("completeOrder", () => {
       paidAmount: 9.9,
     });
 
-    // 订单已收款，保持 ok=true / opened=true，但不抛异常
-    expect(r.ok).toBe(true);
-    expect(r.opened).toBe(true);
-    // period_end 被写入（非 null），query 轮询不会无限重试 retryMembershipActivation
+    // 订单已收款，但不谎报成功：ok=false / membership=rejected（永久，不重试），不抛异常
+    expect(r.ok).toBe(false);
+    expect(r.opened).toBe(false);
+    expect(r.retryable).toBe(false);
+    expect(r.membership).toBe("rejected");
+    expect(r.orderPaid).toBe(true);
+    expect(r.code).toBe("PLAN_DOWNGRADE_NOT_ALLOWED");
+    // period_end 被写入（非 null），阻断无限重试
     expect(r.order?.period_end).not.toBeNull();
   });
 
@@ -423,7 +427,11 @@ describe("completeOrder", () => {
       periodEndIso: "2026-10-30T00:00:00Z",
     });
 
-    expect(r.ok).toBe(true);
+    expect(r.ok).toBe(false);
+    expect(r.opened).toBe(false);
+    expect(r.retryable).toBe(false);
+    expect(r.membership).toBe("rejected");
+    expect(r.code).toBe("PLAN_DOWNGRADE_NOT_ALLOWED");
     expect(r.order?.period_end).not.toBeNull();
   });
 });

@@ -97,14 +97,31 @@ export async function POST(req: Request) {
   }
   const checkoutPlan = plan as keyof typeof productIds;
 
-  // 4. 购买规则校验（防降级；currentPlan 由服务端查询，不信任前端）
+  // 4. 购买规则校验（防降级 + 永久权益预检；currentPlan / 订阅状态由服务端查询，不信任前端）
+  //    永久/内部授权（active/trialing 且无到期时间）被 RPC 守卫永久拒绝，
+  //    必须在创建 Checkout 之前拦截，避免用户付款后无权益
   const userPlan = await getUserPlan(userId);
-  const check = canPurchasePlan(userPlan.effectivePlan, checkoutPlan);
+  const check = canPurchasePlan(userPlan.effectivePlan, checkoutPlan, {
+    subscriptionStatus: userPlan.subscriptionStatus,
+    currentPeriodEnd: userPlan.currentPeriodEnd,
+  });
   if (!check.allowed) {
+    const code = check.errorCode ?? "PURCHASE_NOT_ALLOWED";
+    if (code === "MEMBERSHIP_PERMANENT_IMMUTABLE") {
+      console.warn("[CreemCreate] 内部永久权益账号拒绝创建会员订单:", {
+        userId,
+        plan: checkoutPlan,
+        subscriptionStatus: userPlan.subscriptionStatus,
+        currentPeriodEnd: userPlan.currentPeriodEnd,
+      });
+    }
     return NextResponse.json(
       {
-        error: "当前套餐不支持此购买，请刷新页面后重试",
-        code: check.errorCode ?? "PURCHASE_NOT_ALLOWED",
+        error:
+          code === "MEMBERSHIP_PERMANENT_IMMUTABLE"
+            ? "当前账号为内部永久授权，不支持购买会员套餐"
+            : "当前套餐不支持此购买，请刷新页面后重试",
+        code,
       },
       { status: 409 }
     );

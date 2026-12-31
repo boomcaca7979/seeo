@@ -8,10 +8,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const auth = vi.fn();
 const lookup = vi.fn();
+const reconcile = vi.fn();
 
 vi.mock("@/lib/auth", () => ({ requireAuth: () => auth() }));
 vi.mock("@/lib/orders/service", () => ({
   getOrderByOutTradeNoForUser: (...args: unknown[]) => lookup(...args),
+}));
+vi.mock("@/lib/orders/recovery", () => ({
+  maybeReconcileOwnPendingOrder: (...args: unknown[]) => reconcile(...args),
 }));
 
 import { GET } from "./route";
@@ -25,7 +29,12 @@ function get(qs = "?order=SO-1") {
 beforeEach(() => {
   auth.mockReset();
   lookup.mockReset();
+  reconcile.mockReset();
   auth.mockResolvedValue(OK_AUTH);
+  reconcile.mockImplementation(async (order: Record<string, unknown>) => ({
+    attempted: false,
+    order,
+  }));
 });
 
 describe("身份与参数", () => {
@@ -114,6 +123,70 @@ describe("订单查询三态 → HTTP 语义", () => {
     lookup.mockResolvedValue({ kind: "absent" });
     await get("?order=SO-9");
     expect(lookup).toHaveBeenCalledWith("SO-9", "user-1");
+  });
+});
+
+describe("本人 pending 订单的主动对账（不依赖每小时 Cron）", () => {
+  const pending = {
+    out_trade_no: "SO-PEND",
+    user_id: "user-1",
+    plan: "lite",
+    amount: 1.49,
+    currency: "USD",
+    payment_status: "pending",
+    payment_channel: "creem",
+    paid_at: null,
+    period_end: null,
+    created_at: "2026-12-01T00:00:00Z",
+  };
+
+  it("pending + creem → 调用服务端对账，并返回对账后的最新订单状态", async () => {
+    lookup.mockResolvedValue({ kind: "found", order: pending });
+    reconcile.mockResolvedValue({
+      attempted: true,
+      order: {
+        ...pending,
+        payment_status: "paid",
+        paid_at: "2026-12-01T00:01:00Z",
+        period_end: "2026-12-31T00:00:00Z",
+      },
+    });
+    const res = await get("?order=SO-PEND");
+    expect(res.status).toBe(200);
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(reconcile.mock.calls[0][0]).toMatchObject({ out_trade_no: "SO-PEND" });
+    const json = await res.json();
+    expect(json.data.paymentStatus).toBe("paid");
+    expect(json.data.periodEnd).toBe("2026-12-31T00:00:00Z");
+  });
+
+  it("对账异常 → 不影响查询接口，仍 200 返回本地订单状态", async () => {
+    lookup.mockResolvedValue({ kind: "found", order: pending });
+    reconcile.mockRejectedValue(new Error("creem down"));
+    const res = await get("?order=SO-PEND");
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.paymentStatus).toBe("pending");
+  });
+
+  it("已 paid 订单不触发对账", async () => {
+    lookup.mockResolvedValue({
+      kind: "found",
+      order: { ...pending, payment_status: "paid", paid_at: "2026-12-01T00:01:00Z" },
+    });
+    const res = await get("?order=SO-PEND");
+    expect(res.status).toBe(200);
+    expect(reconcile).not.toHaveBeenCalled();
+  });
+
+  it("非 creem 渠道 pending 订单不触发 Creem 对账", async () => {
+    lookup.mockResolvedValue({
+      kind: "found",
+      order: { ...pending, payment_channel: "alipay" },
+    });
+    const res = await get("?order=SO-PEND");
+    expect(res.status).toBe(200);
+    expect(reconcile).not.toHaveBeenCalled();
   });
 });
 
